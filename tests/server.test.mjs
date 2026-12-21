@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "../themes.js";
-import { solved, rude, cleanName, checkSubmission, MIN_MS_PER_MOVE } from "../server/rules.js";
+import { solved, rude, cleanName, checkSubmission, checkFinish, MIN_MS_PER_MOVE } from "../server/rules.js";
 
 // A tiny made-up puzzle (no real puzzle's solution is kept in this public repo).
 //   C A .        C A T
@@ -66,4 +66,15 @@ test("unknown puzzles, bad ids and odd bodies are refused", () => {
   assert.equal(submit({ puzzle: "nope" }).status, 404);
   for (const player of ["", "abc", "0B7E2C1A-5F3D-4C8E-9A6B-1D2E3F4A5B6C", null, 7]) assert.equal(submit({ player }).status, 400);
   for (const body of [null, [], "x", 5]) assert.equal(checkSubmission(body, PUZZLES).status, 400);
+});
+
+test("a finish needs no name but must be a real, verified game", () => {
+  const finish = (over = {}) => checkFinish({ puzzle: "tiny", player: PLAYER, ms: 60_000, moves: SOLUTION, ...over }, PUZZLES);
+  assert.deepEqual(finish(), { ok: true, entry: { puzzle: "tiny", player: PLAYER, ms: 60_000, moves: SOLUTION.length } });
+  assert.equal(finish({ name: "anything" }).ok, true);
+  assert.equal(finish({ puzzle: "nope" }).status, 404);
+  assert.equal(finish({ player: "x" }).status, 400);
+  assert.equal(finish({ moves: [] }).status, 422);
+  assert.equal(finish({ ms: 1 }).status, 422);
+  for (const body of [null, [], "x", 5]) assert.equal(checkFinish(body, PUZZLES).status, 400);
 });

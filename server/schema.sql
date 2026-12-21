@@ -19,3 +19,13 @@ CREATE TABLE IF NOT EXISTS throttle (
   count INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS throttle_hour ON throttle (hour);
+
+-- Every player's first finish of each puzzle, named or not, for the averages. Playing again doesn't change it.
+CREATE TABLE IF NOT EXISTS finishes (
+  puzzle  TEXT    NOT NULL,
+  player  TEXT    NOT NULL,
+  ms      INTEGER NOT NULL,
+  moves   INTEGER NOT NULL,
+  at      INTEGER NOT NULL,
+  PRIMARY KEY (puzzle, player)
+);

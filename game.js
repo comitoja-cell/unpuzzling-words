@@ -56,9 +56,15 @@
       } finally { clearTimeout(t); }
     },
     local(id) { const s = readJSON("uw.board." + id); return Array.isArray(s) ? s : []; },
+    // { top, average }. average = { count, ms, moves } over everyone's first finish; none without a server.
     async top(id) {
-      if (API) return (await board.call(`/scores?puzzle=${encodeURIComponent(id)}&player=${playerId}`)).top;
-      return board.local(id).slice(0, TOP).map((s, i) => ({ ...s, rank: i + 1, you: i === 0 }));
+      if (API) return board.call(`/scores?puzzle=${encodeURIComponent(id)}&player=${playerId}`);
+      return { top: board.local(id).slice(0, TOP).map((s, i) => ({ ...s, rank: i + 1, you: i === 0 })), average: null };
+    },
+    // Counts a finished game toward the puzzle's averages, named or not. Returns the new average.
+    async finish(id, entry) {
+      if (!API) return null;
+      return (await board.call("/finishes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ puzzle: id, player: playerId, ...entry }) })).average;
     },
     async add(id, entry) {
       if (API) return board.call("/scores", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ puzzle: id, player: playerId, ...entry }) });
@@ -124,6 +130,7 @@
     const startTile = (restore && restore.cursor != null && tileAt[restore.cursor]) || movableTiles()[0] || tiles[0];
     setCursor(startTile);
     buildWordList();
+    renderHudAverage(); loadAverage(theme.id);
     $("puzzle-label").textContent = `Puzzle ${RELEASED.indexOf(theme) + 1}`;
     $("puzzle-name").textContent = theme.name;
     $("puzzle-count").textContent = `Puzzle ${RELEASED.indexOf(theme) + 1} of ${RELEASED.length}.`;
@@ -313,7 +320,7 @@
       li.setAttribute("aria-label", li.dataset.word + (done ? ", spelled" : ""));
     });
     $("stat-words").textContent = `${found.size} / ${theme.words.length}`;
-    $("stat-moves").textContent = moves;
+    $("stat-moves").textContent = moves.toLocaleString("en-US"); $("stat-moves-word").textContent = moves === 1 ? "move" : "moves";
 
     let newlySpelled = 0;
     found.forEach((w) => { if (!prev.has(w)) newlySpelled++; });
@@ -348,8 +355,8 @@
     boardEl.classList.toggle("paused", hide);
     $("paused-note").hidden = !hide;
     const label = hide && elapsed > 0;
-    $("stat-time-wrap").classList.toggle("paused", label);
-    $("stat-time-label").textContent = label ? "Paused" : "Time";
+    $("hud").classList.toggle("paused", label);
+    $("stat-time-label").textContent = label ? "Paused" : "Current game";
   }
 
   // The game in progress survives a reload, clock included.
@@ -391,10 +398,46 @@
     try { localStorage.removeItem(gameKey()); } catch (e) { /* storage unavailable */ }
     renderTime();
     sound.win();
-    finished = { puzzle: theme.id, name: theme.name, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]), added: null };
+    finished = { puzzle: theme.id, name: theme.name, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]), added: null, average: null };
     $("name-input").value = readJSON("uw.name") || "";
     showWin(true);
     confetti();
+    const f = finished;
+    board.finish(f.puzzle, { ms: f.ms, moves: f.moves })
+      .then((a) => {
+        if (a && a.count >= 2) { averages[f.puzzle] = { average: a, at: Date.now() }; if (theme.id === f.puzzle) renderHudAverage(); }
+        if (finished === f) { f.average = a; renderAverage(); }
+      })
+      .catch(() => { /* the averages are a bonus: the win stands without them */ });
+  }
+  // Each puzzle's average, for the Average row above the board. Fetched when a puzzle opens, at most every few minutes.
+  const averages = {}; // id -> { average, at }
+  function loadAverage(id) {
+    const known = averages[id];
+    if (!API || (known && Date.now() - known.at < 5 * 60000)) return;
+    board.top(id).then((r) => { averages[id] = { average: r.average, at: Date.now() }; if (theme && theme.id === id) renderHudAverage(); })
+      .catch(() => { /* no average row without the server */ });
+  }
+  function renderHudAverage() {
+    const a = averages[theme.id] && averages[theme.id].average, show = !!(a && a.count);
+    $("hud").classList.toggle("has-avg", show);
+    $("avg-moves").textContent = show ? plural(a.moves, "move") : "";
+    $("avg-time").textContent = show ? fmt(a.ms) : "";
+  }
+  // The latest average for a finished game: the one sent back with it, or the one loaded when the puzzle opened.
+  const averageFor = (f) => f.average || (averages[f.puzzle] && averages[f.puzzle].average) || null;
+
+  // "3:17 faster than average" and the average itself, once a few people have finished this puzzle.
+  const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+  const averageLine = (a) => `Average ${fmt(a.ms)} and ${plural(a.moves, "move")}, from ${plural(a.count, "solve")}`;
+  function renderAverage() {
+    const a = finished && finished.average, el = $("win-avg");
+    el.hidden = !(a && a.count >= 2);
+    if (el.hidden) return;
+    const diff = a.ms - finished.ms;
+    $("win-verdict").textContent = Math.abs(diff) < 1000 ? "Right on the average"
+      : `${fmt(Math.abs(diff))} ${diff > 0 ? "faster" : "slower"} than average`;
+    $("win-average").textContent = averageLine(a);
   }
 
   let finished = null; // the latest win: { puzzle, ms, moves, added }
@@ -402,9 +445,11 @@
   // under the board to come back; adding a name keeps the window open, with Admire my work below.
   function showWin(fresh) {
     const added = finished.added;
+    clearTimeout(shareTimer); $("share-label").textContent = "Share my result"; $("btn-share").classList.remove("done");
     $("win-name").textContent = finished.name;
     $("win-time").textContent = fmt(finished.ms);
     $("win-moves").textContent = `${finished.moves.length} move${finished.moves.length === 1 ? "" : "s"}`;
+    renderAverage();
     $("name-form").hidden = !!added; $("win-added").hidden = !added;
     if (added) $("win-added").innerHTML = "";
     if (added) {
@@ -428,6 +473,45 @@
     $("admire-bar").hidden = false;
     $("admire-add").focus({ preventScroll: true });
   }
+  // Share my result: a short brag with the puzzle, time and moves, and a link straight to that puzzle.
+  // Phones and tablets open the share sheet; computers copy it, ready to paste.
+  const SITE = "https://unpuzzlingwords.com/";
+  function shareText(f) {
+    const t = RELEASED.find((x) => x.id === f.puzzle);
+    const moves = plural(f.moves.length, "move");
+    const a = averageFor(f), avg = a && a.count >= 2 ? `\n📊 Average time: ${fmt(a.ms)}, ${plural(a.moves, "move")}` : "";
+    return `🧩 I unpuzzled ${f.name}!\n⏱️ My time: ${fmt(f.ms)}, ${moves}${avg}\n👉 Can you beat me? ${SITE}${t ? "#play-" + t.id : ""}`;
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall back below */ }
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+  let shareTimer = 0;
+  async function shareResult() {
+    const f = finished;
+    if (!f) return;
+    const text = shareText(f);
+    if (touchScreen.matches && typeof navigator.share === "function") {
+      try { await navigator.share({ text }); return; }
+      catch (e) { if (e && e.name === "AbortError") return; /* no share sheet: copy instead */ }
+    }
+    const ok = await copyText(text);
+    const label = $("share-label");
+    clearTimeout(shareTimer);
+    if (ok) {
+      label.textContent = "Copied. Paste it anywhere."; $("btn-share").classList.add("done");
+      if ($("win").hidden) toast("Result copied. Paste it anywhere.");
+      shareTimer = setTimeout(() => { label.textContent = "Share my result"; $("btn-share").classList.remove("done"); }, 2500);
+    } else {
+      toast("Couldn't copy. Try again.");
+    }
+  }
   let lastResult = null; // shown above the leaderboard right after adding a score
   async function submitName(e) {
     e.preventDefault();
@@ -440,6 +524,7 @@
       const r = await board.add(f.puzzle, { name, ms: f.ms, moves: f.moves });
       writeJSON("uw.name", name);
       lastResult = { puzzle: f.puzzle, ms: f.ms, ...r };
+      if (r.average) f.average = r.average;
       f.added = r;
       // Only redraw if the player is still looking at this win (not admiring, not playing again).
       if (finished === f && !$("win").hidden) showWin();
@@ -600,10 +685,12 @@
     const mine = lastResult && lastResult.puzzle === p.id ? lastResult : null; lastResult = null;
     table.classList.add("loading"); // the last puzzle's rows stay, dimmed, until the new ones arrive
     if (table.hidden) { note.textContent = "Loading…"; note.hidden = false; }
-    let list;
-    try { list = (mine && mine.top) || await board.top(p.id); }
+    let list, avg;
+    try { ({ top: list, average: avg } = mine && mine.top ? mine : await board.top(p.id)); }
     catch (e) { if (call === scoresCall) { table.hidden = true; note.hidden = false; note.textContent = "Couldn't load the leaderboard. Check your connection and try again."; } return; }
     if (call !== scoresCall) return;
+    $("scores-avg").hidden = !(avg && avg.count);
+    if (avg && avg.count) $("scores-avg").textContent = averageLine(avg);
     body.textContent = "";
     list.forEach((s) => {
       const tr = document.createElement("tr");
@@ -661,6 +748,8 @@
   $("btn-settings").addEventListener("click", openSettings);
   $("settings-close").addEventListener("click", closeOverlays);
   $("btn-admire").addEventListener("click", admire);
+  $("btn-share").addEventListener("click", shareResult);
+  $("admire-share").addEventListener("click", shareResult);
   $("admire-add").addEventListener("click", () => showWin());
   $("name-form").addEventListener("submit", submitName);
   $("set-hints").addEventListener("change", (e) => { settings.hints = e.target.checked; saveSettings(); applyHints(); });

@@ -1,23 +1,29 @@
 /* Unpuzzling Words — shared leaderboard (Cloudflare Worker + D1 database)
 
    GET  /scores?puzzle=<id>[&player=<id>]
-        -> 200 { top: [{ rank, name, ms, moves, at, you }] }      the top 20, fastest first
+        -> 200 { top: [{ rank, name, ms, moves, at, you }], average }   the top 20, fastest first
+   POST /finishes { puzzle, player, ms, moves: [[from, to], ...] }
+        -> 200 { average }                                         every finished game, named or not
+   average = { count, ms, moves }: the mean of each player's first finish of that puzzle.
    POST /scores { puzzle, player, name, ms, moves: [[from, to], ...] }
-        -> 200 { rank, best, top }                                rank: this player's best, overall
+        -> 200 { rank, best, top, average }                       rank: this player's best, overall
         -> 4xx { error, field? }                                  error is safe to show to the player
 
    Trust model: the server replays every move from the puzzle's opening board (rules.js), so only
    a real solve gets in. The time is reported by the browser and can't be proven; impossible ones
    are refused. Each player id keeps one row: its best finish. Each network may post at most
-   POSTS_PER_HOUR scores an hour, so nobody can flood the board with made-up players.
+   POSTS_PER_HOUR scores (and FINISHES_PER_HOUR finishes) an hour, so nobody can flood the board
+   or the averages with made-up players. A player's first finish of a puzzle counts toward the
+   average; playing it again doesn't change it.
    Allowed websites are listed in ORIGINS; requests from elsewhere get no CORS headers.
    Schema: schema.sql. */
 
 import "../themes.js"; // the same puzzles the game uses (sets globalThis.UW_THEMES)
-import { TOP, checkSubmission } from "./rules.js";
+import { TOP, checkSubmission, checkFinish } from "./rules.js";
 
 const ORIGINS = ["https://unpuzzlingwords.com", "https://www.unpuzzlingwords.com", "https://comitoja-cell.github.io"];
 const POSTS_PER_HOUR = 30;
+const FINISHES_PER_HOUR = 60;
 const MAX_BODY = 400_000; // bytes; a 20,000-move game is about half that
 
 const allowed = (origin) => ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
@@ -44,31 +50,56 @@ async function top(env, puzzle, player) {
   return results.map((r, i) => ({ rank: i + 1, name: r.name, ms: r.ms, moves: r.moves, at: r.at, you: !!player && r.player === player }));
 }
 
-// Counts this network's posts in the current hour. The address is stored only as a one-way hash.
-async function overLimit(env, req) {
+async function average(env, puzzle) {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n, AVG(ms) AS ms, AVG(moves) AS moves FROM finishes WHERE puzzle = ?1").bind(puzzle).first();
+  return r && r.n ? { count: r.n, ms: Math.round(r.ms), moves: Math.round(r.moves) } : { count: 0 };
+}
+const recordFinish = (env, e, now) => env.DB.prepare(
+  "INSERT OR IGNORE INTO finishes (puzzle, player, ms, moves, at) VALUES (?1, ?2, ?3, ?4, ?5)"
+).bind(e.puzzle, e.player, e.ms, e.moves, now).run();
+
+// Counts this network's posts of one kind in the current hour. The address is stored only as a one-way hash.
+async function overLimit(env, req, kind, limit) {
   const ip = req.headers.get("cf-connecting-ip") || "unknown", hour = Math.floor(Date.now() / 36e5);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`uw:${ip}:${hour}`));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(kind === "score" ? `uw:${ip}:${hour}` : `uw:${kind}:${ip}:${hour}`));
   const key = [...new Uint8Array(digest)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
   const row = await env.DB.prepare(
     "INSERT INTO throttle (key, hour, count) VALUES (?1, ?2, 1) ON CONFLICT (key) DO UPDATE SET count = count + 1 RETURNING count"
   ).bind(key, hour).first();
   if (row.count === 1) await env.DB.prepare("DELETE FROM throttle WHERE hour < ?1").bind(hour - 1).run(); // tidy old hours
-  return row.count > POSTS_PER_HOUR;
+  return row.count > limit;
 }
 
-async function addScore(req, env, origin) {
+// The request body as JSON, or a Response to send back when it's too large or not JSON.
+async function readBody(req, origin) {
   const length = Number(req.headers.get("content-length") || 0);
   if (length > MAX_BODY) return reply(origin, { error: "Too large" }, 413);
   const text = await req.text();
   if (text.length > MAX_BODY) return reply(origin, { error: "Too large" }, 413);
-  let body;
-  try { body = JSON.parse(text); } catch { return reply(origin, { error: "Bad request" }, 400); }
+  try { return { body: JSON.parse(text) }; } catch { return reply(origin, { error: "Bad request" }, 400); }
+}
+
+async function addFinish(req, env, origin) {
+  const read = await readBody(req, origin);
+  if (read instanceof Response) return read;
+  const check = checkFinish(read.body, globalThis.UW_THEMES);
+  if (!check.ok) return reply(origin, { error: check.error }, check.status);
+  if (await overLimit(env, req, "finish", FINISHES_PER_HOUR)) return reply(origin, { error: "Too many games from this connection. Try again in an hour." }, 429);
+  await recordFinish(env, check.entry, Date.now());
+  return reply(origin, { average: await average(env, check.entry.puzzle) });
+}
+
+async function addScore(req, env, origin) {
+  const read = await readBody(req, origin);
+  if (read instanceof Response) return read;
+  const body = read.body;
 
   const check = checkSubmission(body, globalThis.UW_THEMES);
   if (!check.ok) return reply(origin, { error: check.error, ...(check.field && { field: check.field }) }, check.status);
-  if (await overLimit(env, req)) return reply(origin, { error: "Too many scores from this connection. Try again in an hour." }, 429);
+  if (await overLimit(env, req, "score", POSTS_PER_HOUR)) return reply(origin, { error: "Too many scores from this connection. Try again in an hour." }, 429);
 
   const { puzzle, player, name, ms, moves } = check.entry, now = Date.now();
+  await recordFinish(env, check.entry, now); // in case this game's finish didn't reach us
   // Keep each player's best finish (fastest, then fewest moves). A slower finish only updates the name.
   await env.DB.prepare(
     `INSERT INTO scores (puzzle, player, name, ms, moves, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -82,19 +113,26 @@ async function addScore(req, env, origin) {
   const { ahead } = await env.DB.prepare(
     "SELECT COUNT(*) AS ahead FROM scores WHERE puzzle = ?1 AND (ms, moves, at) < (?2, ?3, ?4)"
   ).bind(puzzle, best.ms, best.moves, best.at).first();
-  return reply(origin, { rank: ahead + 1, best: best.ms === ms && best.moves === moves, top: await top(env, puzzle, player) });
+  const [list, avg] = await Promise.all([top(env, puzzle, player), average(env, puzzle)]);
+  return reply(origin, { rank: ahead + 1, best: best.ms === ms && best.moves === moves, top: list, average: avg });
 }
 
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("origin") || "", url = new URL(req.url);
     if (req.method === "OPTIONS") return reply(origin, null, 204);
+    if (url.pathname === "/finishes") {
+      if (req.method !== "POST") return reply(origin, { error: "Not allowed" }, 405);
+      try { return await addFinish(req, env, origin); }
+      catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
+    }
     if (url.pathname !== "/scores") return reply(origin, { error: "Not found" }, 404);
     try {
       if (req.method === "GET") {
         const p = globalThis.UW_THEMES.find((t) => t.id === url.searchParams.get("puzzle") && t.available);
         if (!p) return reply(origin, { error: "Unknown puzzle" }, 404);
-        return reply(origin, { top: await top(env, p.id, url.searchParams.get("player")) });
+        const [list, avg] = await Promise.all([top(env, p.id, url.searchParams.get("player")), average(env, p.id)]);
+        return reply(origin, { top: list, average: avg });
       }
       if (req.method === "POST") return await addScore(req, env, origin);
       return reply(origin, { error: "Not allowed" }, 405);

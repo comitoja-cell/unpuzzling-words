@@ -61,11 +61,29 @@ export function checkSubmission(body, puzzles) {
   const name = cleanName(body.name);
   if (!name || [...name].length > MAX_NAME) return { ok: false, status: 422, error: `Enter a name of 1 to ${MAX_NAME} characters.`, field: "name" };
   if (rude(name)) return { ok: false, status: 422, error: "Pick a different name.", field: "name" };
+  const game = checkGame(body, p);
+  if (!game.ok) return game;
+  return { ok: true, entry: { ...game.entry, name } };
+}
+
+/**
+ * Checks a finished game sent for the averages: like checkSubmission, without a name.
+ * Returns { ok: true, entry } or { ok: false, status, error }.
+ */
+export function checkFinish(body, puzzles) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false, status: 400, error: "Bad request" };
+  const p = puzzles.find((t) => t.id === body.puzzle && t.available);
+  if (!p) return { ok: false, status: 404, error: "Unknown puzzle" };
+  return checkGame(body, p);
+}
+
+// The player id, the clock and a full replay of the moves.
+function checkGame(body, p) {
   if (typeof body.player !== "string" || !ID_RE.test(body.player)) return { ok: false, status: 400, error: "Bad request" };
   const { moves, ms } = body;
   if (!Array.isArray(moves) || !moves.length || moves.length > MAX_MOVES || !Number.isInteger(ms) ||
       ms < moves.length * MIN_MS_PER_MOVE || ms > MAX_MS || !solved(p, moves)) {
     return { ok: false, status: 422, error: "This game couldn't be verified." };
   }
-  return { ok: true, entry: { puzzle: p.id, player: body.player, name, ms, moves: moves.length } };
+  return { ok: true, entry: { puzzle: p.id, player: body.player, ms, moves: moves.length } };
 }

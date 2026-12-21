@@ -42,6 +42,12 @@ the top 20 per puzzle, fastest first, fewer moves breaking ties. Limits: names 1
 with a rude-word filter; times faster than 30 ms per move are refused; each network may post 30
 scores an hour. The time itself is reported by the browser and can't be proven.
 
+**Averages and sharing.** Every win, named or not, is sent to `/finishes`, checked the same way, and
+counted once per browser per puzzle (its first finish), 60 an hour per network. The average time and
+moves show beside the current game above the board, on the win screen and on the leaderboard. Share
+my result opens the share sheet on phones and copies the result on computers, with a link straight
+to that puzzle.
+
 ## Adding a puzzle
 
 1. Copy the `coffee` block in `themes.js`. Set `id`, `name`, `words`, `tiles` (exactly 60 letters),
@@ -59,7 +65,7 @@ Never change a puzzle's `start` once people have scores on it.
 Worker `unpuzzling-words-scores` and database `unpuzzling-words` in Jake's Cloudflare account.
 The game's address must be listed in `ORIGINS` in `server/worker.js`, or the browser will refuse the
 server's replies. To set up the tables: `cd server && npm run schema`. To remove a score, delete its
-row from the `scores` table.
+row from the `scores` table (and from `finishes`, to take it out of the averages).
 
 ## Keys
 

@@ -107,6 +107,7 @@ kbd {
 .scores-pick .icon { position: absolute; right: 12px; top: 12px; pointer-events: none; }
 .scores-nav :focus-visible { outline-color: var(--brown); }
 .scores-date { margin: 14px 0 0; font-size: 20px; font-weight: 600; line-height: 1.3; font-variant-numeric: lining-nums; }
+.scores-avg { margin: 4px 0 0; color: var(--brown); font-size: 18px; font-variant-numeric: lining-nums; }
 .scores-note { margin: 16px 0 0; font-size: 20px; line-height: 1.35; font-variant-numeric: lining-nums; }
 .scores-table { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 19px; text-align: left; font-variant-numeric: lining-nums tabular-nums; }
 .scores-table.loading { opacity: 0.4; }
@@ -190,7 +191,19 @@ kbd {
 .puzzle-title { grid-area: top; justify-self: start; margin: 0; font-weight: inherit; }
 .puzzle-title span { display: block; font-size: 16px; line-height: 1.3; color: var(--text-dim); }
 .puzzle-title strong { display: block; font-family: var(--font-display); font-weight: 900; font-size: 28px; line-height: 30px; color: var(--gold); white-space: nowrap; }
-.hud { grid-area: top; justify-self: end; display: flex; gap: 28px; }
+/* time and moves: a pill like a two-sided toggle, this game (filled) beside the puzzle's average */
+.hud { grid-area: top; justify-self: end; align-self: end; display: flex; padding: 2px; border: 2px solid var(--gold); border-radius: 999px; }
+.hud-seg { display: grid; padding: 2px 15px 3px; border-radius: 999px; }
+.hud-now { background: var(--gold); color: var(--brown); }
+.hud-then { color: var(--text); }
+.hud:not(.has-avg) .hud-then { display: none; }
+.hud-label { font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.hud-now .hud-label { color: rgba(44, 19, 8, 0.75); }
+.hud-then .hud-label { color: var(--text-dim); }
+.hud-vals { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.hud-time { min-width: 4ch; font-weight: 600; font-size: 19px; line-height: 1.15; }
+.hud-moves { font-size: 14px; }
+.hud.paused #stat-time { opacity: 0.55; }
 .stat { display: grid; justify-items: center; }
 .count .stat { justify-items: start; }
 .stat-label { font-size: 16px; line-height: 1.3; color: var(--text-dim); }
@@ -331,6 +344,9 @@ kbd {
 .win-stats span:first-child { font-size: 34px; font-weight: 600; color: var(--gold); }
 .win-stats span + span { color: var(--text-dim); font-size: 19px; }
 .win-stats span + span::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 14px 0 0; border-radius: 50%; background: var(--line); vertical-align: 0.25em; }
+.win-avg { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-variant-numeric: lining-nums tabular-nums; }
+.win-avg strong { display: block; color: var(--gold); font-size: 19px; font-weight: 600; }
+.win-avg span { display: block; margin-top: 2px; color: var(--text-dim); font-size: 16px; }
 .name-form { margin-top: 26px; }
 .name-row { display: flex; padding: 4px; border: 2px solid var(--gold); border-radius: 999px; background: var(--tile); }
 .name-row:focus-within { box-shadow: 0 0 0 3px rgba(212, 162, 76, 0.35); }
@@ -342,7 +358,11 @@ kbd {
 .name-error { margin: 8px 0 0; min-height: 1.4em; white-space: pre-line; color: var(--gold); font-size: 16px; }
 .win-added { margin: 26px 0 8px; font-size: 19px; line-height: 1.4; font-variant-numeric: lining-nums; }
 .win-added a { color: var(--gold); text-underline-offset: 3px; }
-.win-admire { margin-top: 4px; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--text-dim); font-size: 18px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.win-share { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 6px; padding: 0 20px; border: 2px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer; }
+.win-share:hover { border-color: var(--gold); color: var(--gold); }
+.win-share svg, .admire-share svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.win-share.done { border-color: var(--gold); color: var(--gold); }
+.win-admire { margin-top: 10px; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--text-dim); font-size: 18px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .win-admire:hover { color: var(--gold); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* while admiring: a slim bar just under the board leads back */
@@ -354,6 +374,8 @@ kbd {
 }
 .admire-bar button { flex: none; height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--gold); color: var(--brown); font-weight: 600; cursor: pointer; }
 .admire-bar button:hover { background: var(--text); }
+.admire-bar .admire-share { display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--line); background: transparent; color: var(--text); }
+.admire-bar .admire-share:hover { border-color: var(--gold); background: transparent; color: var(--gold); }
 .confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* ---------- menu: slides in from the left, in the home screen's colors ---------- */
@@ -472,7 +494,12 @@ kbd {
   .tool kbd, .btn kbd { display: none; }
   .table { grid-template: "top top" auto "count hud" auto "words words" auto "board board" auto "toast toast" auto / auto 1fr; gap: 10px 0; justify-content: stretch; }
   .count { width: auto; justify-self: start; }
-  .hud { grid-area: hud; gap: 20px; }
+  .hud { grid-area: hud; justify-self: end; align-self: center; }
+  .hud-seg { padding: 2px 11px 3px; }
+  .hud-label { font-size: 12px; }
+  .hud-vals { gap: 5px; }
+  .hud-time { min-width: 0; font-size: 17px; }
+  .hud-moves { font-size: 13px; }
   .puzzle-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
   .puzzle-title strong { order: -1; font-size: 25px; line-height: 1.15; }
   .board-wrap { padding: 6px; border-radius: 10px; }
@@ -496,6 +523,8 @@ kbd {
   .win-title span { font-size: 38px; }
   .admire-bar { gap: 10px; padding-left: 14px; font-size: 16px; }
   .admire-bar button { padding: 0 14px; }
+  .admire-bar .admire-share { padding: 0 10px; }
+  .admire-bar .admire-share span { display: none; }
 }
 
 /* short laptop windows: keep How to play on one screen */

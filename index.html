@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.16.2">
+<link rel="stylesheet" href="styles.css?v=1.17.0">
 </head>
 <body>
 <!-- BODY-START -->
@@ -77,6 +77,7 @@
       <button id="scores-next" type="button" aria-label="Next puzzle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
     <p class="scores-date" id="scores-date"></p>
+    <p class="scores-avg" id="scores-avg" hidden></p>
     <p class="scores-note" id="scores-note" role="status"></p>
     <table class="scores-table" id="scores-table" hidden>
       <thead><tr><th scope="col">Rank</th><th scope="col">Name</th><th scope="col">Time</th><th scope="col">Moves</th><th scope="col">Finished</th></tr></thead>
@@ -121,15 +122,25 @@
       </div>
       <ul class="wordlist" id="wordlist" aria-label="Words to spell"></ul>
       <h2 class="puzzle-title"><span id="puzzle-label"></span><strong id="puzzle-name"></strong></h2>
-      <div class="hud">
-        <div class="stat"><span class="stat-label">Moves</span><span class="stat-value" id="stat-moves">0</span></div>
-        <div class="stat" id="stat-time-wrap"><span class="stat-label" id="stat-time-label">Time</span><span class="stat-value" id="stat-time">0:00</span></div>
+      <!-- this game's time and moves; once others have finished this puzzle, the average beside it -->
+      <div class="hud" id="hud" role="group" aria-label="Time and moves">
+        <div class="hud-seg hud-now">
+          <span class="hud-label" id="stat-time-label">Current game</span>
+          <span class="hud-vals"><span class="hud-time" id="stat-time">0:00</span><span class="hud-moves"><span id="stat-moves">0</span> <span id="stat-moves-word">moves</span></span></span>
+        </div>
+        <div class="hud-seg hud-then">
+          <span class="hud-label">Average</span>
+          <span class="hud-vals"><span class="hud-time" id="avg-time"></span><span class="hud-moves" id="avg-moves"></span></span>
+        </div>
       </div>
       <div class="board-wrap" id="board-wrap">
         <div class="board" id="board" tabindex="0" role="application"
              aria-label="Puzzle board. Arrow keys move the glowing letter; press toward an empty space to slide it there. Press question mark for all keys."></div>
         <div class="admire-bar" id="admire-bar" hidden>
           <span id="admire-text"></span>
+          <button class="admire-share" id="admire-share" type="button" aria-label="Share my result">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>Share</span>
+          </button>
           <button id="admire-add" type="button">Add to leaderboard</button>
         </div>
         <p class="paused-note" id="paused-note"><strong>Paused</strong> <span class="only-keys">Press any key or click to keep going</span><span class="only-touch">Tap to keep going</span></p>
@@ -228,7 +239,7 @@
         <button class="btn" id="btn-test-sound" type="button">Test sound</button>
         <span class="audio-status" id="audio-status"></span>
       </div>
-      <p class="version">Version 1.16.2</p>
+      <p class="version">Version 1.17.0</p>
     </div>
   </div>
 </div>
@@ -239,6 +250,7 @@
   <div class="dialog win-dialog" role="dialog" aria-modal="true" aria-labelledby="win-title">
     <h2 id="win-title" class="win-title">You unpuzzled <span id="win-name"></span></h2>
     <p class="win-stats"><span id="win-time">0:00</span><span id="win-moves">0 moves</span></p>
+    <p class="win-avg" id="win-avg" hidden><strong id="win-verdict"></strong><span id="win-average"></span></p>
     <form class="name-form" id="name-form" novalidate>
       <label class="visually-hidden" for="name-input">Your name for the leaderboard</label>
       <div class="name-row">
@@ -248,13 +260,17 @@
       <p class="name-error" id="name-error" role="alert"></p>
     </form>
     <p class="win-added" id="win-added" role="status" hidden></p>
+    <button class="win-share" id="btn-share" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+      <span id="share-label">Share my result</span>
+    </button>
     <button class="win-admire" id="btn-admire" type="button">Admire my work</button>
   </div>
 </div>
 
-<script src="config.js?v=1.16.2"></script>
-<script src="themes.js?v=1.16.2"></script>
-<script src="game.js?v=1.16.2"></script>
+<script src="config.js?v=1.17.0"></script>
+<script src="themes.js?v=1.17.0"></script>
+<script src="game.js?v=1.17.0"></script>
 <!-- BODY-END -->
 </body>
 </html>
