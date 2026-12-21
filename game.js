@@ -22,10 +22,21 @@
   const bestFor = (id) => readJSON("uw.best." + id) || {};
   const saveBest = (id, b) => writeJSON("uw.best." + id, b);
 
+  // Leaderboard: this browser's finished games, fastest first, then fewest moves. A shared,
+  // all-players board needs a server; swap these two functions for its calls when it exists.
+  const MAX_SCORES = 10;
+  const byRank = (a, b) => a.ms - b.ms || a.moves - b.moves;
+  const scoresFor = (id) => { const s = readJSON("uw.scores." + id); return Array.isArray(s) ? s.sort(byRank) : []; };
+  function addScore(id, score) {
+    const list = scoresFor(id).concat(score).sort(byRank).slice(0, MAX_SCORES);
+    writeJSON("uw.scores." + id, list);
+  }
+
   /* ---------- state ---------- */
   let theme, N, tiles, gaps, tileAt, gapAt, cursor;
   let moves, history, startedAt, elapsed, timerId, won, found, foundCells;
-  let pendingNew = 0, toastTimer = 0;
+  let startLetters; // the board as this puzzle began, for Start over
+  let pendingRestart = 0, toastTimer = 0;
   let lastMoveAt = 0, paused = false;
   const IDLE_MS = 30000; // timer pauses after this long without a move
 
@@ -61,6 +72,8 @@
       }
     }
 
+    startLetters = (restore && restore.startLetters) || letters.slice();
+
     tiles = []; gaps = []; tileAt = new Array(total).fill(null); gapAt = new Array(total).fill(null);
     boardEl.innerHTML = "";
     boardEl.style.setProperty("--n", N);
@@ -95,6 +108,8 @@
     const startTile = (restore && restore.cursor != null && tileAt[restore.cursor]) || movableTiles()[0] || tiles[0];
     setCursor(startTile);
     buildWordList();
+    const ready = THEMES.filter((t) => t.available);
+    $("puzzle-count").textContent = `Puzzle ${ready.indexOf(theme) + 1} of ${ready.length}.`;
     renderBest();
     update();
     renderTime();
@@ -272,10 +287,13 @@
       t.el.classList.toggle("movable", neighborGaps(t).length > 0);
     });
     markTargets();
-    $("wordlist").querySelectorAll("li").forEach((li) => li.classList.toggle("done", found.has(li.dataset.word)));
+    $("wordlist").querySelectorAll("li").forEach((li) => {
+      const done = found.has(li.dataset.word);
+      li.classList.toggle("done", done);
+      li.setAttribute("aria-label", li.dataset.word + (done ? ", spelled" : ""));
+    });
     $("stat-words").textContent = `${found.size} / ${theme.words.length}`;
     $("stat-moves").textContent = moves;
-    $("btn-undo").disabled = history.length === 0;
 
     let newlySpelled = 0;
     found.forEach((w) => { if (!prev.has(w)) newlySpelled++; });
@@ -307,6 +325,12 @@
     elapsed = now - startedAt;
     renderTime();
   }
+  // Leaving the game screen stops the clock at once; the next move restarts it.
+  function pauseNow() {
+    if (!startedAt || paused || won) return;
+    elapsed = Date.now() - startedAt;
+    paused = true; renderTime(); setPausedUI(true);
+  }
   function setPausedUI(on) {
     $("stat-time-wrap").classList.toggle("paused", on);
     $("stat-time-label").textContent = on ? "Paused" : "Time";
@@ -337,6 +361,7 @@
     if (!b.moves || moves < b.moves) { b.moves = moves; notes.push("fewest moves"); }
     if (!b.ms || elapsed < b.ms) { b.ms = elapsed; notes.push("fastest time"); }
     saveBest(theme.id, b);
+    addScore(theme.id, { moves, ms: elapsed, at: Date.now() });
     renderBest();
     $("win-moves").textContent = moves;
     $("win-time").textContent = fmt(elapsed);
@@ -371,7 +396,7 @@
     const ctx = cv.getContext("2d");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const W = cv.width = cv.offsetWidth, H = cv.height = cv.offsetHeight;
-    const colors = ["#f1c75b", "#fff0c2", "#b8860b", "#efe2cc", "#8a5a0a"];
+    const colors = ["#f1c75b", "#fbecc4", "#c9ad76"];
     const ps = Array.from({ length: 170 }, () => ({
       x: Math.random() * W, y: -20 - Math.random() * H * 0.6,
       w: 6 + Math.random() * 8, h: 4 + Math.random() * 6,
@@ -454,35 +479,78 @@
     };
   })();
 
+  /* ---------- views: home, play, leaderboard ---------- */
+  let view = "home";
+  function route() {
+    const hash = location.hash.slice(1);
+    view = hash === "play" || hash === "leaderboard" ? hash : "home";
+    ["help", "settings", "menu", "win"].forEach((o) => { $(o).hidden = true; });
+    ["home", "play", "leaderboard"].forEach((v) => { $("view-" + v).hidden = v !== view; });
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", view === "play" ? "#2c1308" : "#f1c75b");
+    if (view === "play") {
+      if (won) newGame();
+      focusBoard();
+      if (moves === 0) openHelp(); // a fresh game starts with the instructions; Resume does not
+    } else {
+      pauseNow();
+      const label = moves > 0 && !won ? "Resume" : "Play";
+      $("home-play").textContent = label; $("scores-play").textContent = label;
+      if (view === "leaderboard") renderScores();
+    }
+    window.scrollTo(0, 0);
+  }
+  function renderScores() {
+    const list = scoresFor(theme.id), body = $("scores-body");
+    body.textContent = "";
+    list.forEach((s, i) => {
+      const tr = document.createElement("tr");
+      const date = new Date(s.at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+      [i + 1, fmt(s.ms), s.moves, date].forEach((v) => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+      body.appendChild(tr);
+    });
+    $("scores-table").hidden = !list.length;
+    $("scores-note").textContent = list.length
+      ? "Your best games on this device. Fastest time wins, and fewer moves breaks ties."
+      : "No finished puzzles yet. Spell all 13 words and your score will show up here.";
+  }
+
   /* ---------- ui wiring ---------- */
   function focusBoard() { boardEl.focus({ preventScroll: true }); }
-  function requestNew(viaKey) {
+  // Start over: same puzzle, back to its opening board, moves and clock at zero. Asks twice.
+  function requestRestart(viaKey) {
+    if (moves === 0 && !history.length) { toast("You're already at the start"); return; }
     const now = Date.now();
-    if (now - pendingNew < 2500) { pendingNew = 0; $("win").hidden = true; newGame(); toast("New puzzle. Good luck."); focusBoard(); return; }
-    pendingNew = now;
-    toast(viaKey ? "Press Enter again to start a new puzzle" : "Click again to start a new puzzle");
+    if (now - pendingRestart < 2500) {
+      pendingRestart = 0;
+      newGame({ theme: theme.id, letters: startLetters.slice(), moves: 0, elapsed: 0, running: false, won: false });
+      toast("Back to the start. Good luck.");
+      focusBoard();
+      return;
+    }
+    pendingRestart = now;
+    toast(viaKey ? "Press Enter again to start over" : "Click again to start over", 2500);
   }
+  function playAgain() { closeOverlays(); newGame(); focusBoard(); }
   function applyHints() {
     document.body.classList.toggle("hints", settings.hints);
-    $("hints-label").textContent = settings.hints ? "Hints on" : "Hints off";
-    $("btn-hints").classList.toggle("on", settings.hints);
     $("set-hints").checked = settings.hints;
   }
   function applySound() {
-    $("sound-label").textContent = settings.sound ? "Sound on" : "Sound off";
-    $("btn-sound").classList.toggle("on", settings.sound);
     $("set-sound").checked = settings.sound;
   }
-  function openHelp() { $("help").hidden = false; $("help-close").focus(); }
-  function closeOverlays() { $("help").hidden = true; $("win").hidden = true; focusBoard(); }
+  function openHelp() { pauseNow(); $("settings").hidden = true; $("menu").hidden = true; $("help").hidden = false; $("help-close").focus(); }
+  function openSettings() { pauseNow(); $("settings").hidden = false; $("settings-close").focus(); }
+  function openMenu() { pauseNow(); $("menu").hidden = false; $("menu-close").focus(); }
+  function closeOverlays() { $("menu").hidden = true; $("help").hidden = true; $("settings").hidden = true; $("win").hidden = true; focusBoard(); }
 
-  $("btn-undo").addEventListener("click", () => { undo(); focusBoard(); });
-  $("btn-hints").addEventListener("click", () => { settings.hints = !settings.hints; saveSettings(); applyHints(); focusBoard(); });
-  $("btn-sound").addEventListener("click", () => { settings.sound = !settings.sound; saveSettings(); applySound(); if (settings.sound) sound.confirm(); focusBoard(); });
-  $("btn-new").addEventListener("click", () => requestNew(false));
+  $("btn-new").addEventListener("click", () => requestRestart(false));
   $("btn-help").addEventListener("click", openHelp);
   $("help-close").addEventListener("click", closeOverlays);
-  $("btn-again").addEventListener("click", () => { pendingNew = Date.now(); requestNew(false); });
+  $("btn-menu").addEventListener("click", openMenu);
+  $("menu-close").addEventListener("click", closeOverlays);
+  $("btn-settings").addEventListener("click", openSettings);
+  $("settings-close").addEventListener("click", closeOverlays);
+  $("btn-again").addEventListener("click", playAgain);
   $("btn-admire").addEventListener("click", closeOverlays);
   $("btn-share").addEventListener("click", share);
   $("set-hints").addEventListener("change", (e) => { settings.hints = e.target.checked; saveSettings(); applyHints(); });
@@ -500,22 +568,27 @@
     report(); setTimeout(report, 400);
   });
   $("set-sound").addEventListener("change", (e) => { settings.sound = e.target.checked; saveSettings(); applySound(); if (settings.sound) sound.confirm(); });
-  [$("help"), $("win")].forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) closeOverlays(); }));
+  [$("help"), $("settings"), $("menu"), $("win")].forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) closeOverlays(); }));
   boardEl.addEventListener("focus", () => boardEl.classList.add("focused"));
   boardEl.addEventListener("blur", () => boardEl.classList.remove("focused"));
 
   document.addEventListener("keydown", (e) => {
+    if (view !== "play") {
+      if (view === "home" && e.key === "Enter" && e.target === document.body) location.hash = "play";
+      return;
+    }
     const tag = (e.target.tagName || "").toLowerCase();
     const typing = tag === "input" || tag === "select" || tag === "textarea";
-    const helpOpen = !$("help").hidden, winOpen = !$("win").hidden;
+    const helpOpen = !$("help").hidden, winOpen = !$("win").hidden, settingsOpen = !$("settings").hidden || !$("menu").hidden;
 
-    if (e.key === "Escape") { if (helpOpen || winOpen) closeOverlays(); else if (pendingNew) { pendingNew = 0; toast(""); } return; }
+    if (e.key === "Escape") { if (helpOpen || winOpen || settingsOpen) closeOverlays(); else if (pendingRestart && Date.now() - pendingRestart < 2500) { pendingRestart = 0; toast(""); } else openSettings(); return; }
     if (e.key === "?" || e.key === "F1") { e.preventDefault(); helpOpen ? closeOverlays() : openHelp(); return; }
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing && !helpOpen && !winOpen) { e.preventDefault(); undo(); return; }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing && !helpOpen && !winOpen && !settingsOpen) { e.preventDefault(); undo(); return; }
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (helpOpen) return;
+    if (helpOpen && e.key === "Tab") { e.preventDefault(); return; } // the close button is the only control
+    if (helpOpen || settingsOpen) return;
     if (winOpen) {
-      if (e.key === "Enter") { e.preventDefault(); pendingNew = Date.now(); requestNew(true); }
+      if (e.key === "Enter" && tag !== "a") { e.preventDefault(); playAgain(); }
       return;
     }
 
@@ -523,21 +596,21 @@
     const dir = KEY_DIRS[e.key];
     if (dir) { e.preventDefault(); arrow(dir, e.shiftKey); return; }
     if (e.key === "Tab" && onBoard) { e.preventDefault(); cycleMovable(e.shiftKey ? -1 : 1); return; }
-    if (e.key === "Backspace") { e.preventDefault(); undo(); return; }
-    if (e.key === "Enter" && onBoard) { e.preventDefault(); requestNew(true); return; }
+    if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); undo(); return; }
+    if (e.key === "Enter" && onBoard) { e.preventDefault(); requestRestart(true); return; }
     if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); jumpToLetter(e.key.toUpperCase()); return; }
   });
 
-  // Theme chips
-  const nav = $("theme-nav");
-  THEMES.forEach((t) => {
+  // Theme chips: only themes that are ready, and only once there is a choice to make.
+  const nav = $("theme-nav"), ready = THEMES.filter((t) => t.available);
+  nav.hidden = ready.length < 2;
+  ready.forEach((t) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "chip" + (t.id === "coffee" ? " active" : "");
-    b.textContent = t.name; b.disabled = !t.available;
-    if (t.available) b.addEventListener("click", () => { newGame({ theme: t.id }); nav.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === b)); focusBoard(); });
+    b.textContent = t.name;
+    b.addEventListener("click", () => { newGame({ theme: t.id }); nav.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === b)); focusBoard(); });
     nav.appendChild(b);
   });
-  $("year").textContent = new Date().getFullYear();
 
   // Debug/test hook: load a specific layout (64 chars, "." = empty). Used by automated tests.
   window.UW_DEBUG = {
@@ -550,13 +623,14 @@
 
   // Hot reload (artifact viewer only): keep the board when the page is republished.
   const snapshot = () => ({
-    theme: theme.id, letters: currentLetters(), cursor: cursor ? cursor.idx : null,
-    moves, history, elapsed: startedAt ? Date.now() - startedAt : elapsed, running: !!startedAt && !won, won
+    theme: theme.id, letters: currentLetters(), startLetters, cursor: cursor ? cursor.idx : null,
+    moves, history, elapsed: startedAt && !paused && !won ? Date.now() - startedAt : elapsed, running: !!startedAt && !won, won
   });
   const start = (data) => {
     applyHints(); applySound();
     if (data && data.letters && data.letters.length === 64) newGame(data); else newGame();
-    focusBoard();
+    route();
+    window.addEventListener("hashchange", route);
   };
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(snapshot);

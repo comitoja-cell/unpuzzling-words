@@ -4,156 +4,177 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Unpuzzling Words</title>
-<meta name="description" content="Slide the tiles to spell all 13 coffee words at once. Easy to learn, hard to master. A word puzzle by Games Over Coffee.">
-<meta name="theme-color" content="#1b0d07">
+<meta name="claude:search" content="Sliding word-tile puzzle game. The player arranges 60 letter tiles on an 8 by 8 board to spell 13 coffee words at once, using keyboard or mouse. Has a gold home screen with Play and See leaderboard, a brown and gold game board, and a leaderboard of the best games on this device.">
+<meta name="description" content="Arrange 60 letters to spell 13 words. A sliding word puzzle created by Jake Comito.">
+<meta name="theme-color" content="#f1c75b">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.0.6">
+<link rel="stylesheet" href="styles.css?v=1.6.1">
 </head>
 <body>
 <!-- BODY-START -->
-<div class="page">
+<!-- Home screen. Views switch on the URL hash: (none) = home, #play, #leaderboard -->
+<main class="splash" id="view-home">
+  <div class="home">
+    <!-- Placeholder logo. Also in logo.svg (tab icon); replace both when the final logo is ready. -->
+    <svg class="home-logo" viewBox="0 0 100 100" aria-hidden="true">
+      <rect width="100" height="100" rx="20" fill="#2c1308"/>
+      <rect x="54.5" y="12.5" width="33" height="33" rx="6.5" fill="none" stroke="#f1c75b" stroke-opacity=".45" stroke-width="3"/>
+      <rect x="11" y="11" width="36" height="36" rx="8" fill="#f1c75b"/>
+      <path d="M21 20v10a8 8 0 0 0 16 0V20" class="logo-ink"/>
+      <rect x="11" y="53" width="36" height="36" rx="8" fill="#f1c75b"/>
+      <g class="logo-slider">
+        <rect x="53" y="53" width="36" height="36" rx="8" fill="#f1c75b"/>
+        <path d="M60 62l5 18 6-14 6 14 5-18" class="logo-ink"/>
+      </g>
+    </svg>
+    <h1 class="home-title">Unpuzzling Words</h1>
+    <p class="home-tagline">Arrange 60 letters to spell 13 words.</p>
+    <div class="home-actions">
+      <a class="pill" href="#leaderboard">See leaderboard</a>
+      <a class="pill pill-solid" id="home-play" href="#play">Play</a>
+    </div>
+    <p class="home-credit">Created by Jake Comito</p>
+  </div>
+</main>
+
+<!-- Leaderboard -->
+<main class="splash" id="view-leaderboard" hidden>
+  <div class="scores">
+    <a class="scores-back" href="#home">Back to home</a>
+    <h1 class="scores-title">Leaderboard</h1>
+    <p class="scores-note" id="scores-note"></p>
+    <table class="scores-table" id="scores-table" hidden>
+      <thead><tr><th scope="col">Rank</th><th scope="col">Time</th><th scope="col">Moves</th><th scope="col">Date</th></tr></thead>
+      <tbody id="scores-body"></tbody>
+    </table>
+    <a class="pill pill-solid" id="scores-play" href="#play">Play</a>
+  </div>
+</main>
+
+<div class="page" id="view-play" hidden>
 
   <header class="masthead">
-    <div class="brand">
-      <h1 class="wordmark" aria-label="Unpuzzling Words">
-        <span class="wm-top">Unpuzzling</span>
-        <span class="wm-bottom">Words</span>
-      </h1>
+    <button class="menu-button" id="btn-menu" type="button" aria-label="Menu" aria-haspopup="dialog">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
+    </button>
+    <a class="brand" href="#home" aria-label="Unpuzzling Words, back to home">
+      <span class="wordmark">Unpuzzling Words</span>
+    </a>
+    <div class="toolbar" role="toolbar" aria-label="Game controls">
+      <button class="tool" id="btn-new" type="button" aria-keyshortcuts="Enter">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5v5h5"/><path d="M4.4 9.5A8.5 8.5 0 1 1 3.6 13.5"/></svg>
+        <span>Start over</span>
+        <kbd aria-hidden="true">Enter</kbd>
+      </button>
+      <button class="tool" id="btn-settings" type="button" aria-keyshortcuts="Escape">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 5.3L10.4 2.5L13.6 2.5L13.8 5.3L15.4 6.0L17.6 4.2L19.8 6.4L18.0 8.5L18.7 10.2L21.5 10.4L21.5 13.6L18.7 13.8L18.0 15.4L19.8 17.6L17.6 19.8L15.4 18.0L13.8 18.7L13.6 21.5L10.4 21.5L10.2 18.7L8.5 18.0L6.4 19.8L4.2 17.6L6.0 15.5L5.3 13.8L2.5 13.6L2.5 10.4L5.3 10.2L6.0 8.5L4.2 6.4L6.4 4.2L8.5 6.0Z"/><circle cx="12" cy="12" r="2.9"/></svg>
+        <span>Settings</span>
+        <kbd aria-hidden="true">Esc</kbd>
+      </button>
+      <button class="tool" id="btn-help" type="button" aria-keyshortcuts="?">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.4a2.7 2.7 0 0 1 5.3.7c0 1.8-2.7 2.3-2.7 3.9"/><path d="M12 17.2v.01"/></svg>
+        <span>How to play</span>
+        <kbd aria-hidden="true">?</kbd>
+      </button>
     </div>
-    <nav class="themes" aria-label="Themes" id="theme-nav"></nav>
   </header>
+  <nav class="themes" aria-label="Themes" id="theme-nav" hidden></nav>
 
   <main class="stage">
 
-    <!-- Left ad rail (desktop only). Replace the inner placeholder with your ad network snippet. -->
-    <aside class="rail rail-left">
-      <div class="ad-slot ad-rail" data-ad="rail-left" aria-label="Advertisement">
-        <span class="ad-label">Advertisement</span>
-        <span class="ad-size">160 × 600</span>
-      </div>
-    </aside>
-
     <section class="table" aria-label="Game">
-      <div class="hud" role="status" aria-live="polite">
+      <div class="count" role="status">
         <div class="stat"><span class="stat-label">Words</span><span class="stat-value" id="stat-words">0 / 13</span></div>
+      </div>
+      <ul class="wordlist" id="wordlist" aria-label="Words to spell"></ul>
+      <div class="hud">
         <div class="stat"><span class="stat-label">Moves</span><span class="stat-value" id="stat-moves">0</span></div>
         <div class="stat" id="stat-time-wrap"><span class="stat-label" id="stat-time-label">Time</span><span class="stat-value" id="stat-time">0:00</span></div>
-        <div class="stat stat-best"><span class="stat-label">Best</span><span class="stat-value" id="stat-best">—</span></div>
+        <div class="stat"><span class="stat-label">Best</span><span class="stat-value" id="stat-best">—</span></div>
       </div>
-
-      <div class="tray">
-        <div class="tray-inner">
-          <div class="board-wrap">
-            <div class="board" id="board" tabindex="0" role="application"
-                 aria-label="Puzzle board. Arrow keys move the glowing letter; press toward an empty space to slide it there. Press question mark for all keys."></div>
-          </div>
-          <ul class="wordlist" id="wordlist" aria-label="Words to spell"></ul>
-        </div>
-      </div>
-
-      <div class="toolbar">
-        <button class="btn" id="btn-undo" type="button" title="Undo (Backspace)"><span class="key">⌫</span> Undo</button>
-        <button class="btn" id="btn-hints" type="button" title="Toggle hints"><span id="hints-label">Hints on</span></button>
-        <button class="btn" id="btn-sound" type="button" title="Toggle sound"><span id="sound-label">Sound on</span></button>
-        <button class="btn" id="btn-new" type="button" title="New puzzle (Enter twice)"><span class="key">↵</span> New puzzle</button>
-        <button class="btn btn-gold" id="btn-help" type="button" title="How to play (?)"><span class="key">?</span> Keys &amp; rules</button>
+      <div class="board-wrap">
+        <div class="board" id="board" tabindex="0" role="application"
+             aria-label="Puzzle board. Arrow keys move the glowing letter; press toward an empty space to slide it there. Press question mark for all keys."></div>
       </div>
       <p class="toast" id="toast" aria-live="polite"></p>
     </section>
 
-    <aside class="rail rail-right">
-      <div class="panel keys-panel" aria-label="Keyboard reference">
-        <h2 class="panel-title">Keys</h2>
-        <dl class="keymap">
-          <div><dt><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dt><dd>Move the glowing letter. Press toward an empty space and the letter slides into it; otherwise the glow hops to the next letter</dd></div>
-          <div><dt><kbd>A</kbd>–<kbd>Z</kbd></dt><dd>Jump to the next tile with that letter</dd></div>
-          <div><dt><kbd>Tab</kbd></dt><dd>Jump to the next letter that can move</dd></div>
-          <div><dt><kbd>Shift</kbd>+<kbd>→</kbd></dt><dd>Hop over an empty space without moving anything</dd></div>
-          <div><dt><kbd>⌫</kbd></dt><dd>Undo</dd></div>
-          <div><dt><kbd>↵</kbd> <kbd>↵</kbd></dt><dd>New puzzle (press twice)</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd>Full rules &amp; settings</dd></div>
-        </dl>
-        <p class="panel-note">Mouse works too: click a tile beside an empty space to slide it, or click any tile to pick it up.</p>
-      </div>
-      <div class="ad-slot ad-square" data-ad="square" aria-label="Advertisement">
-        <span class="ad-label">Advertisement</span>
-        <span class="ad-size">300 × 250</span>
-      </div>
-    </aside>
   </main>
 
-  <!-- Banner under the game. On phones this collapses to 320 × 50. -->
-  <div class="ad-slot ad-banner" data-ad="banner" aria-label="Advertisement">
-    <span class="ad-label">Advertisement</span>
-    <span class="ad-size">728 × 90</span>
-  </div>
-
-  <section class="howto">
-    <h2 class="section-title">How to play</h2>
-    <div class="howto-grid">
-      <article>
-        <h3>The goal</h3>
-        <p>Spell all thirteen coffee words on the board at the same time. A word counts when its letters sit side by side in a row or a column, reading in any direction: left, right, up, or down. Words can go anywhere, cross each other, and share letters.</p>
-      </article>
-      <article>
-        <h3>The catch</h3>
-        <p>There are sixty tiles and only four empty spaces, and you can move one tile at a time. Getting three or four words is easy. Keeping them while you build the rest is the puzzle.</p>
-      </article>
-      <article>
-        <h3>Nothing locks</h3>
-        <p>A spelled word glows gold and gets checked off. Slide a letter out and it un-spells. Every arrangement that shows all thirteen words wins, so there are many solutions, and none of them are handed to you.</p>
-      </article>
-      <article>
-        <h3>Play it fast</h3>
-        <p>A gold glow marks the letter you are holding. Arrow keys move it, type a letter to jump straight to it, <kbd>Tab</kbd> hops to whatever can move, and <kbd>Backspace</kbd> undoes. Hands never leave the keyboard.</p>
-      </article>
-    </div>
-  </section>
-
   <footer class="footer">
-    <p>© <span id="year"></span> Games Over Coffee. Unpuzzling Words™. More themes brewing: Farm Animals, Outer Space, Jobs. <span class="version">v1.0.6</span></p>
+    <p>Created by Jake Comito. <span id="puzzle-count"></span></p>
   </footer>
 </div>
 
-<!-- Help / settings overlay -->
+<!-- Menu -->
+<div class="overlay menu-overlay" id="menu" hidden>
+  <nav class="menu" role="dialog" aria-modal="true" aria-label="Menu">
+    <button class="menu-close" id="menu-close" type="button" aria-label="Close menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    <ul>
+      <!-- My unpuzzles has no page yet; make it a link like Leaderboards when it does. -->
+      <li><span>My unpuzzles <small>Coming soon</small></span></li>
+      <li><a href="#leaderboard">Leaderboards</a></li>
+    </ul>
+  </nav>
+</div>
+
+<!-- How to play: opens on Play, from the ? icon, and with the ? key -->
 <div class="overlay" id="help" hidden>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="help-title">
-    <button class="dialog-close" id="help-close" type="button" aria-label="Close">×</button>
-    <h2 id="help-title" class="dialog-title">Keys &amp; rules</h2>
-    <div class="dialog-cols">
-      <div>
-        <h3>Keys</h3>
-        <dl class="keymap">
-          <div><dt><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dt><dd>Move the glowing letter. If the space in that direction is empty, the letter slides into it. If another letter is there, the glow hops onto that letter instead.</dd></div>
-          <div><dt><kbd>A</kbd>–<kbd>Z</kbd></dt><dd>Type a letter to jump to the next tile with that letter (keep pressing to cycle)</dd></div>
-          <div><dt><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></dt><dd>Next / previous letter that can move right now</dd></div>
-          <div><dt><kbd>Shift</kbd>+arrow</dt><dd>Hop the glow over an empty space without sliding anything</dd></div>
-          <div><dt><kbd>Backspace</kbd> or <kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>Undo the last move</dd></div>
-          <div><dt><kbd>Enter</kbd> twice</dt><dd>New puzzle</dd></div>
-          <div><dt><kbd>?</kbd> or <kbd>Esc</kbd></dt><dd>Open / close this panel</dd></div>
-        </dl>
+  <div class="dialog how-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <button class="dialog-close" id="help-close" type="button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    <h2 id="help-title" class="dialog-title">How to play</h2>
+    <p class="how-goal">Unpuzzle all 13 words as quickly as possible to reach the weekly leaderboard.</p>
+    <ul class="how-rules">
+      <li>Words can read in any direction: left, right, up, or down.</li>
+      <li>Words can cross and share letters.</li>
+    </ul>
+    <ul class="how-list">
+      <li style="--turn:0">
+        <div class="how-keys"><span class="arrow-cluster" role="img" aria-label="Arrow keys"><kbd class="cap up">↑</kbd><kbd class="cap left press">←</kbd><kbd class="cap down">↓</kbd><kbd class="cap right">→</kbd></span></div>
+        <div class="demo" style="--a:3;--b:2" aria-hidden="true"><span class="d-well" style="--at:0"></span><span class="d-tile" style="--at:0">M</span><span class="d-well" style="--at:1"></span><span class="d-tile" style="--at:1">U</span><span class="d-well" style="--at:2"></span><span class="d-well" style="--at:3"></span><span class="d-glow d-tile">G</span></div>
+        <p>Move the glowing letter by pressing an arrow key.</p>
+      </li>
+      <li style="--turn:1">
+        <div class="how-keys"><kbd class="cap press">A</kbd><span class="cap-join">–</span><kbd class="cap">Z</kbd></div>
+        <div class="demo" style="--a:0;--b:1" aria-hidden="true"><span class="d-well" style="--at:0"></span><span class="d-tile" style="--at:0">C</span><span class="d-well" style="--at:1"></span><span class="d-tile" style="--at:1">A</span><span class="d-well" style="--at:2"></span><span class="d-tile" style="--at:2">F</span><span class="d-well" style="--at:3"></span><span class="d-tile" style="--at:3">E</span><span class="d-glow"></span></div>
+        <p>Jump to the next tile with that letter.</p>
+      </li>
+      <li style="--turn:2">
+        <div class="how-keys"><kbd class="cap wide press">Tab</kbd></div>
+        <div class="demo" style="--a:0;--b:2" aria-hidden="true"><span class="d-well" style="--at:0"></span><span class="d-tile" style="--at:0">S</span><span class="d-well" style="--at:1"></span><span class="d-tile" style="--at:1">U</span><span class="d-well" style="--at:2"></span><span class="d-tile" style="--at:2">G</span><span class="d-well" style="--at:3"></span><span class="d-glow"></span></div>
+        <p>Jump to the next movable letter.</p>
+      </li>
+      <li style="--turn:3">
+        <div class="how-keys"><kbd class="cap wide press">Shift</kbd><span class="cap-join">+</span><kbd class="cap press">→</kbd></div>
+        <div class="demo" style="--a:1;--b:3" aria-hidden="true"><span class="d-well" style="--at:0"></span><span class="d-tile" style="--at:0">I</span><span class="d-well" style="--at:1"></span><span class="d-tile" style="--at:1">C</span><span class="d-well" style="--at:2"></span><span class="d-well" style="--at:3"></span><span class="d-tile" style="--at:3">E</span><span class="d-glow"></span></div>
+        <p>Hop over an empty space without moving anything.</p>
+      </li>
+      <li style="--turn:4">
+        <div class="how-keys"><kbd class="cap wide press">Delete</kbd></div>
+        <div class="demo" style="--a:2;--b:3" aria-hidden="true"><span class="d-well" style="--at:0"></span><span class="d-tile" style="--at:0">M</span><span class="d-well" style="--at:1"></span><span class="d-tile" style="--at:1">U</span><span class="d-well" style="--at:2"></span><span class="d-well" style="--at:3"></span><span class="d-glow d-tile">G</span></div>
+        <p>Move the last letter back.</p>
+      </li>
+    </ul>
+    <p class="how-mouse">You can also click or tap a letter next to an empty space to slide it.</p>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="overlay" id="settings" hidden>
+  <div class="dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <button class="dialog-close" id="settings-close" type="button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    <h2 id="settings-title" class="dialog-title">Settings</h2>
+    <div class="settings">
+      <label class="setting"><input type="checkbox" id="set-hints" checked> Highlight spelled words on the board</label>
+      <label class="setting"><input type="checkbox" id="set-sound" checked> Sound</label>
+      <div class="setting">
+        <button class="btn" id="btn-test-sound" type="button">Test sound</button>
+        <span class="audio-status" id="audio-status"></span>
       </div>
-      <div>
-        <h3>Rules</h3>
-        <ul class="rules">
-          <li>Slide one tile at a time into an empty space.</li>
-          <li>Spell every word in the list at once. Rows or columns, reading in any direction.</li>
-          <li>Words may sit anywhere and may share letters.</li>
-          <li>Nothing locks. Moving a letter out un-spells the word.</li>
-          <li>Fewer moves and a faster time make a better score.</li>
-        </ul>
-        <h3>Settings</h3>
-        <div class="settings">
-          <label class="setting"><input type="checkbox" id="set-hints" checked> Show hints</label>
-          <label class="setting"><input type="checkbox" id="set-sound" checked> Sound</label>
-          <div class="setting">
-            <button class="btn" id="btn-test-sound" type="button">Test sound</button>
-            <span class="audio-status" id="audio-status"></span>
-          </div>
-        </div>
-      </div>
+      <p class="version">Version 1.6.1</p>
     </div>
   </div>
 </div>
@@ -172,14 +193,15 @@
     <p class="win-note" id="win-note"></p>
     <div class="win-actions">
       <button class="btn btn-gold" id="btn-share" type="button">Copy result</button>
-      <button class="btn" id="btn-again" type="button"><span class="key">N</span> Play again</button>
+      <button class="btn" id="btn-again" type="button">Play again <kbd aria-hidden="true">Enter</kbd></button>
+      <a class="btn" href="#leaderboard">See leaderboard</a>
       <button class="btn" id="btn-admire" type="button">Admire the board</button>
     </div>
   </div>
 </div>
 
-<script src="themes.js?v=1.0.6"></script>
-<script src="game.js?v=1.0.6"></script>
+<script src="themes.js?v=1.6.1"></script>
+<script src="game.js?v=1.6.1"></script>
 <!-- BODY-END -->
 </body>
 </html>

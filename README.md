@@ -8,10 +8,18 @@ Plain HTML/CSS/JS, no build step. Open `index.html` in a browser, or host the fo
 
 | File | What it is |
 |---|---|
-| `index.html` | Page structure: masthead, board, keyboard reference, ad slots, how-to-play, overlays |
+| `index.html` | Page structure: home, leaderboard, game board, How to play, settings, win screen |
+| `logo.svg` | Placeholder logo (tab icon). The home screen has the same drawing inline in `index.html` |
 | `styles.css` | All styling. Design tokens live in `:root` at the top |
 | `themes.js` | Theme data: words and the exact tile inventory per theme |
 | `game.js` | Game logic: shuffle, moves, undo, word detection, win state, sounds, keys |
+
+## Screens
+
+The URL hash picks the screen: no hash (or `#home`) is home, `#play` is the game, `#leaderboard` is the leaderboard.
+The leaderboard keeps this browser's 10 best finished games in `localStorage`. A shared one needs a server; replace `scoresFor` and `addScore` in `game.js`.
+
+The How to play window opens whenever `#play` is entered with no moves made, and from the ? icon. Opening it pauses the timer.
 
 ## Rules (as implemented)
 
@@ -30,9 +38,10 @@ A gold glow marks the letter you are holding.
 | A–Z | Jump to the next tile with that letter (press again to cycle) |
 | Tab / Shift+Tab | Next / previous letter that can move right now |
 | Shift+arrow | Hop over an empty space without sliding anything |
-| Backspace / Ctrl+Z | Undo |
-| Enter Enter | New puzzle |
-| ? | Keys & rules |
+| Delete / Backspace / Ctrl+Z | Undo |
+| Enter Enter | Start over (same puzzle, opening board) |
+| Esc | Settings, or close the open window |
+| ? | How to play |
 
 Mouse: click a tile beside an empty space to slide it, or click any tile to pick it up.
 
@@ -42,7 +51,7 @@ Copy the `coffee` block in `themes.js`, set `words`, set `tiles` to the exact 60
 
 ## Ads
 
-Three reserved slots in `index.html` carry `data-ad="rail-left" | "square" | "banner"`. Replace each placeholder's inner markup with your ad network's snippet once approved. Sizes: 160×600, 300×250, 728×90 (320×50 on phones).
+No ad slots right now (removed in v1.3.0). Planned sizes when they return: 160×600 rail, 300×250 square, 728×90 banner (320×50 on phones).
 
 ## Deploy
 
@@ -50,4 +59,4 @@ Any static host works: GitHub Pages, Netlify, Vercel, Cloudflare Pages. Point it
 
 ## Mobile app (later)
 
-Wrap this folder with Capacitor for iOS/Android, add touch swipe handling in `game.js`, and swap the ad slots for AdMob.
+Wrap this folder with Capacitor for iOS/Android, add touch swipe handling in `game.js`, and add AdMob.
