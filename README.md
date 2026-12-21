@@ -16,8 +16,17 @@ Plain HTML/CSS/JS, no build step. Open `index.html` in a browser, or host the fo
 
 ## Screens
 
-The URL hash picks the screen: no hash (or `#home`) is home, `#play` is the game, `#leaderboard` is the leaderboard.
-The leaderboard keeps this browser's 10 best finished games in `localStorage`. A shared one needs a server; replace `scoresFor` and `addScore` in `game.js`.
+The URL hash picks the screen: no hash (or `#home`) is home, `#play` is the game, `#play-<id>` is one past puzzle, `#unpuzzles` lists every puzzle, `#leaderboard` is the leaderboard.
+Any puzzle can be played any number of times. A game in progress is kept in that browser's `localStorage`.
+After a win, players enter a name (no accounts). The leaderboard shows the 20 fastest per puzzle, one row per device (its best time).
+It uses the server whose address is in `config.js`; while that is empty, scores stay in the browser.
+
+## Score server
+
+`server/` is a Cloudflare Worker with a D1 database. It replays each submitted game from the puzzle's opening board before accepting it.
+Live at the address in `config.js`, in Jake's Cloudflare account (Worker `unpuzzling-words-scores`, database `unpuzzling-words`).
+To deploy a change: `cd server && npm install && npx wrangler deploy`. To remove a score, delete its row from the `scores` table.
+Redeploy the server whenever `themes.js` changes, since it reads the same puzzles.
 
 The How to play window opens whenever `#play` is entered with no moves made, and from the ? icon. Opening it pauses the timer.
 
@@ -26,7 +35,7 @@ The How to play window opens whenever `#play` is entered with no moves made, and
 - 8×8 board, 60 letter tiles, 4 empty spaces. One tile moves at a time.
 - A word counts when it reads along a row or a column in any direction (left, right, up, or down), anywhere on the board. Words may share letters.
 - Any arrangement showing all 13 words wins. Nothing locks; moving a letter out un-spells the word.
-- Each game is a fresh random shuffle. With four empty spaces every arrangement is reachable, so every shuffle is solvable. A forward-only solution for the coffee tile set was verified by search.
+- Every puzzle has one fixed opening board (`start` in `themes.js`), the same for everyone. With four empty spaces every arrangement is reachable, so every shuffle is solvable. A forward-only solution for the coffee tile set was verified by search.
 
 ## Keys
 
@@ -39,7 +48,7 @@ A gold glow marks the letter you are holding.
 | Tab / Shift+Tab | Next / previous letter that can move right now |
 | Shift+arrow | Hop over an empty space without sliding anything |
 | Delete / Backspace / Ctrl+Z | Undo |
-| Enter Enter | Start over (same puzzle, opening board) |
+| Enter Enter | Start over (same puzzle, opening board, clock back to zero) |
 | Esc | Settings, or close the open window |
 | ? | How to play |
 

@@ -6,12 +6,12 @@
 <title>Unpuzzling Words</title>
 <meta name="claude:search" content="Sliding word-tile puzzle game. The player arranges 60 letter tiles on an 8 by 8 board to spell 13 coffee words at once, using keyboard or mouse. Has a gold home screen with Play and See leaderboard, a brown and gold game board, and a leaderboard of the best games on this device.">
 <meta name="description" content="Arrange 60 letters to spell 13 words. A sliding word puzzle created by Jake Comito.">
-<meta name="theme-color" content="#f1c75b">
+<meta name="theme-color" content="#d4a24c">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.6.1">
+<link rel="stylesheet" href="styles.css?v=1.13.1">
 </head>
 <body>
 <!-- BODY-START -->
@@ -21,12 +21,12 @@
     <!-- Placeholder logo. Also in logo.svg (tab icon); replace both when the final logo is ready. -->
     <svg class="home-logo" viewBox="0 0 100 100" aria-hidden="true">
       <rect width="100" height="100" rx="20" fill="#2c1308"/>
-      <rect x="54.5" y="12.5" width="33" height="33" rx="6.5" fill="none" stroke="#f1c75b" stroke-opacity=".45" stroke-width="3"/>
-      <rect x="11" y="11" width="36" height="36" rx="8" fill="#f1c75b"/>
+      <rect x="54.5" y="12.5" width="33" height="33" rx="6.5" fill="none" stroke="#d4a24c" stroke-opacity=".45" stroke-width="3"/>
+      <rect x="11" y="11" width="36" height="36" rx="8" fill="#d4a24c"/>
       <path d="M21 20v10a8 8 0 0 0 16 0V20" class="logo-ink"/>
-      <rect x="11" y="53" width="36" height="36" rx="8" fill="#f1c75b"/>
+      <rect x="11" y="53" width="36" height="36" rx="8" fill="#d4a24c"/>
       <g class="logo-slider">
-        <rect x="53" y="53" width="36" height="36" rx="8" fill="#f1c75b"/>
+        <rect x="53" y="53" width="36" height="36" rx="8" fill="#d4a24c"/>
         <path d="M60 62l5 18 6-14 6 14 5-18" class="logo-ink"/>
       </g>
     </svg>
@@ -40,17 +40,34 @@
   </div>
 </main>
 
+<!-- Past unpuzzles: what's left to play, and what's done -->
+<main class="splash" id="view-unpuzzles" hidden>
+  <div class="scores">
+    <a class="scores-back" href="#home">Back to home</a>
+    <h1 class="scores-title">Past unpuzzles</h1>
+    <ul class="past-list" id="past-list"></ul>
+  </div>
+</main>
+
 <!-- Leaderboard -->
 <main class="splash" id="view-leaderboard" hidden>
   <div class="scores">
     <a class="scores-back" href="#home">Back to home</a>
     <h1 class="scores-title">Leaderboard</h1>
-    <p class="scores-note" id="scores-note"></p>
+    <div class="scores-nav">
+      <button id="scores-prev" type="button" aria-label="Previous puzzle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="scores-pick">
+        <select id="scores-pick" aria-label="Choose a puzzle"></select>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
+      </div>
+      <button id="scores-next" type="button" aria-label="Next puzzle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <p class="scores-week" id="scores-week"></p>
+    <p class="scores-note" id="scores-note" role="status"></p>
     <table class="scores-table" id="scores-table" hidden>
-      <thead><tr><th scope="col">Rank</th><th scope="col">Time</th><th scope="col">Moves</th><th scope="col">Date</th></tr></thead>
+      <thead><tr><th scope="col">Rank</th><th scope="col">Name</th><th scope="col">Time</th><th scope="col">Moves</th><th scope="col">Finished</th></tr></thead>
       <tbody id="scores-body"></tbody>
     </table>
-    <a class="pill pill-solid" id="scores-play" href="#play">Play</a>
   </div>
 </main>
 
@@ -81,7 +98,6 @@
       </button>
     </div>
   </header>
-  <nav class="themes" aria-label="Themes" id="theme-nav" hidden></nav>
 
   <main class="stage">
 
@@ -90,14 +106,15 @@
         <div class="stat"><span class="stat-label">Words</span><span class="stat-value" id="stat-words">0 / 13</span></div>
       </div>
       <ul class="wordlist" id="wordlist" aria-label="Words to spell"></ul>
+      <h2 class="puzzle-title"><span id="puzzle-label"></span><strong id="puzzle-name"></strong></h2>
       <div class="hud">
         <div class="stat"><span class="stat-label">Moves</span><span class="stat-value" id="stat-moves">0</span></div>
         <div class="stat" id="stat-time-wrap"><span class="stat-label" id="stat-time-label">Time</span><span class="stat-value" id="stat-time">0:00</span></div>
-        <div class="stat"><span class="stat-label">Best</span><span class="stat-value" id="stat-best">—</span></div>
       </div>
-      <div class="board-wrap">
+      <div class="board-wrap" id="board-wrap">
         <div class="board" id="board" tabindex="0" role="application"
              aria-label="Puzzle board. Arrow keys move the glowing letter; press toward an empty space to slide it there. Press question mark for all keys."></div>
+        <p class="paused-note" id="paused-note"><strong>Paused</strong> Tap or press any key to keep going</p>
       </div>
       <p class="toast" id="toast" aria-live="polite"></p>
     </section>
@@ -114,9 +131,8 @@
   <nav class="menu" role="dialog" aria-modal="true" aria-label="Menu">
     <button class="menu-close" id="menu-close" type="button" aria-label="Close menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
     <ul>
-      <!-- My unpuzzles has no page yet; make it a link like Leaderboards when it does. -->
-      <li><span>My unpuzzles <small>Coming soon</small></span></li>
-      <li><a href="#leaderboard">Leaderboards</a></li>
+      <li><a href="#unpuzzles">Past unpuzzles</a></li>
+      <li><a href="#leaderboard">Leaderboard</a></li>
     </ul>
   </nav>
 </div>
@@ -130,6 +146,7 @@
     <ul class="how-rules">
       <li>Words can read in any direction: left, right, up, or down.</li>
       <li>Words can cross and share letters.</li>
+      <li>The timer pauses and the letters hide if you don't move a tile for 30 seconds. Tap or press any key to keep going.</li>
     </ul>
     <ul class="how-list">
       <li style="--turn:0">
@@ -174,7 +191,7 @@
         <button class="btn" id="btn-test-sound" type="button">Test sound</button>
         <span class="audio-status" id="audio-status"></span>
       </div>
-      <p class="version">Version 1.6.1</p>
+      <p class="version">Version 1.13.1</p>
     </div>
   </div>
 </div>
@@ -188,20 +205,27 @@
     <div class="win-stats">
       <div><span class="stat-label">Moves</span><span class="stat-value" id="win-moves">0</span></div>
       <div><span class="stat-label">Time</span><span class="stat-value" id="win-time">0:00</span></div>
-      <div><span class="stat-label">Best</span><span class="stat-value" id="win-best">—</span></div>
     </div>
-    <p class="win-note" id="win-note"></p>
+    <form class="name-form" id="name-form" novalidate>
+      <label for="name-input">Add your name to the leaderboard</label>
+      <div class="name-row">
+        <input id="name-input" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" aria-describedby="name-error">
+        <button class="btn btn-gold" id="name-submit" type="submit">Add to leaderboard</button>
+      </div>
+      <p class="name-error" id="name-error" role="alert"></p>
+    </form>
     <div class="win-actions">
-      <button class="btn btn-gold" id="btn-share" type="button">Copy result</button>
+      <button class="btn" id="btn-share" type="button">Copy result</button>
       <button class="btn" id="btn-again" type="button">Play again <kbd aria-hidden="true">Enter</kbd></button>
-      <a class="btn" href="#leaderboard">See leaderboard</a>
+      <a class="btn" id="win-scores" href="#leaderboard">See leaderboard</a>
       <button class="btn" id="btn-admire" type="button">Admire the board</button>
     </div>
   </div>
 </div>
 
-<script src="themes.js?v=1.6.1"></script>
-<script src="game.js?v=1.6.1"></script>
+<script src="config.js?v=1.13.1"></script>
+<script src="themes.js?v=1.13.1"></script>
+<script src="game.js?v=1.13.1"></script>
 <!-- BODY-END -->
 </body>
 </html>

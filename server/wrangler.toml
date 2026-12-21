@@ -1,0 +1,13 @@
+name = "unpuzzling-words-scores"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "unpuzzling-words"
+database_id = "77a02f24-3962-4da5-a7af-fc125911acfc"

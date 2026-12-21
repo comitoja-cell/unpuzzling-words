@@ -13,31 +13,58 @@
   const DIRS = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
   const KEY_DIRS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 
+  // Puzzles that are out, oldest first. The game always plays the newest one.
+  const RELEASED = THEMES.filter((t) => t.available), CURRENT = RELEASED[RELEASED.length - 1];
+  const dayName = (d) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const weekOf = (t) => { const a = new Date(t.week + "T00:00:00Z"); return `${dayName(a)} to ${dayName(new Date(+a + 6 * 864e5))}`; };
+
   /* ---------- persistence (per-browser conveniences only) ---------- */
   const SETTINGS_KEY = "uw.settings";
   const settings = Object.assign({ hints: true, sound: true }, readJSON(SETTINGS_KEY) || {});
   function readJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   function writeJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage unavailable */ } }
   const saveSettings = () => writeJSON(SETTINGS_KEY, settings);
-  const bestFor = (id) => readJSON("uw.best." + id) || {};
-  const saveBest = (id, b) => writeJSON("uw.best." + id, b);
 
-  // Leaderboard: this browser's finished games, fastest first, then fewest moves. A shared,
-  // all-players board needs a server; swap these two functions for its calls when it exists.
-  const MAX_SCORES = 10;
-  const byRank = (a, b) => a.ms - b.ms || a.moves - b.moves;
-  const scoresFor = (id) => { const s = readJSON("uw.scores." + id); return Array.isArray(s) ? s.sort(byRank) : []; };
-  function addScore(id, score) {
-    const list = scoresFor(id).concat(score).sort(byRank).slice(0, MAX_SCORES);
-    writeJSON("uw.scores." + id, list);
+  /* ---------- leaderboard: top 20 per puzzle, one row per player (their best finish) ----------
+     Uses the shared server when config.js has its address, otherwise this browser's storage. */
+  const API = globalThis.UW_API || "", TOP = 20;
+  let playerId = readJSON("uw.player");
+  if (!playerId) {
+    playerId = "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+    writeJSON("uw.player", playerId);
   }
+  const board = {
+    async call(path, init) {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
+      try {
+        const res = await fetch(API + path, { ...init, signal: ctl.signal });
+        const body = await res.json();
+        if (!res.ok) throw Object.assign(new Error(body.error), { shown: true });
+        return body;
+      } finally { clearTimeout(t); }
+    },
+    local(id) { const s = readJSON("uw.board." + id); return Array.isArray(s) ? s : []; },
+    async top(id) {
+      if (API) return (await board.call(`/scores?puzzle=${id}&player=${playerId}`)).top;
+      return board.local(id).slice(0, TOP).map((s, i) => ({ ...s, rank: i + 1, you: i === 0 }));
+    },
+    async add(id, entry) {
+      if (API) return board.call("/scores", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ puzzle: id, player: playerId, ...entry }) });
+      const mine = { name: entry.name, ms: entry.ms, moves: entry.moves.length, at: Date.now() }, old = board.local(id)[0];
+      const isBest = !old || mine.ms < old.ms || (mine.ms === old.ms && mine.moves <= old.moves);
+      writeJSON("uw.board." + id, [isBest ? mine : { ...old, name: mine.name }]);
+      return { rank: 1, best: isBest };
+    }
+  };
 
   /* ---------- state ---------- */
   let theme, N, tiles, gaps, tileAt, gapAt, cursor;
-  let moves, history, startedAt, elapsed, timerId, won, found, foundCells;
+  let moves, history, won, found, foundCells;
   let startLetters; // the board as this puzzle began, for Start over
   let pendingRestart = 0, toastTimer = 0;
-  let lastMoveAt = 0, paused = false;
+  // The clock runs only while the letters are showing: since = when it last started (0 = stopped).
+  let view = "home";
+  let elapsed = 0, since = 0, lastMoveAt = 0;
   const IDLE_MS = 30000; // timer pauses after this long without a move
 
   const rc = (idx) => [Math.floor(idx / N), idx % N];
@@ -47,8 +74,7 @@
   /* ---------- setup ---------- */
   function newGame(opts) {
     const restore = opts && opts.letters ? opts : null;
-    const themeId = opts && opts.theme ? opts.theme : (theme ? theme.id : "coffee");
-    theme = THEMES.find((t) => t.id === themeId && t.available) || THEMES[0];
+    theme = (opts && RELEASED.find((t) => t.id === opts.theme)) || CURRENT;
     N = theme.size;
     const total = N * N;
     if (theme.tiles.length !== total - theme.gaps) {
@@ -57,7 +83,9 @@
 
     let letters;
     if (restore) {
-      letters = restore.letters;
+      letters = restore.letters.slice();
+    } else if (theme.start) {
+      letters = theme.start.split("").map((ch) => (ch === "." ? null : ch));
     } else {
       // Fully random shuffle. With four empty spaces every arrangement is reachable,
       // so any shuffle is solvable. Reject shuffles that already spell 2+ words.
@@ -95,22 +123,18 @@
     });
 
     moves = restore ? restore.moves : 0;
-    history = []; // undo history does not survive a reload (tile ids are reassigned)
-    elapsed = restore ? restore.elapsed : 0;
-    startedAt = restore && restore.running ? Date.now() - elapsed : 0;
-    won = restore ? restore.won : false;
-    clearInterval(timerId); timerId = 0;
-    paused = false; lastMoveAt = Date.now(); setPausedUI(false);
-    if (startedAt) timerId = setInterval(tick, 250);
+    history = (restore && restore.history) || [];
+    won = restore ? !!restore.won : false;
+    elapsed = restore ? restore.elapsed || 0 : 0; since = 0; showPaused(); // stopped until resume()
 
     tiles.forEach(place); gaps.forEach(place);
     cursor = null;
     const startTile = (restore && restore.cursor != null && tileAt[restore.cursor]) || movableTiles()[0] || tiles[0];
     setCursor(startTile);
     buildWordList();
-    const ready = THEMES.filter((t) => t.available);
-    $("puzzle-count").textContent = `Puzzle ${ready.indexOf(theme) + 1} of ${ready.length}.`;
-    renderBest();
+    $("puzzle-label").textContent = theme === CURRENT ? "This week's unpuzzle" : `Puzzle ${RELEASED.indexOf(theme) + 1}`;
+    $("puzzle-name").textContent = theme.name;
+    $("puzzle-count").textContent = `Puzzle ${RELEASED.indexOf(theme) + 1} of ${RELEASED.length}.`;
     update();
     renderTime();
   }
@@ -232,7 +256,7 @@
     gapAt[from] = gap; gapAt[to] = null;
     tile.idx = to; gap.idx = from;
     place(tile); place(gap);
-    history.push({ t: tile.id, from, to });
+    history.push({ from, to });
     moves++;
     noteMove();
     sound.slide();
@@ -243,7 +267,7 @@
   function undo() {
     const m = history.pop();
     if (!m) { toast("Nothing to undo"); return; }
-    const tile = tiles[m.t];
+    const tile = tileAt[m.to];
     const gap = gapAt[m.from];
     tileAt[m.from] = tile; tileAt[m.to] = null;
     gapAt[m.to] = gap; gapAt[m.from] = null;
@@ -300,50 +324,51 @@
     if (newlySpelled && moves > 0) sound.word();
 
     if (!won && found.size === theme.words.length) win();
+    else if (moves) saveGame();
   }
 
-  /* Timer: starts on the first move, pauses after IDLE_MS without a move, resumes on the next move.
-     Idle time beyond the 30-second grace period does not count. */
-  function noteMove() {
-    const now = Date.now();
-    if (won) return;
-    if (!startedAt) { startedAt = now; timerId = setInterval(tick, 250); }
-    else if (paused) { paused = false; startedAt = now - elapsed; setPausedUI(false); }
-    lastMoveAt = now;
+  /* Timer: runs whenever the letters are visible. It stops, and the letters hide, after IDLE_MS
+     without a move or while a window is open, so nobody can plan off the clock. */
+  const clock = (now = Date.now()) => elapsed + (since ? now - since : 0);
+  function resume() {
+    if (won || since || view !== "play") return;
+    since = lastMoveAt = Date.now(); showPaused();
   }
+  function pauseNow(at = Date.now()) {
+    if (!since) return;
+    elapsed = clock(at); since = 0;
+    renderTime(); showPaused(); saveGame();
+  }
+  function noteMove() { resume(); lastMoveAt = Date.now(); }
   function tick() {
-    if (!startedAt || paused) return;
-    const now = Date.now();
-    if (now - lastMoveAt > IDLE_MS) {
-      paused = true;
-      elapsed = lastMoveAt + IDLE_MS - startedAt;
-      renderTime();
-      setPausedUI(true);
-      toast("Timer paused. It picks back up on your next move.", 3500);
-      return;
-    }
-    elapsed = now - startedAt;
-    renderTime();
+    if (!since) return;
+    if (Date.now() - lastMoveAt > IDLE_MS) pauseNow(lastMoveAt + IDLE_MS);
+    else { renderTime(); if (++ticks % 8 === 0) saveGame(); }
   }
-  // Leaving the game screen stops the clock at once; the next move restarts it.
-  function pauseNow() {
-    if (!startedAt || paused || won) return;
-    elapsed = Date.now() - startedAt;
-    paused = true; renderTime(); setPausedUI(true);
+  let ticks = 0;
+  setInterval(tick, 250);
+  function showPaused() {
+    const hide = !won && !since;
+    boardEl.classList.toggle("paused", hide);
+    $("paused-note").hidden = !hide;
+    const label = hide && elapsed > 0;
+    $("stat-time-wrap").classList.toggle("paused", label);
+    $("stat-time-label").textContent = label ? "Paused" : "Time";
   }
-  function setPausedUI(on) {
-    $("stat-time-wrap").classList.toggle("paused", on);
-    $("stat-time-label").textContent = on ? "Paused" : "Time";
-    boardEl.classList.toggle("paused", on);
+
+  // The game in progress survives a reload, clock included.
+  const gameKey = () => "uw.game." + theme.id;
+  function saveGame() {
+    if (won) return;
+    writeJSON(gameKey(), { theme: theme.id, start: startLetters, letters: currentLetters(), history, moves, elapsed: clock(), cursor: cursor ? cursor.idx : null });
+  }
+  function savedGame(t) {
+    const s = readJSON("uw.game." + t.id);
+    const same = s && Array.isArray(s.letters) && s.letters.length === t.size * t.size && Array.isArray(s.start) && s.start.map((c) => c || ".").join("") === t.start;
+    return same ? { ...s, startLetters: s.start } : null;
   }
   const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-  function renderTime() { $("stat-time").textContent = fmt(elapsed); }
-  function renderBest() {
-    const b = bestFor(theme.id);
-    const txt = b.moves ? `${b.moves} · ${fmt(b.ms)}` : "—";
-    $("stat-best").textContent = txt; $("win-best").textContent = txt;
-  }
-
+  function renderTime() { $("stat-time").textContent = fmt(clock()); }
   function toast(msg, ms = 2200) {
     const el = $("toast"); el.textContent = msg;
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.textContent = ""; }, ms);
@@ -351,28 +376,49 @@
 
   /* ---------- win ---------- */
   function win() {
+    elapsed = clock(); since = 0;
     won = true;
-    clearInterval(timerId); timerId = 0;
-    if (startedAt && !paused) elapsed = Date.now() - startedAt;
-    paused = false; setPausedUI(false);
+    showPaused();
+    try { localStorage.removeItem(gameKey()); } catch (e) { /* storage unavailable */ }
     renderTime();
-    const b = bestFor(theme.id);
-    const notes = [];
-    if (!b.moves || moves < b.moves) { b.moves = moves; notes.push("fewest moves"); }
-    if (!b.ms || elapsed < b.ms) { b.ms = elapsed; notes.push("fastest time"); }
-    saveBest(theme.id, b);
-    addScore(theme.id, { moves, ms: elapsed, at: Date.now() });
-    renderBest();
-    $("win-moves").textContent = moves;
-    $("win-time").textContent = fmt(elapsed);
-    $("win-note").textContent = notes.length ? `New personal best: ${notes.join(" and ")}.` : "";
     sound.win();
+    finished = { puzzle: theme.id, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]) };
+    $("win-moves").textContent = finished.moves.length;
+    $("win-time").textContent = fmt(finished.ms);
+    $("name-input").value = readJSON("uw.name") || "";
+    $("name-error").textContent = "";
+    $("name-submit").disabled = false;
     $("win").hidden = false;
+    // Desktop: put the cursor in the name box once the last keystroke is over. Phones: don't pop the keyboard.
+    if (matchMedia("(hover: hover)").matches) setTimeout(() => { if (!$("win").hidden) $("name-input").focus(); }, 500);
     confetti();
   }
 
+  let finished = null; // the win waiting for a name
+  let lastResult = null; // shown above the leaderboard right after adding a score
+  async function submitName(e) {
+    e.preventDefault();
+    const input = $("name-input"), btn = $("name-submit"), err = $("name-error");
+    const name = input.value.replace(/\s+/g, " ").trim();
+    if (!name) { err.textContent = "Enter a name to add your time."; input.focus(); return; }
+    if (!finished || btn.disabled) return;
+    err.textContent = ""; btn.disabled = true; btn.textContent = "Adding…";
+    try {
+      const { puzzle, ...entry } = finished;
+      const r = await board.add(puzzle, { name, ...entry });
+      writeJSON("uw.name", name);
+      lastResult = { puzzle, ms: entry.ms, ...r }; finished = null;
+      showLeaderboard(puzzle);
+    } catch (x) {
+      err.textContent = x.shown ? x.message : "Couldn't reach the leaderboard. Check your connection and try again.";
+      btn.disabled = false;
+    }
+    btn.textContent = "Add to leaderboard";
+  }
+
   function shareText() {
-    return `${theme.emoji || ""} Unpuzzling Words · ${theme.name}\nAll ${theme.words.length} words in ${moves} moves · ${fmt(elapsed)}\n${location.href.split("#")[0]}`;
+    const t = RELEASED.find((x) => x.id === finished.puzzle);
+    return `${t.emoji || ""} Unpuzzling Words · ${t.name}\nAll ${t.words.length} words in ${finished.moves.length} moves · ${fmt(finished.ms)}\n${location.href.split("#")[0]}${t === CURRENT ? "" : playHash(t)}`;
   }
   async function share() {
     const text = shareText();
@@ -386,7 +432,7 @@
       document.body.appendChild(ta); ta.select();
       try { document.execCommand("copy"); btn.textContent = "Copied!"; } catch (e2) { btn.textContent = "Select & copy below"; }
       document.body.removeChild(ta);
-      $("win-note").textContent = text;
+      $("name-error").textContent = text;
     }
     setTimeout(() => { btn.textContent = "Copy result"; }, 1800);
   }
@@ -396,7 +442,7 @@
     const ctx = cv.getContext("2d");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const W = cv.width = cv.offsetWidth, H = cv.height = cv.offsetHeight;
-    const colors = ["#f1c75b", "#fbecc4", "#c9ad76"];
+    const colors = ["#d4a24c", "#f3e3c3", "#c2a474"];
     const ps = Array.from({ length: 170 }, () => ({
       x: Math.random() * W, y: -20 - Math.random() * H * 0.6,
       w: 6 + Math.random() * 8, h: 4 + Math.random() * 6,
@@ -480,57 +526,103 @@
   })();
 
   /* ---------- views: home, play, leaderboard ---------- */
-  let view = "home";
+  const playHash = (t) => (t === CURRENT ? "#play" : "#play-" + t.id);
+  let nextShown = null; // which puzzle the leaderboard opens on
+  function showLeaderboard(id) {
+    nextShown = id;
+    if (location.hash === "#leaderboard") route(); else location.hash = "leaderboard";
+  }
   function route() {
-    const hash = location.hash.slice(1);
-    view = hash === "play" || hash === "leaderboard" ? hash : "home";
+    const hash = location.hash.slice(1), play = /^play(?:-(.+))?$/.exec(hash); // #play = newest, #play-<id> = that puzzle
+    pauseNow();
+    view = play ? "play" : hash === "leaderboard" || hash === "unpuzzles" ? hash : "home";
     ["help", "settings", "menu", "win"].forEach((o) => { $(o).hidden = true; });
-    ["home", "play", "leaderboard"].forEach((v) => { $("view-" + v).hidden = v !== view; });
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", view === "play" ? "#2c1308" : "#f1c75b");
+    ["home", "play", "leaderboard", "unpuzzles"].forEach((v) => { $("view-" + v).hidden = v !== view; });
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", view === "play" ? "#2c1308" : "#d4a24c");
     if (view === "play") {
-      if (won) newGame();
-      focusBoard();
-      if (moves === 0) openHelp(); // a fresh game starts with the instructions; Resume does not
+      const p = RELEASED.find((t) => t.id === play[1]) || CURRENT;
+      if (p !== theme || won) newGame(savedGame(p) || { theme: p.id });
+      if (moves === 0 && clock() === 0) openHelp(); // only a fresh game starts with the instructions
+      else { resume(); focusBoard(); }
     } else {
-      pauseNow();
-      const label = moves > 0 && !won ? "Resume" : "Play";
-      $("home-play").textContent = label; $("scores-play").textContent = label;
-      if (view === "leaderboard") renderScores();
+      if (view === "unpuzzles") renderPast();
+      if (view === "leaderboard") { shownPuzzle = nextShown || CURRENT.id; nextShown = null; renderScores(); }
     }
     window.scrollTo(0, 0);
   }
-  function renderScores() {
-    const list = scoresFor(theme.id), body = $("scores-body");
+  // Every puzzle, newest first. All of them can be played, any number of times.
+  function renderPast() {
+    const list = $("past-list"); list.textContent = "";
+    const add = (parent, tag, text = "") => { const e = document.createElement(tag); e.textContent = text; parent.appendChild(e); return e; };
+    RELEASED.slice().reverse().forEach((t) => {
+      const a = add(add(list, "li"), "a"), left = add(a, "span");
+      a.href = playHash(t);
+      add(left, "strong", `Puzzle ${RELEASED.indexOf(t) + 1}: ${t.name}`);
+      add(left, "span", t === CURRENT ? "This week" : weekOf(t));
+      add(a, "strong", "Play");
+    });
+  }
+
+  let shownPuzzle = CURRENT.id, scoresCall = 0;
+  const pick = $("scores-pick");
+  RELEASED.slice().reverse().forEach((t) => { // newest first
+    const o = document.createElement("option");
+    o.value = t.id; o.textContent = `Puzzle ${RELEASED.indexOf(t) + 1}: ${t.name}`; pick.appendChild(o);
+  });
+  function stepPuzzle(by) {
+    const t = RELEASED[RELEASED.findIndex((x) => x.id === shownPuzzle) + by];
+    if (t) { shownPuzzle = t.id; renderScores(); }
+  }
+  pick.addEventListener("change", () => { shownPuzzle = pick.value; renderScores(); });
+  $("scores-prev").addEventListener("click", () => stepPuzzle(-1));
+  $("scores-next").addEventListener("click", () => stepPuzzle(1));
+
+  async function renderScores() {
+    const call = ++scoresCall, p = RELEASED.find((t) => t.id === shownPuzzle), at = RELEASED.indexOf(p);
+    const note = $("scores-note"), table = $("scores-table"), body = $("scores-body");
+    pick.value = p.id;
+    $("scores-prev").disabled = at === 0; $("scores-next").disabled = at === RELEASED.length - 1;
+    $("scores-week").textContent = p.week ? weekOf(p) : "";
+    const mine = lastResult && lastResult.puzzle === p.id ? lastResult : null; lastResult = null;
+    table.classList.add("loading"); // the last puzzle's rows stay, dimmed, until the new ones arrive
+    if (table.hidden) { note.textContent = "Loading…"; note.hidden = false; }
+    let list;
+    try { list = (mine && mine.top) || await board.top(p.id); }
+    catch (e) { if (call === scoresCall) { table.hidden = true; note.hidden = false; note.textContent = "Couldn't load the leaderboard. Check your connection and try again."; } return; }
+    if (call !== scoresCall) return;
     body.textContent = "";
-    list.forEach((s, i) => {
+    list.forEach((s) => {
       const tr = document.createElement("tr");
-      const date = new Date(s.at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-      [i + 1, fmt(s.ms), s.moves, date].forEach((v) => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+      const when = s.at ? new Date(s.at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+      [s.rank, s.name, fmt(s.ms), s.moves, when].forEach((v) => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+      // phones have no room for a fifth column, so the date sits under the name there
+      const small = document.createElement("small"); small.textContent = when; tr.children[1].appendChild(small);
       body.appendChild(tr);
     });
-    $("scores-table").hidden = !list.length;
-    $("scores-note").textContent = list.length
-      ? "Your best games on this device. Fastest time wins, and fewer moves breaks ties."
-      : "No finished puzzles yet. Spell all 13 words and your score will show up here.";
+    table.hidden = !list.length; table.classList.remove("loading");
+    note.textContent = !list.length ? "No one has solved this one yet. Be the first."
+      : !mine ? ""
+      : !mine.best ? `You finished in ${fmt(mine.ms)}. Your best time still stands.`
+      : mine.rank <= TOP ? `You're number ${mine.rank} with a time of ${fmt(mine.ms)}.`
+      : `You finished in ${fmt(mine.ms)}, number ${mine.rank} overall. The top ${TOP} make the board.`;
+    if (!API) note.textContent += " Scores are only saved on this device.";
+    note.hidden = !note.textContent;
   }
 
   /* ---------- ui wiring ---------- */
   function focusBoard() { boardEl.focus({ preventScroll: true }); }
-  // Start over: same puzzle, back to its opening board, moves and clock at zero. Asks twice.
+  // Start over and Play again: same puzzle, opening board, moves and clock at zero.
+  function playAgain() { closeOverlays(); newGame({ theme: theme.id }); resume(); saveGame(); focusBoard(); }
+  // Asks twice once there are moves to lose.
   function requestRestart(viaKey) {
-    if (moves === 0 && !history.length) { toast("You're already at the start"); return; }
     const now = Date.now();
-    if (now - pendingRestart < 2500) {
-      pendingRestart = 0;
-      newGame({ theme: theme.id, letters: startLetters.slice(), moves: 0, elapsed: 0, running: false, won: false });
-      toast("Back to the start. Good luck.");
-      focusBoard();
+    if (won || !history.length || now - pendingRestart < 2500) {
+      pendingRestart = 0; playAgain(); toast("Back to the start. Good luck.");
       return;
     }
     pendingRestart = now;
     toast(viaKey ? "Press Enter again to start over" : "Click again to start over", 2500);
   }
-  function playAgain() { closeOverlays(); newGame(); focusBoard(); }
   function applyHints() {
     document.body.classList.toggle("hints", settings.hints);
     $("set-hints").checked = settings.hints;
@@ -541,7 +633,10 @@
   function openHelp() { pauseNow(); $("settings").hidden = true; $("menu").hidden = true; $("help").hidden = false; $("help-close").focus(); }
   function openSettings() { pauseNow(); $("settings").hidden = false; $("settings-close").focus(); }
   function openMenu() { pauseNow(); $("menu").hidden = false; $("menu-close").focus(); }
-  function closeOverlays() { $("menu").hidden = true; $("help").hidden = true; $("settings").hidden = true; $("win").hidden = true; focusBoard(); }
+  function closeOverlays() {
+    ["help", "settings", "menu", "win"].forEach((o) => { $(o).hidden = true; });
+    resume(); focusBoard();
+  }
 
   $("btn-new").addEventListener("click", () => requestRestart(false));
   $("btn-help").addEventListener("click", openHelp);
@@ -551,7 +646,9 @@
   $("btn-settings").addEventListener("click", openSettings);
   $("settings-close").addEventListener("click", closeOverlays);
   $("btn-again").addEventListener("click", playAgain);
+  $("win-scores").addEventListener("click", (e) => { e.preventDefault(); showLeaderboard(theme.id); });
   $("btn-admire").addEventListener("click", closeOverlays);
+  $("name-form").addEventListener("submit", submitName);
   $("btn-share").addEventListener("click", share);
   $("set-hints").addEventListener("change", (e) => { settings.hints = e.target.checked; saveSettings(); applyHints(); });
   $("btn-test-sound").addEventListener("click", () => {
@@ -569,31 +666,42 @@
   });
   $("set-sound").addEventListener("change", (e) => { settings.sound = e.target.checked; saveSettings(); applySound(); if (settings.sound) sound.confirm(); });
   [$("help"), $("settings"), $("menu"), $("win")].forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) closeOverlays(); }));
+  $("board-wrap").addEventListener("click", (e) => { if (!since && !won) { e.stopPropagation(); resume(); focusBoard(); } }, true);
+  window.addEventListener("pagehide", () => { if (since) saveGame(); });
   boardEl.addEventListener("focus", () => boardEl.classList.add("focused"));
   boardEl.addEventListener("blur", () => boardEl.classList.remove("focused"));
 
   document.addEventListener("keydown", (e) => {
+    const tag = (e.target.tagName || "").toLowerCase();
     if (view !== "play") {
+      if (!$("win").hidden) { if (e.key === "Escape") closeOverlays(); return; }
+      if (view === "leaderboard" && tag !== "select" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.key === "ArrowLeft") stepPuzzle(-1); else if (e.key === "ArrowRight") stepPuzzle(1);
+      }
       if (view === "home" && e.key === "Enter" && e.target === document.body) location.hash = "play";
       return;
     }
-    const tag = (e.target.tagName || "").toLowerCase();
     const typing = tag === "input" || tag === "select" || tag === "textarea";
     const helpOpen = !$("help").hidden, winOpen = !$("win").hidden, settingsOpen = !$("settings").hidden || !$("menu").hidden;
 
     if (e.key === "Escape") { if (helpOpen || winOpen || settingsOpen) closeOverlays(); else if (pendingRestart && Date.now() - pendingRestart < 2500) { pendingRestart = 0; toast(""); } else openSettings(); return; }
     if (e.key === "?" || e.key === "F1") { e.preventDefault(); helpOpen ? closeOverlays() : openHelp(); return; }
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing && !helpOpen && !winOpen && !settingsOpen) { e.preventDefault(); undo(); return; }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing && !helpOpen && !winOpen && !settingsOpen && since) { e.preventDefault(); undo(); return; }
+    if (winOpen && e.key === "Tab") return;
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
     if (helpOpen && e.key === "Tab") { e.preventDefault(); return; } // the close button is the only control
     if (helpOpen || settingsOpen) return;
     if (winOpen) {
-      if (e.key === "Enter" && tag !== "a") { e.preventDefault(); playAgain(); }
+      if (e.key === "Enter" && tag !== "a" && tag !== "button") { e.preventDefault(); playAgain(); }
       return;
     }
 
     const onBoard = e.target === document.body || e.target === boardEl || e.target === document.documentElement;
     const dir = KEY_DIRS[e.key];
+    if (!since && !won) { // letters are hidden: the first key only brings them back
+      if (onBoard && !["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key)) { e.preventDefault(); resume(); }
+      return;
+    }
     if (dir) { e.preventDefault(); arrow(dir, e.shiftKey); return; }
     if (e.key === "Tab" && onBoard) { e.preventDefault(); cycleMovable(e.shiftKey ? -1 : 1); return; }
     if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); undo(); return; }
@@ -601,22 +709,12 @@
     if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); jumpToLetter(e.key.toUpperCase()); return; }
   });
 
-  // Theme chips: only themes that are ready, and only once there is a choice to make.
-  const nav = $("theme-nav"), ready = THEMES.filter((t) => t.available);
-  nav.hidden = ready.length < 2;
-  ready.forEach((t) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "chip" + (t.id === "coffee" ? " active" : "");
-    b.textContent = t.name;
-    b.addEventListener("click", () => { newGame({ theme: t.id }); nav.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === b)); focusBoard(); });
-    nav.appendChild(b);
-  });
-
   // Debug/test hook: load a specific layout (64 chars, "." = empty). Used by automated tests.
   window.UW_DEBUG = {
     load(str) {
       const letters = str.split("").map((ch) => (ch === "." ? null : ch));
-      newGame({ theme: theme.id, letters, moves: 0, history: [], elapsed: 0, running: false, won: false });
+      newGame({ theme: theme.id, letters, moves: 0, history: [], elapsed: 0, won: false });
+      resume();
     },
     state: () => ({ moves, found: [...found], won, cursor: cursor ? { idx: cursor.idx, letter: cursor.letter } : null, audio: sound.state(), soundOn: settings.sound })
   };
@@ -624,11 +722,11 @@
   // Hot reload (artifact viewer only): keep the board when the page is republished.
   const snapshot = () => ({
     theme: theme.id, letters: currentLetters(), startLetters, cursor: cursor ? cursor.idx : null,
-    moves, history, elapsed: startedAt && !paused && !won ? Date.now() - startedAt : elapsed, running: !!startedAt && !won, won
+    moves, history, elapsed: clock(), won
   });
   const start = (data) => {
     applyHints(); applySound();
-    if (data && data.letters && data.letters.length === 64) newGame(data); else newGame();
+        newGame(data && data.letters && data.letters.length === 64 ? data : savedGame(CURRENT) || undefined);
     route();
     window.addEventListener("hashchange", route);
   };

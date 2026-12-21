@@ -3,10 +3,11 @@
    To add a theme: copy the coffee block, change words/tiles, set available:true.
    Rule of thumb: tiles.length must equal size*size - gaps (64 - 4 = 60). */
 
-window.UW_THEMES = [
+globalThis.UW_THEMES = [
   {
     id: "coffee",
     name: "Coffee",
+    week: "2026-12-21", // the Monday it starts; it runs through that Sunday
     tagline: "The original. 13 words, 60 tiles, 4 open spaces.",
     available: true,
     size: 8,
@@ -20,6 +21,9 @@ window.UW_THEMES = [
       "AAAAA" + "BB" + "CCC" + "EEEEEEEEE" + "FFFFF" + "GG" + "H" + "IIII" +
       "K" + "LLL" + "MMM" + "NN" + "OOOO" + "P" + "RRRR" + "SSSSS" + "TTT" +
       "UU" + "W",
+    // The opening board, left to right, top to bottom ("." = empty). Everyone starts from this one,
+    // so times can be compared. Never change it once scores exist for this puzzle.
+    start: "KTFTS.FGNAWTSEMBRPHAFICFMLISREFROUUEESGAISC.NELLOOEEARCEE.MI.AOB",
     // Share-card emoji
     emoji: "☕"
   },
