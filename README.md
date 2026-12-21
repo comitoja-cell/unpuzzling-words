@@ -10,7 +10,7 @@ leaderboard is a small Cloudflare Worker with a D1 (SQLite) database.
 
 | Path | What it is |
 |---|---|
-| `index.html` | Every screen: home, game, How to play, settings, win, past unpuzzles, leaderboard |
+| `index.html` | Every screen: home, game, How to play, settings, win, all unpuzzles, leaderboard |
 | `styles.css` | All styling. Colors and fonts are tokens in `:root` at the top |
 | `game.js` | Game logic: board, moves, undo, word detection, timer, saving, screens, keys, sound |
 | `themes.js` | The puzzles: words, tiles, opening board and release date. Shared by the game and the server |

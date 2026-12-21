@@ -570,10 +570,9 @@
     const add = (parent, tag, text = "") => { const e = document.createElement(tag); e.textContent = text; parent.appendChild(e); return e; };
     RELEASED.slice().reverse().forEach((t) => {
       const a = add(add(list, "li"), "a"), left = add(a, "span");
-      a.href = playHash(t);
+      a.href = playHash(t); a.setAttribute("aria-label", `Play puzzle ${RELEASED.indexOf(t) + 1}: ${t.name}`);
       add(left, "strong", `Puzzle ${RELEASED.indexOf(t) + 1}: ${t.name}`);
       add(left, "span", releasedOn(t));
-      add(a, "strong", "Play");
     });
   }
 
