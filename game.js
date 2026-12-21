@@ -599,9 +599,8 @@
       const small = document.createElement("small"); small.textContent = when; tr.children[1].appendChild(small);
       body.appendChild(tr);
     });
-    table.hidden = !list.length; table.classList.remove("loading");
-    note.textContent = !list.length ? "No one has solved this one yet. Be the first."
-      : !mine ? ""
+    table.hidden = false; table.classList.remove("loading");
+    note.textContent = !mine ? ""
       : !mine.best ? `You finished in ${fmt(mine.ms)}. Your best time still stands.`
       : mine.rank <= TOP ? `You're number ${mine.rank} with a time of ${fmt(mine.ms)}.`
       : `You finished in ${fmt(mine.ms)}, number ${mine.rank} overall. The top ${TOP} make the board.`;
