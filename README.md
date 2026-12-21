@@ -24,7 +24,7 @@ It uses the server whose address is in `config.js`; while that is empty, scores 
 ## Score server
 
 `server/` is a Cloudflare Worker with a D1 database. It replays each submitted game from the puzzle's opening board before accepting it.
-Live at the address in `config.js`, in Jake's Cloudflare account (Worker `unpuzzling-words-scores`, database `unpuzzling-words`).
+The game lives at https://unpuzzlingwords.com (also comitoja-cell.github.io/unpuzzling-words). The score server is live at the address in `config.js`, and only accepts scores from the addresses in ORIGINS in `server/worker.js`. It's, in Jake's Cloudflare account (Worker `unpuzzling-words-scores`, database `unpuzzling-words`).
 To deploy a change: `cd server && npm install && npx wrangler deploy`. To remove a score, delete its row from the `scores` table.
 Redeploy the server whenever `themes.js` changes, since it reads the same puzzles.
 

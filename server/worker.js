@@ -9,7 +9,7 @@ import "../themes.js"; // same words and opening boards as the game
 import { BLOCK, ALLOW } from "./names.js";
 
 const TOP = 20, MAX_MOVES = 20000, MIN_MS_PER_MOVE = 30;
-const ORIGINS = ["https://comitoja-cell.github.io"];
+const ORIGINS = ["https://unpuzzlingwords.com", "https://www.unpuzzlingwords.com", "https://comitoja-cell.github.io"];
 
 const rot13 = (s) => s.replace(/[a-z]/g, (c) => String.fromCharCode((c.charCodeAt(0) - 84) % 26 + 97));
 const blocked = rot13(BLOCK).split(" ").map((t) => new RegExp(t.replace(/\^|\$/g, "\\b")));
