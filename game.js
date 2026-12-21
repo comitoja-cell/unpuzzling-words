@@ -16,10 +16,16 @@
   const DIRS = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
   const KEY_DIRS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 
-  // Puzzles that are out, oldest first. The game always plays the newest one.
+  // Puzzles that are out, oldest first. Play on the home screen opens the newest one.
   const RELEASED = THEMES.filter((t) => t.available), CURRENT = RELEASED[RELEASED.length - 1];
   const dayName = (d) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-  const weekOf = (t) => { const a = new Date(t.week + "T00:00:00Z"); return `${dayName(a)} to ${dayName(new Date(+a + 6 * 864e5))}`; };
+  const releasedOn = (t) => `Released ${dayName(new Date(t.released + "T00:00:00Z"))}`;
+
+  // Touch screens (phones, tablets) get touch instructions; anything with a mouse or trackpad gets keyboard ones.
+  const touchScreen = matchMedia("(hover: none) and (pointer: coarse)");
+  const applyDevice = () => document.body.classList.toggle("touch", touchScreen.matches);
+  applyDevice();
+  touchScreen.addEventListener?.("change", applyDevice);
 
   /* ---------- persistence (per-browser conveniences only) ---------- */
   const SETTINGS_KEY = "uw.settings";
@@ -118,7 +124,7 @@
     const startTile = (restore && restore.cursor != null && tileAt[restore.cursor]) || movableTiles()[0] || tiles[0];
     setCursor(startTile);
     buildWordList();
-    $("puzzle-label").textContent = theme === CURRENT ? "This week's unpuzzle" : `Puzzle ${RELEASED.indexOf(theme) + 1}`;
+    $("puzzle-label").textContent = `Puzzle ${RELEASED.indexOf(theme) + 1}`;
     $("puzzle-name").textContent = theme.name;
     $("puzzle-count").textContent = `Puzzle ${RELEASED.indexOf(theme) + 1} of ${RELEASED.length}.`;
     update();
@@ -566,7 +572,7 @@
       const a = add(add(list, "li"), "a"), left = add(a, "span");
       a.href = playHash(t);
       add(left, "strong", `Puzzle ${RELEASED.indexOf(t) + 1}: ${t.name}`);
-      add(left, "span", t === CURRENT ? "This week" : weekOf(t));
+      add(left, "span", releasedOn(t));
       add(a, "strong", "Play");
     });
   }
@@ -591,7 +597,7 @@
     const note = $("scores-note"), table = $("scores-table"), body = $("scores-body");
     pick.value = p.id;
     $("scores-prev").disabled = at === 0; $("scores-next").disabled = at === RELEASED.length - 1;
-    $("scores-week").textContent = p.week ? weekOf(p) : "";
+    $("scores-date").textContent = releasedOn(p);
     const mine = lastResult && lastResult.puzzle === p.id ? lastResult : null; lastResult = null;
     table.classList.add("loading"); // the last puzzle's rows stay, dimmed, until the new ones arrive
     if (table.hidden) { note.textContent = "Loading…"; note.hidden = false; }
@@ -629,7 +635,7 @@
       return;
     }
     pendingRestart = now;
-    toast(viaKey ? "Press Enter again to start over" : "Click again to start over", 2500);
+    toast(viaKey ? "Press Enter again to start over" : touchScreen.matches ? "Tap again to start over" : "Click again to start over", 2500);
   }
   function applyHints() {
     document.body.classList.toggle("hints", settings.hints);
@@ -638,7 +644,8 @@
   function applySound() {
     $("set-sound").checked = settings.sound;
   }
-  function openHelp() { pauseNow(); $("settings").hidden = true; $("menu").hidden = true; $("help").hidden = false; $("help-close").focus(); }
+  // How to play opens on the set that fits this device; the link at its bottom switches to the other.
+  function openHelp() { $("help").dataset.controls = document.body.classList.contains("touch") ? "touch" : "keys"; pauseNow(); $("settings").hidden = true; $("menu").hidden = true; $("help").hidden = false; $("help-close").focus(); }
   function openSettings() { pauseNow(); $("settings").hidden = false; $("settings-close").focus(); }
   function openMenu() { pauseNow(); $("menu").hidden = false; $("menu-close").focus(); }
   function closeOverlays() {
@@ -649,6 +656,7 @@
   $("btn-new").addEventListener("click", () => requestRestart(false));
   $("btn-help").addEventListener("click", openHelp);
   $("help-close").addEventListener("click", closeOverlays);
+  document.querySelectorAll(".how-switch").forEach((b) => b.addEventListener("click", () => { $("help").dataset.controls = b.dataset.controls; $("help-close").focus(); }));
   $("btn-menu").addEventListener("click", openMenu);
   $("menu-close").addEventListener("click", closeOverlays);
   $("btn-settings").addEventListener("click", openSettings);

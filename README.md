@@ -1,6 +1,6 @@
 # Unpuzzling Words
 
-A weekly sliding word puzzle: arrange 60 letter tiles on an 8×8 board to spell 13 themed words at once.
+A sliding word puzzle: arrange 60 letter tiles on an 8×8 board to spell 13 themed words at once.
 Live at **https://unpuzzlingwords.com**. Created by Jake Comito (Games Over Coffee).
 
 The site is plain HTML, CSS and JavaScript with no build step and no dependencies. The shared
@@ -13,7 +13,7 @@ leaderboard is a small Cloudflare Worker with a D1 (SQLite) database.
 | `index.html` | Every screen: home, game, How to play, settings, win, past unpuzzles, leaderboard |
 | `styles.css` | All styling. Colors and fonts are tokens in `:root` at the top |
 | `game.js` | Game logic: board, moves, undo, word detection, timer, saving, screens, keys, sound |
-| `themes.js` | The puzzles: words, tiles, opening board and week. Shared by the game and the server |
+| `themes.js` | The puzzles: words, tiles, opening board and release date. Shared by the game and the server |
 | `config.js` | The score server's address. Empty = scores stay in the browser (handy offline) |
 | `logo.svg`, `apple-touch-icon.png`, `og.png` | Tab icon, phone home-screen icon, link-preview image |
 | `server/` | Score server: `worker.js` (HTTP), `rules.js` (what a valid score is), `schema.sql`, `names.js` (name filter) |
@@ -22,12 +22,15 @@ leaderboard is a small Cloudflare Worker with a D1 (SQLite) database.
 
 ## How it works
 
-**Screens** are picked by the URL hash: none (home), `#play` (this week), `#play-<id>` (a past puzzle),
+**Screens** are picked by the URL hash: none (home), `#play` (the newest puzzle), `#play-<id>` (a past puzzle),
 `#unpuzzles`, `#leaderboard`. Anyone can play any puzzle any number of times; there are no accounts.
 
 **Saving.** A game in progress (board, moves, clock) is kept in the browser's `localStorage`, one per
 puzzle, and survives a reload. Nothing read back is trusted: a saved game is used only if its moves,
 replayed from the opening board, give exactly the saved board. Bad or old data is ignored.
+
+**How to play** shows touch controls on phones and tablets and keyboard controls elsewhere
+(`(hover: none) and (pointer: coarse)`); a link at the bottom switches to the other set.
 
 **Timer.** Runs while the letters are visible. After 30 seconds without a move, or while any window is
 open, it stops and the letters hide, so nobody can plan off the clock. Start over resets it.
@@ -39,13 +42,13 @@ the top 20 per puzzle, fastest first, fewer moves breaking ties. Limits: names 1
 with a rude-word filter; times faster than 30 ms per move are refused; each network may post 30
 scores an hour. The time itself is reported by the browser and can't be proven.
 
-## Adding next week's puzzle
+## Adding a puzzle
 
 1. Copy the `coffee` block in `themes.js`. Set `id`, `name`, `words`, `tiles` (exactly 60 letters),
-   `week` (the Monday it starts, one week after the last), and `start`: the opening board, 64
+   `released` (today's date), and `start`: the opening board, 64
    characters read left to right, top to bottom, `.` for the 4 empty spaces.
 2. Make sure a solution exists: every word must fit on the board at once.
-3. Run `node --test tests/*.test.mjs`. It checks the tiles, board, words and week.
+3. Run `node --test tests/*.test.mjs`. It checks the tiles, board, words and date.
 4. Push to `main` (the site updates itself), then redeploy the server so it knows the new puzzle:
    `cd server && npm install && npx wrangler deploy`.
 

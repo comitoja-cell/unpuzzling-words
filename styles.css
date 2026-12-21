@@ -106,7 +106,7 @@ kbd {
 .scores-pick option { background: var(--brown); color: var(--text); font-size: 17px; }
 .scores-pick .icon { position: absolute; right: 12px; top: 12px; pointer-events: none; }
 .scores-nav :focus-visible { outline-color: var(--brown); }
-.scores-week { margin: 14px 0 0; font-size: 20px; font-weight: 600; line-height: 1.3; font-variant-numeric: lining-nums; }
+.scores-date { margin: 14px 0 0; font-size: 20px; font-weight: 600; line-height: 1.3; font-variant-numeric: lining-nums; }
 .scores-note { margin: 16px 0 0; font-size: 20px; line-height: 1.35; font-variant-numeric: lining-nums; }
 .scores-table { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 19px; text-align: left; font-variant-numeric: lining-nums tabular-nums; }
 .scores-table.loading { opacity: 0.4; }
@@ -379,6 +379,7 @@ kbd {
 .how-goal { margin: 0; font-size: 21px; line-height: 1.3; font-variant-numeric: lining-nums; }
 .how-rules { margin: 8px 0 0; padding-left: 1.1em; line-height: 1.4; }
 .how-mouse { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); line-height: 1.3; }
+.how-other.only-touch { margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--line); }
 .how-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 14px; }
 .how-list li {
   display: grid;
@@ -416,6 +417,30 @@ kbd {
   animation: demo-move 3s calc(var(--turn) * 0.3s) infinite backwards;
 }
 .how-list .press { animation: cap-press 3s calc(var(--turn) * 0.3s) infinite; }
+/* Touch screens (body.touch, set by game.js) see touch wording; everyone else keyboard wording.
+   Inside How to play, data-controls picks the set, so a link at the bottom can switch to the other. */
+.only-touch, .touch .only-keys { display: none; }
+.touch .only-touch { display: revert; }
+#help .only-keys, #help .only-touch { display: revert; }
+#help .how-list { display: grid; }
+#help[data-controls="keys"] .only-touch, #help[data-controls="touch"] .only-keys { display: none; }
+.touch .tool kbd { display: none; }
+.how-other { margin: 10px 0 0; }
+.cap.tap { min-width: 52px; border-radius: 999px; }
+.how-list .how-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 16px; white-space: nowrap; }
+.how-btn .icon { width: 18px; height: 18px; }
+.how-switch { padding: 6px 0; border: 0; background: transparent; color: var(--gold); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* a finger tap: a ring that shrinks onto the letter just before it slides */
+.demo > .d-tap {
+  z-index: 2; border-radius: 50%; box-shadow: 0 0 0 3px var(--text);
+  transform: translateX(calc(var(--a) * var(--s))); opacity: 0;
+  animation: demo-tap 3s calc(var(--turn) * 0.3s) infinite backwards;
+}
+@keyframes demo-tap {
+  0%, 14% { opacity: 0; transform: translateX(calc(var(--a) * var(--s))) scale(1.25); }
+  24% { opacity: 0.95; transform: translateX(calc(var(--a) * var(--s))) scale(0.7); }
+  34%, 100% { opacity: 0; transform: translateX(calc(var(--a) * var(--s))) scale(0.5); }
+}
 @keyframes demo-move {
   0% { opacity: 0; transform: translateX(calc(var(--a) * var(--s))); }
   6%, 34% { opacity: 1; transform: translateX(calc(var(--a) * var(--s))); }
@@ -460,7 +485,7 @@ kbd {
   .demo { --s: 36px; }
   .scores-pick select { padding: 0 34px 0 12px; font-size: 18px; }
   .scores-pick .icon { right: 8px; }
-  .scores-week { font-size: 17.5px; }
+  .scores-date { font-size: 17.5px; }
   .past-list strong { font-size: 19px; }
   .past-list a span span { font-size: 15px; }
     .scores-table :is(th, td):nth-child(5) { display: none; }
@@ -482,5 +507,5 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .tile, .face, .wordlist li, .pill, .btn, .tool { transition: none; }
-  .tile.cursor .face, .cell.bump, .logo-slider, .menu, .wordlist li.done, .demo > .d-glow, .how-list .press { animation: none; }
+  .tile.cursor .face, .cell.bump, .logo-slider, .menu, .wordlist li.done, .demo > .d-glow, .demo > .d-tap, .how-list .press { animation: none; }
 }

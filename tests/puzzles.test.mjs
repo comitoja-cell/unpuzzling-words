@@ -1,4 +1,4 @@
-// Puzzle data checks: run before adding a new week's puzzle. Run: node --test tests/
+// Puzzle data checks: run before adding a puzzle. Run: node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "../themes.js";
@@ -11,12 +11,12 @@ test("ids are unique", () => {
   assert.equal(new Set(ids).size, ids.length);
 });
 
-test("weeks start on a Monday, one week apart, oldest first", () => {
+test("release dates are real dates, oldest first", () => {
   released.forEach((t, i) => {
-    assert.match(t.week, /^\d{4}-\d{2}-\d{2}$/, t.id);
-    const d = new Date(t.week + "T00:00:00Z");
-    assert.equal(d.getUTCDay(), 1, `${t.id} week should start on a Monday`);
-    if (i) assert.equal(d - new Date(released[i - 1].week + "T00:00:00Z"), 7 * 864e5, `${t.id} should follow the previous week`);
+    assert.match(t.released, /^\d{4}-\d{2}-\d{2}$/, t.id);
+    const d = new Date(t.released + "T00:00:00Z");
+    assert.ok(!isNaN(d) && d.toISOString().startsWith(t.released), `${t.id}: ${t.released} is a real date`);
+    if (i) assert.ok(t.released >= released[i - 1].released, `${t.id} comes after ${released[i - 1].id}`);
   });
 });
 
