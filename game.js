@@ -124,6 +124,7 @@
 
     moves = restore ? restore.moves : 0;
     history = (restore && restore.history) || [];
+    if ($("admire-bar")) $("admire-bar").hidden = true;
     won = restore ? !!restore.won : false;
     elapsed = restore ? restore.elapsed || 0 : 0; since = 0; showPaused(); // stopped until resume()
 
@@ -383,18 +384,42 @@
     renderTime();
     sound.win();
     finished = { puzzle: theme.id, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]) };
-    $("win-moves").textContent = finished.moves.length;
-    $("win-time").textContent = fmt(finished.ms);
+    finished.added = null;
     $("name-input").value = readJSON("uw.name") || "";
-    $("name-error").textContent = "";
-    $("name-submit").disabled = false;
-    $("win").hidden = false;
-    // Desktop: put the cursor in the name box once the last keystroke is over. Phones: don't pop the keyboard.
-    if (matchMedia("(hover: hover)").matches) setTimeout(() => { if (!$("win").hidden) $("name-input").focus(); }, 500);
+    showWin(true);
     confetti();
   }
 
-  let finished = null; // the win waiting for a name
+  let finished = null; // the latest win: { puzzle, ms, moves, added }
+  // The win window. Its two choices lead to each other: Admire my work closes it and leaves a bar
+  // under the board to come back; adding a name keeps the window open, with Admire my work below.
+  function showWin(fresh) {
+    const added = finished.added;
+    $("win-name").textContent = theme.name;
+    $("win-time").textContent = fmt(finished.ms);
+    $("win-moves").textContent = `${finished.moves.length} move${finished.moves.length === 1 ? "" : "s"}`;
+    $("name-form").hidden = !!added; $("win-added").hidden = !added;
+    if (added) $("win-added").innerHTML = "";
+    if (added) {
+      const a = document.createElement("a");
+      a.href = "#leaderboard"; a.textContent = "See the leaderboard";
+      a.addEventListener("click", (e) => { e.preventDefault(); showLeaderboard(finished.puzzle); });
+      $("win-added").append(added.rank <= TOP ? `You're number ${added.rank} on the leaderboard. ` : `You're number ${added.rank}. The top ${TOP} make the board. `, a);
+    }
+    $("name-error").textContent = ""; $("name-submit").disabled = false;
+    $("admire-bar").hidden = true;
+    $("win").hidden = false;
+    // Desktop: put the cursor in the name box once the last keystroke is over. Phones: don't pop the keyboard.
+    if (!added && matchMedia("(hover: hover)").matches) setTimeout(() => { if (!$("win").hidden) $("name-input").focus(); }, fresh ? 500 : 0);
+  }
+  function admire() {
+    $("win").hidden = true;
+    const added = finished && finished.added;
+    $("admire-text").textContent = `Unpuzzled in ${fmt(finished.ms)}`;
+    $("admire-add").textContent = added ? "See your result" : "Add to leaderboard";
+    $("admire-bar").hidden = false;
+    $("admire-add").focus({ preventScroll: true });
+  }
   let lastResult = null; // shown above the leaderboard right after adding a score
   async function submitName(e) {
     e.preventDefault();
@@ -407,8 +432,8 @@
       const { puzzle, ...entry } = finished;
       const r = await board.add(puzzle, { name, ...entry });
       writeJSON("uw.name", name);
-      lastResult = { puzzle, ms: entry.ms, ...r }; finished = null;
-      showLeaderboard(puzzle);
+      lastResult = { puzzle, ms: entry.ms, ...r };
+      finished.added = r; showWin();
     } catch (x) {
       err.textContent = x.shown ? x.message : "Couldn't reach the leaderboard. Check your connection and try again.";
       btn.disabled = false;
@@ -644,11 +669,9 @@
   $("menu-close").addEventListener("click", closeOverlays);
   $("btn-settings").addEventListener("click", openSettings);
   $("settings-close").addEventListener("click", closeOverlays);
-  $("btn-again").addEventListener("click", playAgain);
-  $("win-scores").addEventListener("click", (e) => { e.preventDefault(); showLeaderboard(theme.id); });
-  $("btn-admire").addEventListener("click", closeOverlays);
+  $("btn-admire").addEventListener("click", admire);
+  $("admire-add").addEventListener("click", () => showWin());
   $("name-form").addEventListener("submit", submitName);
-  $("btn-share").addEventListener("click", share);
   $("set-hints").addEventListener("change", (e) => { settings.hints = e.target.checked; saveSettings(); applyHints(); });
   $("btn-test-sound").addEventListener("click", () => {
     if (!settings.sound) { settings.sound = true; saveSettings(); applySound(); }
@@ -664,7 +687,7 @@
     report(); setTimeout(report, 400);
   });
   $("set-sound").addEventListener("change", (e) => { settings.sound = e.target.checked; saveSettings(); applySound(); if (settings.sound) sound.confirm(); });
-  [$("help"), $("settings"), $("menu"), $("win")].forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) closeOverlays(); }));
+  [$("help"), $("settings"), $("menu"), $("win")].forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) (ov.id === "win" ? admire() : closeOverlays()); }));
   $("board-wrap").addEventListener("click", (e) => { if (!since && !won) { e.stopPropagation(); resume(); focusBoard(); } }, true);
   window.addEventListener("pagehide", () => { if (since) saveGame(); });
   boardEl.addEventListener("focus", () => boardEl.classList.add("focused"));
@@ -673,7 +696,7 @@
   document.addEventListener("keydown", (e) => {
     const tag = (e.target.tagName || "").toLowerCase();
     if (view !== "play") {
-      if (!$("win").hidden) { if (e.key === "Escape") closeOverlays(); return; }
+      if (!$("win").hidden) { if (e.key === "Escape") admire(); return; }
       if (view === "leaderboard" && tag !== "select" && !e.metaKey && !e.ctrlKey && !e.altKey) {
         if (e.key === "ArrowLeft") stepPuzzle(-1); else if (e.key === "ArrowRight") stepPuzzle(1);
       }
@@ -683,7 +706,7 @@
     const typing = tag === "input" || tag === "select" || tag === "textarea";
     const helpOpen = !$("help").hidden, winOpen = !$("win").hidden, settingsOpen = !$("settings").hidden || !$("menu").hidden;
 
-    if (e.key === "Escape") { if (helpOpen || winOpen || settingsOpen) closeOverlays(); else if (pendingRestart && Date.now() - pendingRestart < 2500) { pendingRestart = 0; toast(""); } else openSettings(); return; }
+    if (e.key === "Escape") { if (winOpen) admire(); else if (helpOpen || settingsOpen) closeOverlays(); else if (pendingRestart && Date.now() - pendingRestart < 2500) { pendingRestart = 0; toast(""); } else openSettings(); return; }
     if (e.key === "?" || e.key === "F1") { e.preventDefault(); helpOpen ? closeOverlays() : openHelp(); return; }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing && !helpOpen && !winOpen && !settingsOpen && since) { e.preventDefault(); undo(); return; }
     if (winOpen && e.key === "Tab") return;
@@ -691,7 +714,6 @@
     if (helpOpen && e.key === "Tab") { e.preventDefault(); return; } // the close button is the only control
     if (helpOpen || settingsOpen) return;
     if (winOpen) {
-      if (e.key === "Enter" && tag !== "a" && tag !== "button") { e.preventDefault(); playAgain(); }
       return;
     }
 

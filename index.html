@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.13.2">
+<link rel="stylesheet" href="styles.css?v=1.14.0">
 </head>
 <body>
 <!-- BODY-START -->
@@ -114,6 +114,10 @@
       <div class="board-wrap" id="board-wrap">
         <div class="board" id="board" tabindex="0" role="application"
              aria-label="Puzzle board. Arrow keys move the glowing letter; press toward an empty space to slide it there. Press question mark for all keys."></div>
+        <div class="admire-bar" id="admire-bar" hidden>
+          <span id="admire-text"></span>
+          <button id="admire-add" type="button">Add to leaderboard</button>
+        </div>
         <p class="paused-note" id="paused-note"><strong>Paused</strong> Tap or press any key to keep going</p>
       </div>
       <p class="toast" id="toast" aria-live="polite"></p>
@@ -191,7 +195,7 @@
         <button class="btn" id="btn-test-sound" type="button">Test sound</button>
         <span class="audio-status" id="audio-status"></span>
       </div>
-      <p class="version">Version 1.13.2</p>
+      <p class="version">Version 1.14.0</p>
     </div>
   </div>
 </div>
@@ -200,32 +204,24 @@
 <div class="overlay" id="win" hidden>
   <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
   <div class="dialog win-dialog" role="dialog" aria-modal="true" aria-labelledby="win-title">
-    <p class="win-eyebrow">All thirteen words</p>
-    <h2 id="win-title" class="dialog-title">Unpuzzled.</h2>
-    <div class="win-stats">
-      <div><span class="stat-label">Moves</span><span class="stat-value" id="win-moves">0</span></div>
-      <div><span class="stat-label">Time</span><span class="stat-value" id="win-time">0:00</span></div>
-    </div>
+    <h2 id="win-title" class="win-title">You unpuzzled <span id="win-name"></span></h2>
+    <p class="win-stats"><span id="win-time">0:00</span><span id="win-moves">0 moves</span></p>
     <form class="name-form" id="name-form" novalidate>
-      <label for="name-input">Add your name to the leaderboard</label>
+      <label class="visually-hidden" for="name-input">Your name for the leaderboard</label>
       <div class="name-row">
-        <input id="name-input" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" aria-describedby="name-error">
-        <button class="btn btn-gold" id="name-submit" type="submit">Add to leaderboard</button>
+        <input id="name-input" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="Your name" aria-describedby="name-error">
+        <button id="name-submit" type="submit">Add to leaderboard</button>
       </div>
       <p class="name-error" id="name-error" role="alert"></p>
     </form>
-    <div class="win-actions">
-      <button class="btn" id="btn-share" type="button">Copy result</button>
-      <button class="btn" id="btn-again" type="button">Play again <kbd aria-hidden="true">Enter</kbd></button>
-      <a class="btn" id="win-scores" href="#leaderboard">See leaderboard</a>
-      <button class="btn" id="btn-admire" type="button">Admire the board</button>
-    </div>
+    <p class="win-added" id="win-added" role="status" hidden></p>
+    <button class="win-admire" id="btn-admire" type="button">Admire my work</button>
   </div>
 </div>
 
-<script src="config.js?v=1.13.2"></script>
-<script src="themes.js?v=1.13.2"></script>
-<script src="game.js?v=1.13.2"></script>
+<script src="config.js?v=1.14.0"></script>
+<script src="themes.js?v=1.14.0"></script>
+<script src="game.js?v=1.14.0"></script>
 <!-- BODY-END -->
 </body>
 </html>
