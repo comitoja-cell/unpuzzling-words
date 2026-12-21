@@ -1,8 +1,11 @@
 /* Unpuzzling Words — game logic
-   Model: an N×N board holding 60 letter tiles and 4 empty spaces.
+   Model: an N×N board holding letter tiles and a few empty spaces. Every puzzle starts from the
+   same fixed board (themes.js), so times can be compared on the shared leaderboard.
    Controls are letter-first: a cursor sits on a tile. Arrow keys move the cursor across tiles;
    pressing toward an empty space slides the cursor's tile into it. Typing a letter jumps the
-   cursor to the next tile with that letter; Tab cycles through tiles that can move right now. */
+   cursor to the next tile with that letter; Tab cycles through tiles that can move right now.
+   Views are picked by the URL hash: home (none), #play, #play-<id>, #unpuzzles, #leaderboard.
+   Nothing here trusts localStorage: anything read back is checked before it is used. */
 
 (() => {
   "use strict";
@@ -20,7 +23,8 @@
 
   /* ---------- persistence (per-browser conveniences only) ---------- */
   const SETTINGS_KEY = "uw.settings";
-  const settings = Object.assign({ hints: true, sound: true }, readJSON(SETTINGS_KEY) || {});
+  const settings = { hints: true, sound: true };
+  { const s = readJSON(SETTINGS_KEY); if (s && typeof s === "object") for (const k in settings) if (typeof s[k] === "boolean") settings[k] = s[k]; }
   function readJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   function writeJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage unavailable */ } }
   const saveSettings = () => writeJSON(SETTINGS_KEY, settings);
@@ -28,8 +32,10 @@
   /* ---------- leaderboard: top 20 per puzzle, one row per player (their best finish) ----------
      Uses the shared server when config.js has its address, otherwise this browser's storage. */
   const API = globalThis.UW_API || "", TOP = 20;
+  // A random id for this browser, so the leaderboard keeps one row (its best time) per player.
+  const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   let playerId = readJSON("uw.player");
-  if (!playerId) {
+  if (typeof playerId !== "string" || !ID_RE.test(playerId)) {
     playerId = "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
     writeJSON("uw.player", playerId);
   }
@@ -38,14 +44,14 @@
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
       try {
         const res = await fetch(API + path, { ...init, signal: ctl.signal });
-        const body = await res.json();
-        if (!res.ok) throw Object.assign(new Error(body.error), { shown: true });
+        const body = await res.json(); // a non-JSON reply (e.g. an outage page) throws: shown as a connection problem
+        if (!res.ok) throw Object.assign(new Error(body.error || "Something went wrong. Try again."), { shown: true });
         return body;
       } finally { clearTimeout(t); }
     },
     local(id) { const s = readJSON("uw.board." + id); return Array.isArray(s) ? s : []; },
     async top(id) {
-      if (API) return (await board.call(`/scores?puzzle=${id}&player=${playerId}`)).top;
+      if (API) return (await board.call(`/scores?puzzle=${encodeURIComponent(id)}&player=${playerId}`)).top;
       return board.local(id).slice(0, TOP).map((s, i) => ({ ...s, rank: i + 1, you: i === 0 }));
     },
     async add(id, entry) {
@@ -77,28 +83,7 @@
     theme = (opts && RELEASED.find((t) => t.id === opts.theme)) || CURRENT;
     N = theme.size;
     const total = N * N;
-    if (theme.tiles.length !== total - theme.gaps) {
-      console.warn("Theme tile count mismatch", theme.id, theme.tiles.length, total - theme.gaps);
-    }
-
-    let letters;
-    if (restore) {
-      letters = restore.letters.slice();
-    } else if (theme.start) {
-      letters = theme.start.split("").map((ch) => (ch === "." ? null : ch));
-    } else {
-      // Fully random shuffle. With four empty spaces every arrangement is reachable,
-      // so any shuffle is solvable. Reject shuffles that already spell 2+ words.
-      for (let attempt = 0; attempt < 100; attempt++) {
-        letters = (theme.tiles + "\0".repeat(theme.gaps)).split("");
-        for (let i = letters.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [letters[i], letters[j]] = [letters[j], letters[i]];
-        }
-        letters = letters.map((ch) => (ch === "\0" ? null : ch));
-        if (countWords(letters) < 2) break;
-      }
-    }
+    const letters = restore ? restore.letters.slice() : theme.start.split("").map((ch) => (ch === "." ? null : ch));
 
     startLetters = (restore && restore.startLetters) || letters.slice();
 
@@ -114,9 +99,9 @@
         gap.el.addEventListener("click", () => onGapClick(gap));
         gaps.push(gap); gapAt[idx] = gap; boardEl.appendChild(gap.el);
       } else {
-        const tile = { id: tiles.length, letter: ch, idx, el: document.createElement("div") };
+        const tile = { letter: ch, idx, el: document.createElement("div") };
         tile.el.className = "cell tile";
-        tile.el.innerHTML = `<div class="face">${ch}</div>`;
+        const face = document.createElement("div"); face.className = "face"; face.textContent = ch; tile.el.appendChild(face);
         tile.el.addEventListener("click", () => onTileClick(tile));
         tiles.push(tile); tileAt[idx] = tile; boardEl.appendChild(tile.el);
       }
@@ -124,7 +109,7 @@
 
     moves = restore ? restore.moves : 0;
     history = (restore && restore.history) || [];
-    if ($("admire-bar")) $("admire-bar").hidden = true;
+    $("admire-bar").hidden = true;
     won = restore ? !!restore.won : false;
     elapsed = restore ? restore.elapsed || 0 : 0; since = 0; showPaused(); // stopped until resume()
 
@@ -187,7 +172,6 @@
     }
     return { found: f, cells: cellsLit };
   }
-  function countWords(letters) { return scan(letters).found.size; }
   const currentLetters = () => tileAt.map((t) => (t ? t.letter : null));
 
   /* ---------- neighbors ---------- */
@@ -251,7 +235,9 @@
   }
 
   /* ---------- moves ---------- */
+  // A finished board is frozen, so admiring it can't change it. Start over begins a new game.
   function slide(tile, gap) {
+    if (won) return;
     const from = tile.idx, to = gap.idx;
     tileAt[to] = tile; tileAt[from] = null;
     gapAt[from] = gap; gapAt[to] = null;
@@ -266,6 +252,7 @@
   }
 
   function undo() {
+    if (won) return;
     const m = history.pop();
     if (!m) { toast("Nothing to undo"); return; }
     const tile = tileAt[m.to];
@@ -282,12 +269,14 @@
   }
 
   function onTileClick(tile) {
+    if (won) return;
     const adjacent = neighborGaps(tile);
     if (!adjacent.length) { setCursor(tile); focusBoard(); return; }
     slide(tile, adjacent[0]);
     focusBoard();
   }
   function onGapClick(gap) {
+    if (won) return;
     // Clicking an empty space next to the cursor's tile slides the tile there.
     if (cursor && neighborGaps(cursor).includes(gap)) slide(cursor, gap);
     focusBoard();
@@ -361,12 +350,25 @@
   const gameKey = () => "uw.game." + theme.id;
   function saveGame() {
     if (won) return;
-    writeJSON(gameKey(), { theme: theme.id, start: startLetters, letters: currentLetters(), history, moves, elapsed: clock(), cursor: cursor ? cursor.idx : null });
+    writeJSON(gameKey(), { theme: theme.id, letters: currentLetters(), history, elapsed: clock(), cursor: cursor ? cursor.idx : null });
   }
+  // A saved game is used only if its moves, replayed from the puzzle's opening board, give exactly
+  // the saved board. That also guarantees the server will accept the finish.
   function savedGame(t) {
     const s = readJSON("uw.game." + t.id);
-    const same = s && Array.isArray(s.letters) && s.letters.length === t.size * t.size && Array.isArray(s.start) && s.start.map((c) => c || ".").join("") === t.start;
-    return same ? { ...s, startLetters: s.start } : null;
+    if (!s || typeof s !== "object" || !Array.isArray(s.history) || !Array.isArray(s.letters)) return null;
+    const cells = t.start.split("").map((c) => (c === "." ? null : c)), n = t.size;
+    for (const m of s.history) {
+      const ok = m && Number.isInteger(m.from) && Number.isInteger(m.to) && m.from >= 0 && m.to >= 0 && m.from < n * n && m.to < n * n &&
+        Math.abs(Math.floor(m.from / n) - Math.floor(m.to / n)) + Math.abs((m.from % n) - (m.to % n)) === 1 &&
+        cells[m.from] !== null && cells[m.to] === null;
+      if (!ok) return null;
+      cells[m.to] = cells[m.from]; cells[m.from] = null;
+    }
+    if (cells.length !== s.letters.length || cells.some((c, i) => c !== s.letters[i])) return null;
+    const elapsed = Number.isFinite(s.elapsed) && s.elapsed >= 0 ? s.elapsed : 0;
+    return { theme: t.id, letters: cells, history: s.history.map((m) => ({ from: m.from, to: m.to })), moves: s.history.length,
+      elapsed, cursor: Number.isInteger(s.cursor) ? s.cursor : null, startLetters: t.start.split("").map((c) => (c === "." ? null : c)) };
   }
   const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   function renderTime() { $("stat-time").textContent = fmt(clock()); }
@@ -383,8 +385,7 @@
     try { localStorage.removeItem(gameKey()); } catch (e) { /* storage unavailable */ }
     renderTime();
     sound.win();
-    finished = { puzzle: theme.id, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]) };
-    finished.added = null;
+    finished = { puzzle: theme.id, name: theme.name, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]), added: null };
     $("name-input").value = readJSON("uw.name") || "";
     showWin(true);
     confetti();
@@ -395,7 +396,7 @@
   // under the board to come back; adding a name keeps the window open, with Admire my work below.
   function showWin(fresh) {
     const added = finished.added;
-    $("win-name").textContent = theme.name;
+    $("win-name").textContent = finished.name;
     $("win-time").textContent = fmt(finished.ms);
     $("win-moves").textContent = `${finished.moves.length} move${finished.moves.length === 1 ? "" : "s"}`;
     $("name-form").hidden = !!added; $("win-added").hidden = !added;
@@ -414,6 +415,7 @@
   }
   function admire() {
     $("win").hidden = true;
+    if (!finished) return;
     const added = finished && finished.added;
     $("admire-text").textContent = `Unpuzzled in ${fmt(finished.ms)}`;
     $("admire-add").textContent = added ? "See your result" : "Add to leaderboard";
@@ -423,43 +425,24 @@
   let lastResult = null; // shown above the leaderboard right after adding a score
   async function submitName(e) {
     e.preventDefault();
-    const input = $("name-input"), btn = $("name-submit"), err = $("name-error");
+    const input = $("name-input"), btn = $("name-submit"), err = $("name-error"), f = finished;
     const name = input.value.replace(/\s+/g, " ").trim();
     if (!name) { err.textContent = "Enter a name to add your time."; input.focus(); return; }
-    if (!finished || btn.disabled) return;
+    if (!f || btn.disabled) return;
     err.textContent = ""; btn.disabled = true; btn.textContent = "Adding…";
     try {
-      const { puzzle, ...entry } = finished;
-      const r = await board.add(puzzle, { name, ...entry });
+      const r = await board.add(f.puzzle, { name, ms: f.ms, moves: f.moves });
       writeJSON("uw.name", name);
-      lastResult = { puzzle, ms: entry.ms, ...r };
-      finished.added = r; showWin();
+      lastResult = { puzzle: f.puzzle, ms: f.ms, ...r };
+      f.added = r;
+      // Only redraw if the player is still looking at this win (not admiring, not playing again).
+      if (finished === f && !$("win").hidden) showWin();
+      else if (finished === f && !$("admire-bar").hidden) admire();
     } catch (x) {
       err.textContent = x.shown ? x.message : "Couldn't reach the leaderboard. Check your connection and try again.";
-      btn.disabled = false;
+    } finally {
+      btn.disabled = false; btn.textContent = "Add to leaderboard";
     }
-    btn.textContent = "Add to leaderboard";
-  }
-
-  function shareText() {
-    const t = RELEASED.find((x) => x.id === finished.puzzle);
-    return `${t.emoji || ""} Unpuzzling Words · ${t.name}\nAll ${t.words.length} words in ${finished.moves.length} moves · ${fmt(finished.ms)}\n${location.href.split("#")[0]}${t === CURRENT ? "" : playHash(t)}`;
-  }
-  async function share() {
-    const text = shareText();
-    const btn = $("btn-share");
-    try {
-      await navigator.clipboard.writeText(text);
-      btn.textContent = "Copied!";
-    } catch (e) {
-      const ta = document.createElement("textarea");
-      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); btn.textContent = "Copied!"; } catch (e2) { btn.textContent = "Select & copy below"; }
-      document.body.removeChild(ta);
-      $("name-error").textContent = text;
-    }
-    setTimeout(() => { btn.textContent = "Copy result"; }, 1800);
   }
 
   function confetti() {
@@ -603,7 +586,8 @@
   $("scores-next").addEventListener("click", () => stepPuzzle(1));
 
   async function renderScores() {
-    const call = ++scoresCall, p = RELEASED.find((t) => t.id === shownPuzzle), at = RELEASED.indexOf(p);
+    const call = ++scoresCall, p = RELEASED.find((t) => t.id === shownPuzzle) || CURRENT, at = RELEASED.indexOf(p);
+    shownPuzzle = p.id;
     const note = $("scores-note"), table = $("scores-table"), body = $("scores-body");
     pick.value = p.id;
     $("scores-prev").disabled = at === 0; $("scores-next").disabled = at === RELEASED.length - 1;
@@ -707,15 +691,13 @@
     const helpOpen = !$("help").hidden, winOpen = !$("win").hidden, settingsOpen = !$("settings").hidden || !$("menu").hidden;
 
     if (e.key === "Escape") { if (winOpen) admire(); else if (helpOpen || settingsOpen) closeOverlays(); else if (pendingRestart && Date.now() - pendingRestart < 2500) { pendingRestart = 0; toast(""); } else openSettings(); return; }
-    if (e.key === "?" || e.key === "F1") { e.preventDefault(); helpOpen ? closeOverlays() : openHelp(); return; }
+    if ((e.key === "?" || e.key === "F1") && !typing) { e.preventDefault(); helpOpen ? closeOverlays() : openHelp(); return; }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing && !helpOpen && !winOpen && !settingsOpen && since) { e.preventDefault(); undo(); return; }
     if (winOpen && e.key === "Tab") return;
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
     if (helpOpen && e.key === "Tab") { e.preventDefault(); return; } // the close button is the only control
     if (helpOpen || settingsOpen) return;
-    if (winOpen) {
-      return;
-    }
+    if (winOpen) return;
 
     const onBoard = e.target === document.body || e.target === boardEl || e.target === document.documentElement;
     const dir = KEY_DIRS[e.key];
@@ -730,8 +712,9 @@
     if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); jumpToLetter(e.key.toUpperCase()); return; }
   });
 
-  // Debug/test hook: load a specific layout (64 chars, "." = empty). Used by automated tests.
-  window.UW_DEBUG = {
+  // Test hook for automated browser tests, only on a local copy. It can't help anyone cheat: the
+  // server replays every move from the real opening board before accepting a score.
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.UW_DEBUG = {
     load(str) {
       const letters = str.split("").map((ch) => (ch === "." ? null : ch));
       newGame({ theme: theme.id, letters, moves: 0, history: [], elapsed: 0, won: false });
@@ -747,7 +730,7 @@
   });
   const start = (data) => {
     applyHints(); applySound();
-        newGame(data && data.letters && data.letters.length === 64 ? data : savedGame(CURRENT) || undefined);
+    newGame(data && data.letters && data.letters.length === 64 ? data : savedGame(CURRENT) || undefined);
     route();
     window.addEventListener("hashchange", route);
   };

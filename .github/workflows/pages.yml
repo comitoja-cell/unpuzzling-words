@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Test and deploy
 
 on:
   push:
@@ -15,18 +15,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Puzzle data and score rules. A failure here stops the deploy.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/*.test.mjs
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # Publish only the website, not the server code or tests.
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp index.html styles.css game.js themes.js config.js logo.svg og.png apple-touch-icon.png .nojekyll _site/
       - uses: actions/configure-pages@v5
         with:
           enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

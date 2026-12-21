@@ -1,7 +1,8 @@
-/* Unpuzzling Words — theme data
-   Each theme is self-contained: words, the exact 60-tile set, and copy.
-   To add a theme: copy the coffee block, change words/tiles, set available:true.
-   Rule of thumb: tiles.length must equal size*size - gaps (64 - 4 = 60). */
+/* Unpuzzling Words — the puzzles, oldest first. Loaded by the game (index.html) and the score
+   server (server/worker.js), so both always agree. Only puzzles with available: true are shown.
+   Each needs: words, tiles (exactly size*size - gaps letters), start (the opening board, row by
+   row, "." for empty), and week (the Monday it starts). Never change a released puzzle's start:
+   scores depend on it. Checked by tests/puzzles.test.mjs; see README.md, "Adding next week's puzzle". */
 
 globalThis.UW_THEMES = [
   {

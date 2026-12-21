@@ -1,71 +1,78 @@
 # Unpuzzling Words
 
-Slide the tiles to spell all 13 words at once. A word puzzle by Games Over Coffee.
+A weekly sliding word puzzle: arrange 60 letter tiles on an 8×8 board to spell 13 themed words at once.
+Live at **https://unpuzzlingwords.com**. Created by Jake Comito (Games Over Coffee).
 
-Plain HTML/CSS/JS, no build step. Open `index.html` in a browser, or host the folder as a static site.
+The site is plain HTML, CSS and JavaScript with no build step and no dependencies. The shared
+leaderboard is a small Cloudflare Worker with a D1 (SQLite) database.
 
-## Files
+## Layout
 
-| File | What it is |
+| Path | What it is |
 |---|---|
-| `index.html` | Page structure: home, leaderboard, game board, How to play, settings, win screen |
-| `logo.svg` | Placeholder logo (tab icon). The home screen has the same drawing inline in `index.html` |
-| `styles.css` | All styling. Design tokens live in `:root` at the top |
-| `themes.js` | Theme data: words and the exact tile inventory per theme |
-| `game.js` | Game logic: shuffle, moves, undo, word detection, win state, sounds, keys |
+| `index.html` | Every screen: home, game, How to play, settings, win, past unpuzzles, leaderboard |
+| `styles.css` | All styling. Colors and fonts are tokens in `:root` at the top |
+| `game.js` | Game logic: board, moves, undo, word detection, timer, saving, screens, keys, sound |
+| `themes.js` | The puzzles: words, tiles, opening board and week. Shared by the game and the server |
+| `config.js` | The score server's address. Empty = scores stay in the browser (handy offline) |
+| `logo.svg`, `apple-touch-icon.png`, `og.png` | Tab icon, phone home-screen icon, link-preview image |
+| `server/` | Score server: `worker.js` (HTTP), `rules.js` (what a valid score is), `schema.sql`, `names.js` (name filter) |
+| `tests/` | `node --test tests/*.test.mjs`: score rules and puzzle data checks |
+| `.github/workflows/pages.yml` | On every push to `main`: run the tests, then publish the site files only |
 
-## Screens
+## How it works
 
-The URL hash picks the screen: no hash (or `#home`) is home, `#play` is the game, `#play-<id>` is one past puzzle, `#unpuzzles` lists every puzzle, `#leaderboard` is the leaderboard.
-Any puzzle can be played any number of times. A game in progress is kept in that browser's `localStorage`.
-After a win, players enter a name (no accounts). The leaderboard shows the 20 fastest per puzzle, one row per device (its best time).
-It uses the server whose address is in `config.js`; while that is empty, scores stay in the browser.
+**Screens** are picked by the URL hash: none (home), `#play` (this week), `#play-<id>` (a past puzzle),
+`#unpuzzles`, `#leaderboard`. Anyone can play any puzzle any number of times; there are no accounts.
+
+**Saving.** A game in progress (board, moves, clock) is kept in the browser's `localStorage`, one per
+puzzle, and survives a reload. Nothing read back is trusted: a saved game is used only if its moves,
+replayed from the opening board, give exactly the saved board. Bad or old data is ignored.
+
+**Timer.** Runs while the letters are visible. After 30 seconds without a move, or while any window is
+open, it stops and the letters hide, so nobody can plan off the clock. Start over resets it.
+
+**Leaderboard.** After a win the player can add a name. The browser sends the full list of moves; the
+server replays them from the puzzle's opening board and accepts only a real solve
+(`server/rules.js`). It keeps one row per browser (a random id), that browser's best time, and shows
+the top 20 per puzzle, fastest first, fewer moves breaking ties. Limits: names 1 to 20 characters
+with a rude-word filter; times faster than 30 ms per move are refused; each network may post 30
+scores an hour. The time itself is reported by the browser and can't be proven.
+
+## Adding next week's puzzle
+
+1. Copy the `coffee` block in `themes.js`. Set `id`, `name`, `words`, `tiles` (exactly 60 letters),
+   `week` (the Monday it starts, one week after the last), and `start`: the opening board, 64
+   characters read left to right, top to bottom, `.` for the 4 empty spaces.
+2. Make sure a solution exists: every word must fit on the board at once.
+3. Run `node --test tests/*.test.mjs`. It checks the tiles, board, words and week.
+4. Push to `main` (the site updates itself), then redeploy the server so it knows the new puzzle:
+   `cd server && npm install && npx wrangler deploy`.
+
+Never change a puzzle's `start` once people have scores on it.
 
 ## Score server
 
-`server/` is a Cloudflare Worker with a D1 database. It replays each submitted game from the puzzle's opening board before accepting it.
-The game lives at https://unpuzzlingwords.com (also comitoja-cell.github.io/unpuzzling-words). The score server is live at the address in `config.js`, and only accepts scores from the addresses in ORIGINS in `server/worker.js`. It's, in Jake's Cloudflare account (Worker `unpuzzling-words-scores`, database `unpuzzling-words`).
-To deploy a change: `cd server && npm install && npx wrangler deploy`. To remove a score, delete its row from the `scores` table.
-Redeploy the server whenever `themes.js` changes, since it reads the same puzzles.
-
-The How to play window opens whenever `#play` is entered with no moves made, and from the ? icon. Opening it pauses the timer.
-
-## Rules (as implemented)
-
-- 8×8 board, 60 letter tiles, 4 empty spaces. One tile moves at a time.
-- A word counts when it reads along a row or a column in any direction (left, right, up, or down), anywhere on the board. Words may share letters.
-- Any arrangement showing all 13 words wins. Nothing locks; moving a letter out un-spells the word.
-- Every puzzle has one fixed opening board (`start` in `themes.js`), the same for everyone. With four empty spaces every arrangement is reachable, so every shuffle is solvable. A forward-only solution for the coffee tile set was verified by search.
+Worker `unpuzzling-words-scores` and database `unpuzzling-words` in Jake's Cloudflare account.
+The game's address must be listed in `ORIGINS` in `server/worker.js`, or the browser will refuse the
+server's replies. To set up the tables: `cd server && npm run schema`. To remove a score, delete its
+row from the `scores` table.
 
 ## Keys
 
-A gold glow marks the letter you are holding.
-
 | Key | Action |
 |---|---|
-| Arrows | Move the glow. If the next space is empty, the letter slides into it; otherwise the glow hops to the next letter |
-| A–Z | Jump to the next tile with that letter (press again to cycle) |
-| Tab / Shift+Tab | Next / previous letter that can move right now |
-| Shift+arrow | Hop over an empty space without sliding anything |
+| Arrows | Move the glowing letter; toward an empty space it slides in, otherwise the glow hops |
+| A–Z | Jump to the next tile with that letter |
+| Tab / Shift+Tab | Next / previous letter that can move |
+| Shift+arrow | Hop over an empty space without sliding |
 | Delete / Backspace / Ctrl+Z | Undo |
-| Enter Enter | Start over (same puzzle, opening board, clock back to zero) |
+| Enter, twice | Start over |
 | Esc | Settings, or close the open window |
 | ? | How to play |
 
-Mouse: click a tile beside an empty space to slide it, or click any tile to pick it up.
+Mouse and touch: click or tap a letter next to an empty space to slide it.
 
-## Adding a theme
+## Later
 
-Copy the `coffee` block in `themes.js`, set `words`, set `tiles` to the exact 60-letter inventory, and set `available: true`. Verify the inventory can spell every word at once (a crossword-style layout with shared letters) before shipping it.
-
-## Ads
-
-No ad slots right now (removed in v1.3.0). Planned sizes when they return: 160×600 rail, 300×250 square, 728×90 banner (320×50 on phones).
-
-## Deploy
-
-Any static host works: GitHub Pages, Netlify, Vercel, Cloudflare Pages. Point it at the repo root.
-
-## Mobile app (later)
-
-Wrap this folder with Capacitor for iOS/Android, add touch swipe handling in `game.js`, and add AdMob.
+Ads (planned sizes 160×600, 300×250, 728×90 / 320×50), and a phone app wrapped with Capacitor.

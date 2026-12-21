@@ -1,97 +1,103 @@
-/* Unpuzzling Words — shared leaderboard (Cloudflare Worker + D1)
-   GET  /scores?puzzle=coffee[&player=id]  -> { top: [{ rank, name, ms, moves, at, you }] }
+/* Unpuzzling Words — shared leaderboard (Cloudflare Worker + D1 database)
+
+   GET  /scores?puzzle=<id>[&player=<id>]
+        -> 200 { top: [{ rank, name, ms, moves, at, you }] }      the top 20, fastest first
    POST /scores { puzzle, player, name, ms, moves: [[from, to], ...] }
-        -> { rank, best, ...top }
-   The server replays every move from the puzzle's opening board, so only a real solve gets in.
-   It can't prove the time, which the browser reports; it only rejects impossible ones. */
+        -> 200 { rank, best, top }                                rank: this player's best, overall
+        -> 4xx { error, field? }                                  error is safe to show to the player
 
-import "../themes.js"; // same words and opening boards as the game
-import { BLOCK, ALLOW } from "./names.js";
+   Trust model: the server replays every move from the puzzle's opening board (rules.js), so only
+   a real solve gets in. The time is reported by the browser and can't be proven; impossible ones
+   are refused. Each player id keeps one row: its best finish. Each network may post at most
+   POSTS_PER_HOUR scores an hour, so nobody can flood the board with made-up players.
+   Allowed websites are listed in ORIGINS; requests from elsewhere get no CORS headers.
+   Schema: schema.sql. */
 
-const TOP = 20, MAX_MOVES = 20000, MIN_MS_PER_MOVE = 30;
+import "../themes.js"; // the same puzzles the game uses (sets globalThis.UW_THEMES)
+import { TOP, checkSubmission } from "./rules.js";
+
 const ORIGINS = ["https://unpuzzlingwords.com", "https://www.unpuzzlingwords.com", "https://comitoja-cell.github.io"];
-
-const rot13 = (s) => s.replace(/[a-z]/g, (c) => String.fromCharCode((c.charCodeAt(0) - 84) % 26 + 97));
-const blocked = rot13(BLOCK).split(" ").map((t) => new RegExp(t.replace(/\^|\$/g, "\\b")));
-const fine = rot13(ALLOW).split("|");
-const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s", "!": "i", "(": "c" };
-function rude(name) {
-  let s = name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
-  for (const w of fine) s = s.replaceAll(w, " ");
-  s = s.replace(/[013457@$!(]/g, (c) => LEET[c]);
-  const forms = [s, s.replace(/(.)\1+/g, "$1"), s.replace(/(.)\1+/g, "$1$1")];
-  if (/^(\S[\s._-]+)+\S$/.test(s)) forms.push(s.replace(/[\s._-]/g, "")); // s p a c e d   o u t
-  return blocked.some((re) => forms.some((f) => re.test(f)));
-}
+const POSTS_PER_HOUR = 30;
+const MAX_BODY = 400_000; // bytes; a 20,000-move game is about half that
 
 const allowed = (origin) => ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
-const reply = (origin, body, status = 200) => new Response(JSON.stringify(body), {
-  status,
-  headers: {
-    "content-type": "application/json", "cache-control": "no-store", vary: "Origin",
-    ...(allowed(origin) ? { "access-control-allow-origin": origin, "access-control-allow-headers": "content-type" } : {})
-  }
-});
-
-function solved(puzzle, moves) {
-  const n = puzzle.size, cells = puzzle.start.split("");
-  for (const m of moves) {
-    if (!Array.isArray(m) || m.length !== 2) return false;
-    const [a, b] = m;
-    if (![a, b].every((x) => Number.isInteger(x) && x >= 0 && x < n * n)) return false;
-    const step = Math.abs(Math.floor(a / n) - Math.floor(b / n)) + Math.abs((a % n) - (b % n));
-    if (step !== 1 || cells[a] === "." || cells[b] !== ".") return false;
-    cells[b] = cells[a]; cells[a] = ".";
-  }
-  const lines = [];
-  for (let i = 0; i < n; i++) {
-    const row = cells.slice(i * n, i * n + n), col = cells.filter((_, k) => k % n === i);
-    for (const l of [row, col]) lines.push(l.join(""), l.slice().reverse().join(""));
-  }
-  return puzzle.words.every((w) => lines.some((l) => l.includes(w)));
+function reply(origin, body, status = 200) {
+  const headers = {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    vary: "Origin"
+  };
+  if (allowed(origin)) Object.assign(headers, {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "content-type",
+    "access-control-max-age": "86400"
+  });
+  return new Response(status === 204 ? null : JSON.stringify(body), { status, headers });
 }
 
 async function top(env, puzzle, player) {
   const { results } = await env.DB.prepare(
-    "SELECT player, name, ms, moves, at FROM scores WHERE puzzle = ? ORDER BY ms, moves, at LIMIT ?"
+    "SELECT player, name, ms, moves, at FROM scores WHERE puzzle = ?1 ORDER BY ms, moves, at LIMIT ?2"
   ).bind(puzzle, TOP).all();
   return results.map((r, i) => ({ rank: i + 1, name: r.name, ms: r.ms, moves: r.moves, at: r.at, you: !!player && r.player === player }));
+}
+
+// Counts this network's posts in the current hour. The address is stored only as a one-way hash.
+async function overLimit(env, req) {
+  const ip = req.headers.get("cf-connecting-ip") || "unknown", hour = Math.floor(Date.now() / 36e5);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`uw:${ip}:${hour}`));
+  const key = [...new Uint8Array(digest)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const row = await env.DB.prepare(
+    "INSERT INTO throttle (key, hour, count) VALUES (?1, ?2, 1) ON CONFLICT (key) DO UPDATE SET count = count + 1 RETURNING count"
+  ).bind(key, hour).first();
+  if (row.count === 1) await env.DB.prepare("DELETE FROM throttle WHERE hour < ?1").bind(hour - 1).run(); // tidy old hours
+  return row.count > POSTS_PER_HOUR;
+}
+
+async function addScore(req, env, origin) {
+  const length = Number(req.headers.get("content-length") || 0);
+  if (length > MAX_BODY) return reply(origin, { error: "Too large" }, 413);
+  const text = await req.text();
+  if (text.length > MAX_BODY) return reply(origin, { error: "Too large" }, 413);
+  let body;
+  try { body = JSON.parse(text); } catch { return reply(origin, { error: "Bad request" }, 400); }
+
+  const check = checkSubmission(body, globalThis.UW_THEMES);
+  if (!check.ok) return reply(origin, { error: check.error, ...(check.field && { field: check.field }) }, check.status);
+  if (await overLimit(env, req)) return reply(origin, { error: "Too many scores from this connection. Try again in an hour." }, 429);
+
+  const { puzzle, player, name, ms, moves } = check.entry, now = Date.now();
+  // Keep each player's best finish (fastest, then fewest moves). A slower finish only updates the name.
+  await env.DB.prepare(
+    `INSERT INTO scores (puzzle, player, name, ms, moves, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+     ON CONFLICT (puzzle, player) DO UPDATE SET
+       name  = ?3,
+       at    = CASE WHEN (?4, ?5) < (ms, moves) THEN ?6 ELSE at END,
+       moves = CASE WHEN (?4, ?5) < (ms, moves) THEN ?5 ELSE moves END,
+       ms    = MIN(ms, ?4)`
+  ).bind(puzzle, player, name, ms, moves, now).run();
+  const best = await env.DB.prepare("SELECT ms, moves, at FROM scores WHERE puzzle = ?1 AND player = ?2").bind(puzzle, player).first();
+  const { ahead } = await env.DB.prepare(
+    "SELECT COUNT(*) AS ahead FROM scores WHERE puzzle = ?1 AND (ms, moves, at) < (?2, ?3, ?4)"
+  ).bind(puzzle, best.ms, best.moves, best.at).first();
+  return reply(origin, { rank: ahead + 1, best: best.ms === ms && best.moves === moves, top: await top(env, puzzle, player) });
 }
 
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("origin") || "", url = new URL(req.url);
-    if (req.method === "OPTIONS") return reply(origin, {});
+    if (req.method === "OPTIONS") return reply(origin, null, 204);
     if (url.pathname !== "/scores") return reply(origin, { error: "Not found" }, 404);
-    const find = (id) => globalThis.UW_THEMES.find((t) => t.id === id && t.available);
     try {
       if (req.method === "GET") {
-        const p = find(url.searchParams.get("puzzle"));
+        const p = globalThis.UW_THEMES.find((t) => t.id === url.searchParams.get("puzzle") && t.available);
         if (!p) return reply(origin, { error: "Unknown puzzle" }, 404);
         return reply(origin, { top: await top(env, p.id, url.searchParams.get("player")) });
       }
-      if (req.method !== "POST") return reply(origin, { error: "Not allowed" }, 405);
-
-      const text = await req.text();
-      if (text.length > 400000) return reply(origin, { error: "Too large" }, 413);
-      let b; try { b = JSON.parse(text); } catch (e) { return reply(origin, { error: "Bad request" }, 400); }
-      const p = b && find(b.puzzle);
-      if (!p) return reply(origin, { error: "Unknown puzzle" }, 404);
-      const name = String(b.name || "").normalize("NFKC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim();
-      if (!name || [...name].length > 20) return reply(origin, { error: "Enter a name of 1 to 20 characters.", field: "name" }, 422);
-      if (rude(name)) return reply(origin, { error: "Pick a different name.", field: "name" }, 422);
-      if (!/^[0-9a-f-]{36}$/.test(b.player || "")) return reply(origin, { error: "Bad request" }, 400);
-      if (!Array.isArray(b.moves) || !b.moves.length || b.moves.length > MAX_MOVES || !Number.isInteger(b.ms) ||
-          b.ms < b.moves.length * MIN_MS_PER_MOVE || b.ms > 864e5 * 30 || !solved(p, b.moves)) {
-        return reply(origin, { error: "This game couldn't be verified." }, 422);
-      }
-      const count = b.moves.length;
-      // Keep each player's best finish; a slower replay only updates the name.
-      await env.DB.prepare("INSERT INTO scores (puzzle, player, name, ms, moves, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (puzzle, player) DO UPDATE SET name = ?3, at = CASE WHEN (?4, ?5) < (ms, moves) THEN ?6 ELSE at END, moves = CASE WHEN (?4, ?5) < (ms, moves) THEN ?5 ELSE moves END, ms = MIN(ms, ?4)").bind(p.id, b.player, name, b.ms, count, Date.now()).run();
-      const best = await env.DB.prepare("SELECT ms, moves, at FROM scores WHERE puzzle = ? AND player = ?").bind(p.id, b.player).first();
-      const { ahead } = await env.DB.prepare("SELECT COUNT(*) AS ahead FROM scores WHERE puzzle = ?1 AND (ms, moves, at) < (?2, ?3, ?4)")
-        .bind(p.id, best.ms, best.moves, best.at).first();
-      return reply(origin, { rank: ahead + 1, best: best.ms === b.ms && best.moves === count, top: await top(env, p.id, b.player) });
+      if (req.method === "POST") return await addScore(req, env, origin);
+      return reply(origin, { error: "Not allowed" }, 405);
     } catch (e) {
       console.error(e);
       return reply(origin, { error: "Something went wrong. Try again." }, 500);

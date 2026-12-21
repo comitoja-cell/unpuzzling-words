@@ -46,6 +46,8 @@ kbd {
   white-space: nowrap;
 }
 
+.noscript { margin: 0; padding: 24px; background: var(--gold); color: var(--brown); font-size: 20px; text-align: center; }
+
 /* ---------- home + leaderboard ---------- */
 .splash {
   min-height: 100vh; min-height: 100dvh;
@@ -287,8 +289,6 @@ kbd {
   transition: background 0.15s;
 }
 .btn:hover { background: var(--tile); }
-.btn-gold { background: var(--gold); color: var(--brown); }
-.btn-gold:hover { background: var(--text); }
 
 .overlay {
   position: fixed; inset: 0; z-index: 50;

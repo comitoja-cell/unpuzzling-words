@@ -4,18 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Unpuzzling Words</title>
-<meta name="claude:search" content="Sliding word-tile puzzle game. The player arranges 60 letter tiles on an 8 by 8 board to spell 13 coffee words at once, using keyboard or mouse. Has a gold home screen with Play and See leaderboard, a brown and gold game board, and a leaderboard of the best games on this device.">
-<meta name="description" content="Arrange 60 letters to spell 13 words. A sliding word puzzle created by Jake Comito.">
+<meta name="claude:search" content="Weekly sliding word-tile puzzle game. The player slides 60 letter tiles on an 8 by 8 board to spell 13 themed words at once, by keyboard or mouse, then adds a name to a shared top 20 leaderboard. Gold home screen, flat gold and brown board, past puzzles list.">
+<meta name="description" content="Arrange 60 letters to spell 13 words. A new sliding word puzzle every week, created by Jake Comito.">
+<link rel="canonical" href="https://unpuzzlingwords.com/">
+<!-- Link previews (texts, social posts) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Unpuzzling Words">
+<meta property="og:title" content="Unpuzzling Words">
+<meta property="og:description" content="Arrange 60 letters to spell 13 words. A new puzzle every week.">
+<meta property="og:url" content="https://unpuzzlingwords.com/">
+<meta property="og:image" content="https://unpuzzlingwords.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Unpuzzling Words logo and title on gold">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#d4a24c">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.14.0">
+<link rel="stylesheet" href="styles.css?v=1.15.0">
 </head>
 <body>
 <!-- BODY-START -->
-<!-- Home screen. Views switch on the URL hash: (none) = home, #play, #leaderboard -->
+<noscript><p class="noscript">Unpuzzling Words needs JavaScript. Turn it on in your browser settings, then reload.</p></noscript>
+<!-- Home screen. Views switch on the URL hash: (none) = home, #play, #play-<id>, #unpuzzles, #leaderboard -->
 <main class="splash" id="view-home">
   <div class="home">
     <!-- Placeholder logo. Also in logo.svg (tab icon); replace both when the final logo is ready. -->
@@ -195,7 +209,7 @@
         <button class="btn" id="btn-test-sound" type="button">Test sound</button>
         <span class="audio-status" id="audio-status"></span>
       </div>
-      <p class="version">Version 1.14.0</p>
+      <p class="version">Version 1.15.0</p>
     </div>
   </div>
 </div>
@@ -219,9 +233,9 @@
   </div>
 </div>
 
-<script src="config.js?v=1.14.0"></script>
-<script src="themes.js?v=1.14.0"></script>
-<script src="game.js?v=1.14.0"></script>
+<script src="config.js?v=1.15.0"></script>
+<script src="themes.js?v=1.15.0"></script>
+<script src="game.js?v=1.15.0"></script>
 <!-- BODY-END -->
 </body>
 </html>
