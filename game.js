@@ -750,7 +750,6 @@
     const note = $("scores-note"), table = $("scores-table"), body = $("scores-body");
     pick.value = p.id;
     $("scores-prev").disabled = at === 0; $("scores-next").disabled = at === RELEASED.length - 1;
-    $("scores-date").textContent = releasedOn(p);
     const mine = lastResult && lastResult.puzzle === p.id ? lastResult : null; lastResult = null;
     table.classList.add("loading"); // the last puzzle's rows stay, dimmed, until the new ones arrive
     if (table.hidden) { note.textContent = "Loading…"; note.hidden = false; }
