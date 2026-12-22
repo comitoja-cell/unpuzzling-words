@@ -216,7 +216,6 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <div class="head"><h2>Words spelt</h2><select class="pick" id="stop-pick" aria-label="Puzzle"></select></div>
         <p id="stop-note"></p>
         <div class="stops" id="stops"></div>
-        <p class="dim" id="stop-axis">Most words spelled at once</p>
       </div>
       <div class="two">
         <div class="card"><h2>Devices</h2><p class="dim" id="devices-note"></p><div class="scroll"><table id="t-devices"></table></div></div>
@@ -429,7 +428,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     pick.replaceChildren(el("option", { value: "", textContent: "All unpuzzles", selected: !one }), ...data.puzzles.map((p) => el("option", { value: p.number, textContent: `${p.number}: ${p.name}`, selected: p === one })));
     pick.onchange = () => { stopAt = Number(pick.value) || null; stops(); };
     const name = one ? one.name : "Unpuzzling Words", list = (one || data).stopped, all = list.length - 1, n = list.reduce((a, b) => a + b, 0), most = Math.max(...list);
-    $("stops").hidden = $("stop-axis").hidden = !n;
+    $("stops").hidden = !n;
     $("stop-note").textContent = n ? `Of the ${many(n, "person", "people")} who played ${name}, ${list[all] ? num(list[all]) : "none"} of them completed it.` : `Nobody played ${name} in this range.`;
     if (!n) return;
     $("stops").style.gridTemplateColumns = `repeat(${all}, minmax(0, 1fr)) minmax(62px, 1.3fr)`;
