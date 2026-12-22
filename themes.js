@@ -9,7 +9,6 @@ globalThis.UW_THEMES = [
     id: "coffee",
     name: "Coffee",
     released: "2026-12-21",
-    tagline: "The original. 13 words, 60 tiles, 4 open spaces.",
     available: true,
     size: 8,
     gaps: 4,
@@ -32,3 +31,14 @@ globalThis.UW_THEMES = [
   { id: "space", name: "Outer Space",  available: false },
   { id: "jobs",  name: "Jobs",         available: false }
 ];
+
+// A puzzle's level comes from how many letters it is short: letters the words need, one word at a
+// time, minus the tiles on the board. Every letter short is a tile two words must share.
+globalThis.UW_SHORT = (t) => {
+  const need = t.words.join("");
+  return [...new Set(need)].reduce((n, c) => n + Math.max(0, need.split(c).length - t.tiles.split(c).length), 0);
+};
+globalThis.UW_LEVEL = (t) => {
+  const short = globalThis.UW_SHORT(t);
+  return short < 2 ? "Easy" : short < 4 ? "Medium" : short < 6 ? "Hard" : "Extra hard";
+};

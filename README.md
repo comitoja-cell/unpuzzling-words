@@ -1,6 +1,6 @@
 # Unpuzzling Words
 
-A sliding word puzzle: arrange 60 letter tiles on an 8×8 board to spell 13 themed words at once.
+A sliding word puzzle: slide letter tiles around a crowded board to spell every word on the list at once.
 Live at **https://unpuzzlingwords.com**. Created by Jake Comito (Games Over Coffee).
 
 The site is plain HTML, CSS and JavaScript with no build step and no dependencies. The shared
@@ -32,7 +32,10 @@ replayed from the opening board, give exactly the saved board. Bad or old data i
 **How to play** shows touch controls on phones and tablets and keyboard controls elsewhere
 (`(hover: none) and (pointer: coarse)`); a link at the bottom switches to the other set.
 
-**Timer.** Runs while the letters are visible. After 30 seconds without a move, or while any window is
+**Levels.** `UW_LEVEL` in `themes.js` picks the level; its pill colors are `.level` in `styles.css`, the
+only colors besides gold and brown.
+
+**Timer.** Runs while the letters are visible. After 60 seconds without a move, or while any window is
 open, it stops and the letters hide, so nobody can plan off the clock. Start over resets it.
 
 **Leaderboard.** After a win the player can add a name. The browser sends the full list of moves; the
@@ -57,6 +60,9 @@ to that puzzle.
 3. Run `node --test tests/*.test.mjs`. It checks the tiles, board, words and date.
 4. Push to `main` (the site updates itself), then redeploy the server so it knows the new puzzle:
    `cd server && npm install && npx wrangler deploy`.
+
+The level (Easy, Medium, Hard, Extra hard) and the word and letter counts are worked out from `words`
+and `tiles`; see `UW_LEVEL` in `themes.js`.
 
 Never change a puzzle's `start` once people have scores on it.
 

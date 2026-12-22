@@ -43,3 +43,12 @@ for (const t of released) {
     assert.deepEqual(t.words.filter((w) => rows.some((r) => r.includes(w))), []);
   });
 }
+
+test("levels follow the number of letters a puzzle is short", () => {
+  const level = (words, tiles) => globalThis.UW_LEVEL({ words, tiles });
+  assert.equal(level(["CAT", "DOG"], "CATDOGS"), "Easy");
+  assert.equal(level(["CAT", "COT"], "CAOT"), "Medium"); // short a C and a T
+  assert.equal(level(["CAT", "COT", "CUT"], "CAOUT"), "Hard");
+  assert.equal(level(["CAT", "COT", "CUT", "ACT"], "CAOUT"), "Extra hard");
+  assert.equal(globalThis.UW_SHORT(released.find((t) => t.id === "coffee")), 7);
+});

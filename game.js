@@ -21,6 +21,11 @@
   const dayName = (d) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
   const releasedOn = (t) => `Released ${dayName(new Date(t.released + "T00:00:00Z"))}`;
 
+  // The level pill: same look on the game and in the list, one color per level (styles.css, .level).
+  const showLevel = (el, t) => { el.className = "level"; el.dataset.level = el.textContent = UW_LEVEL(t); };
+  // "67 letters in 13 words": the letters in the word list, not the tiles on the board (always 60).
+  const wordsText = (t) => `${t.words.join("").length} letters in ${t.words.length} words`;
+
   // Touch screens (phones, tablets) get touch instructions; anything with a mouse or trackpad gets keyboard ones.
   const touchScreen = matchMedia("(hover: none) and (pointer: coarse)");
   const applyDevice = () => document.body.classList.toggle("touch", touchScreen.matches);
@@ -83,7 +88,7 @@
   // The clock runs only while the letters are showing: since = when it last started (0 = stopped).
   let view = "home";
   let elapsed = 0, since = 0, lastMoveAt = 0;
-  const IDLE_MS = 30000; // timer pauses after this long without a move
+  const IDLE_MS = 60000; // timer pauses after this long without a move
 
   const rc = (idx) => [Math.floor(idx / N), idx % N];
   const idxOf = (r, c) => r * N + c;
@@ -131,7 +136,8 @@
     setCursor(startTile);
     buildWordList();
     renderHudAverage(); loadAverage(theme.id);
-    $("puzzle-label").textContent = `Puzzle ${RELEASED.indexOf(theme) + 1}`;
+    showLevel($("puzzle-level"), theme); $("words-label").textContent = wordsText(theme);
+    $("how-words").textContent = theme.words.length;
     $("puzzle-name").textContent = theme.name;
     $("puzzle-count").textContent = `Puzzle ${RELEASED.indexOf(theme) + 1} of ${RELEASED.length}.`;
     update();
@@ -655,8 +661,9 @@
     const add = (parent, tag, text = "") => { const e = document.createElement(tag); e.textContent = text; parent.appendChild(e); return e; };
     RELEASED.slice().reverse().forEach((t) => {
       const a = add(add(list, "li"), "a"), left = add(a, "span");
-      a.href = playHash(t); a.setAttribute("aria-label", `Play puzzle ${RELEASED.indexOf(t) + 1}: ${t.name}`);
+      a.href = playHash(t); a.setAttribute("aria-label", `Play puzzle ${RELEASED.indexOf(t) + 1}: ${t.name}. ${UW_LEVEL(t)}, ${wordsText(t)}`);
       add(left, "strong", `Puzzle ${RELEASED.indexOf(t) + 1}: ${t.name}`);
+      const facts = add(left, "span"); showLevel(add(facts, "i"), t); facts.append(wordsText(t));
       add(left, "span", releasedOn(t));
     });
   }
