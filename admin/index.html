@@ -412,7 +412,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     table("t-days", ["Day", ...names], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), ...METRICS.map(([k]) => cell(d[k]))]));
     table("t-puzzles", ["Puzzle", "Plays", "Completed", "Completion rate", "Moves per person", "Time per person", "Shares", "Average first finish"], data.puzzles.map((p) => {
       const name = el("td", {}, `${p.number}: ${p.name}`), level = el("span", { className: "level", textContent: p.level }); level.dataset.level = p.level; name.append(level);
-      return [name, cell(p.start), cell(p.finish), text(pct(p.finish.people, p.start.people) || "No plays yet"), text(p.each ? num(p.each.moves) : "None yet"), text(p.each ? clock(p.each.ms) : "None yet"), cell(p.share), p.average ? el("td", {}, clock(p.average.ms), el("small", { textContent: `${many(p.average.moves, "move")}, all time` })) : text("None yet")];
+      return [name, el("td", {}, el("b", { textContent: num(p.start.total) }), ...(p.start.total ? [el("small", { textContent: `by ${many(p.start.people, "person", "people")}` })] : [])), cell(p.finish), text(pct(p.finish.people, p.start.people) || "No plays yet"), text(p.each ? num(p.each.moves) : "None yet"), text(p.each ? clock(p.each.ms) : "None yet"), cell(p.share), p.average ? el("td", {}, clock(p.average.ms), el("small", { textContent: `${many(p.average.moves, "move")}, all time` })) : text("None yet")];
     }));
     playersTable("t-players", data.players);
     $("see-all").textContent = `See all ${num(data.entries)}`; $("see-all").hidden = !data.entries;
