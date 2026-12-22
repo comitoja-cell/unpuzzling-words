@@ -116,14 +116,14 @@ test("a released puzzle reaches players without its solution, takes scores, and 
   assert.equal((await s.latest()).length, 1);
 });
 
-test("words spelled, over every puzzle together, counts each person once at their best", async () => {
+test("words spelled, over every puzzle together, counts every play", async () => {
   const s = site(); await s.admin({ action: "save", puzzle: await draft(1) }); await s.admin({ action: "release", id: id(1) });
   const ev = (who, puzzle, kind, words = 0) => s.call("/events", { method: "POST", body: JSON.stringify({ kind, player: id(who), device: "phone", puzzle, words, moves: 5, ms: 5000 }) });
   await ev(1, "coffee", "start"); await ev(1, "coffee", "progress", 4); await ev(1, "farm-animals", "start"); await ev(1, "farm-animals", "finish"); // finished one of two
-  await ev(2, "coffee", "start"); await ev(2, "coffee", "progress", 2); await ev(2, "farm-animals", "start"); await ev(2, "farm-animals", "progress", 7); // best is 7
+  await ev(2, "coffee", "start"); await ev(2, "coffee", "progress", 2); await ev(2, "farm-animals", "start"); await ev(2, "farm-animals", "progress", 7); // two plays, neither finished
   await ev(3, "coffee", "start");
   const d = await s.stats(), at = (list) => Object.fromEntries(list.map((c, i) => [i, c]).filter((x) => x[1]));
-  assert.deepEqual(at(d.stopped), { 0: 1, 7: 1, 12: 1 }); // the longer puzzle has 12 words, so 12 is finished
+  assert.deepEqual(at(d.stopped), { 0: 1, 2: 1, 4: 1, 7: 1, 12: 1 }); // the longer puzzle has 12 words, so 12 is finished
   assert.deepEqual(d.puzzles.map((p) => [p.name, at(p.stopped)]), [["Farm Animals", { 7: 1, 12: 1 }], ["Coffee", { 0: 1, 2: 1, 4: 1 }]]);
 });
 

@@ -189,7 +189,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <dt>Moves and time</dt><dd>Everything a person played, finished or not. The time leaves out pauses. They come in when someone leaves the page, finishes, or goes a minute without a move.</dd>
             <dt>Individual plays</dt><dd>One row for each game. Starting over makes a new row on the next move, and someone who comes back to an unfinished game stays on the same one.</dd>
             <dt>Players</dt><dd>Numbered in the order they first visited. There are no names because nobody logs in.</dd>
-            <dt>Words spelled</dt><dd>Everyone who made a move, counted once at their furthest: the most words they had spelled at one time, or Finished. For all unpuzzles together, that's their best on any of them. People who only looked aren't in it.</dd>
+            <dt>Words spelled</dt><dd>Every play, the same ones as in Individual plays, by the most words spelled at one time, or Finished.</dd>
             <dt>Days</dt><dd>Midnight to midnight, New York time.</dd>
           </dl>
         </div>
@@ -432,12 +432,12 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     pick.onchange = () => { stopAt = Number(pick.value) || null; stops(); };
     const name = one ? one.name : "Unpuzzling Words", list = (one || data).stopped, all = list.length - 1, n = list.reduce((a, b) => a + b, 0), most = Math.max(...list);
     $("stops").hidden = !n;
-    $("stop-note").textContent = n ? `Of the ${many(n, "person", "people")} who played ${name}, ${list[all] ? num(list[all]) : "none"} of them completed it.` : `Nobody played ${name} in this range.`;
+    $("stop-note").textContent = n ? `Of the ${many(n, "play")} of ${name}, ${list[all] ? num(list[all]) : "none"} of them ${list[all] === 1 ? "was" : "were"} completed.` : `Nobody played ${name} in this range.`;
     if (!n) return;
     $("stops").style.gridTemplateColumns = `repeat(${all}, minmax(0, 1fr)) minmax(62px, 1.3fr)`;
     $("stops").replaceChildren(...list.map((c, i) => {
       const done = i === all, bar = el("i", { className: done ? "done" : "" }); bar.style.height = `${(c / most) * 120}px`;
-      return el("div", { title: done ? `${many(c, "person", "people")} finished` : `${many(c, "person", "people")} got to ${many(i, "word")}` }, el("span", {}, c ? num(c) : "", bar), el("em", { textContent: done ? "Finished" : i }));
+      return el("div", { title: done ? `${many(c, "play")} finished` : `${many(c, "play")} got to ${many(i, "word")}` }, el("span", {}, c ? num(c) : "", bar), el("em", { textContent: done ? "Finished" : i }));
     }));
   }
 

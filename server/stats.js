@@ -55,12 +55,14 @@ export async function signedIn(req, env, now = Date.now()) {
 }
 
 /* ---------- the numbers ---------- */
+// A person's game on a puzzle runs from one 'start' to the next, so starting over is a new game.
+const PLAYED = `played AS (SELECT *, SUM(kind = 'start') OVER (PARTITION BY player, puzzle ORDER BY at, rowid) AS game
+     FROM events WHERE kind IN ('start', 'progress', 'finish'))`;
 // One row per game, latest first. A person's game on a puzzle runs from one 'start' to the next, however many days or
 // sittings it takes, and its row always covers the whole game. People are numbered in the order they first came; their browser ids stay here.
 const playersFrom = (env, from, device, skip, count) => env.DB.prepare(
   `WITH ids AS (SELECT player, ROW_NUMBER() OVER (ORDER BY MIN(at), player) AS number FROM events GROUP BY player)
-   , played AS (SELECT *, SUM(kind = 'start') OVER (PARTITION BY player, puzzle ORDER BY at, rowid) AS game
-     FROM events WHERE kind IN ('start', 'progress', 'finish'))
+   , ${PLAYED}
    SELECT ids.number, e.puzzle, MAX(e.device) AS device, SUM(e.moves) AS moves, SUM(e.ms) AS ms,
      MAX(e.words) AS words, SUM(e.kind = 'finish') AS finished, MAX(e.at) AS last, COUNT(*) OVER () AS entries
    FROM played e JOIN ids ON ids.player = e.player
@@ -96,20 +98,17 @@ export async function stats(url, req, env, out, now = Date.now()) {
     q(`SELECT COUNT(*) AS people FROM (SELECT player FROM events WHERE kind = 'visit' AND ${only} GROUP BY player HAVING MAX(day) >= ?1 AND COUNT(DISTINCT day) > 1)`, from, device),
     q("SELECT MIN(day) AS day FROM events"),
     q("SELECT puzzle, COUNT(*) AS count, AVG(ms) AS ms, AVG(moves) AS moves FROM finishes GROUP BY puzzle"),
-    // Everyone who played, once each, at their furthest: finished (-1), or the most words they've had at once.
-    // For each puzzle, then ('') over all of them together.
-    q(`WITH best AS (SELECT puzzle, player, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words FROM events
-         WHERE day >= ?1 AND ${only} AND kind IN ('start', 'progress', 'finish')
-         GROUP BY puzzle, player)
-       SELECT puzzle, words, COUNT(*) AS people FROM best GROUP BY puzzle, words
-       UNION ALL SELECT '', words, COUNT(*) FROM (SELECT CASE WHEN MIN(words) < 0 THEN -1 ELSE MAX(words) END AS words FROM best GROUP BY player) GROUP BY words`, from, device),
+    // Every game, at its furthest: finished (-1), or the most words spelled at once.
+    q(`WITH ${PLAYED}
+       SELECT puzzle, words, COUNT(*) AS plays FROM (SELECT puzzle, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words
+         FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY puzzle, words`, from, device),
     q(`SELECT puzzle, SUM(moves) AS moves, SUM(ms) AS ms, COUNT(DISTINCT player) AS people FROM events WHERE day >= ?1 AND ${only} AND moves > 0 GROUP BY puzzle`, from, device),
     playersFrom(env, from, device, 0, RECENT)
   ])).map((r) => r.results);
-  // How many people got to 0 words, 1 word and so on; the last one is finishers.
+  // How many games got to 0 words, 1 word and so on; the last one is finished games. No id means every puzzle together.
   const reached = (id, all) => {
     const list = Array(all + 1).fill(0);
-    stops.forEach((r) => { if (r.puzzle === id) list[r.words < 0 ? all : Math.min(r.words, all - 1)] += r.people; });
+    stops.forEach((r) => { if (!id || r.puzzle === id) list[r.words < 0 ? all : Math.min(r.words, all - 1)] += r.plays; });
     return list;
   };
   const pick = (rows) => Object.fromEntries(COUNTED.map((k) => {

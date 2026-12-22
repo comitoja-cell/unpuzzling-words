@@ -90,18 +90,18 @@ test("ranges, comparisons and returning visitors", async () => {
   assert.deepEqual((await s.read("days=0")).totals.visit, n(3, 5));
 });
 
-test("where people stop: everyone who played, once each, at their furthest or as finished", async () => {
+test("where people stop: every play, at its furthest or as finished", async () => {
   const s = site();
   s.past(2, "start", 1, "phone"); s.past(2, "progress", 1, "phone", 3); s.past(1, "progress", 1, "phone", 7); // got to 7
   s.past(1, "start", 2, "phone"); // never spelled a word
   s.past(1, "start", 3, "phone"); s.past(1, "progress", 3, "phone", 9); s.past(1, "finish", 3, "phone"); // finished
   await s.send("start", 4, "phone"); await s.send("progress", 4, "phone", { words: 5 }); // playing right now
-  await s.send("start", 3, "phone"); await s.send("progress", 3, "phone", { words: 2 }); // a finisher who plays again is still a finisher
+  await s.send("start", 3, "phone"); await s.send("progress", 3, "phone", { words: 2 }); // a finisher plays again: that's another play
   await s.send("visit", 5, "phone"); // only looked
-  const { stopped, start } = (await s.read()).puzzles.find((p) => p.name === "Coffee");
-  assert.deepEqual(stopped, [1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1]);
-  assert.deepEqual((await s.read()).stopped, stopped); // one puzzle so far, so overall is the same
-  assert.equal(stopped.reduce((a, b) => a + b), start.people); // the chart adds up to the number of people who played
+  const d = await s.read(), { stopped } = d.puzzles.find((p) => p.name === "Coffee");
+  assert.deepEqual(stopped, [1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 1]);
+  assert.deepEqual(d.stopped, stopped); // one puzzle so far, so overall is the same
+  assert.equal(stopped.reduce((a, b) => a + b), d.entries); // the chart adds up to the rows in Individual plays
 });
 
 test("the stats stay private, and junk or bots aren't counted", async () => {
