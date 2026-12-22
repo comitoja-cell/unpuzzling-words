@@ -100,6 +100,7 @@ test("where people stop: everyone who played, once each, at their furthest or as
   await s.send("visit", 5, "phone"); // only looked
   const { stopped, start } = (await s.read()).puzzles.find((p) => p.name === "Coffee");
   assert.deepEqual(stopped, [1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1]);
+  assert.deepEqual((await s.read()).stopped, stopped); // one puzzle so far, so overall is the same
   assert.equal(stopped.reduce((a, b) => a + b), start.people); // the chart adds up to the number of people who played
 });
 

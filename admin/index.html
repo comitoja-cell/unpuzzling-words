@@ -186,7 +186,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <dt>Moves and time</dt><dd>Everything a person played, finished or not. The time leaves out pauses. They come in when someone leaves the page, finishes, or goes a minute without a move.</dd>
             <dt>Individual plays</dt><dd>One row for each game. Starting over makes a new row on the next move, and someone who comes back to an unfinished game stays on the same one.</dd>
             <dt>Players</dt><dd>Numbered in the order they first visited. There are no names because nobody logs in.</dd>
-            <dt>Where people stop</dt><dd>Everyone who made a move, counted once at their furthest: the most words they had spelled at one time, or Finished. People who only looked aren't in it.</dd>
+            <dt>Words spelt</dt><dd>Everyone who made a move, counted once at their furthest: the most words they had spelled at one time, or Finished. For all unpuzzles together, that's their best on any of them. People who only looked aren't in it.</dd>
             <dt>Days</dt><dd>Midnight to midnight, New York time.</dd>
           </dl>
         </div>
@@ -213,7 +213,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       <div class="card"><h2>Puzzles</h2><div class="scroll"><table id="t-puzzles"></table></div></div>
       <div class="card"><div class="head"><h2>Latest plays</h2><button class="link" id="see-all" type="button"></button></div><div class="scroll"><table id="t-players"></table></div></div>
       <div class="card">
-        <div class="head"><h2>Where people stop</h2><select class="pick" id="stop-pick" aria-label="Puzzle"></select></div>
+        <div class="head"><h2>Words spelt</h2><select class="pick" id="stop-pick" aria-label="Puzzle"></select></div>
         <p id="stop-note"></p>
         <div class="stops" id="stops"></div>
         <p class="dim" id="stop-axis">Most words spelled at once</p>
@@ -425,19 +425,17 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
 
   // People who played a puzzle but haven't finished it, by the most words they had at once.
   function stops() {
-    const pick = $("stop-pick");
-    if (!data.puzzles.some((p) => p.number === stopAt)) stopAt = data.puzzles[0].number;
-    pick.replaceChildren(...data.puzzles.map((p) => el("option", { value: p.number, textContent: `${p.number}: ${p.name}`, selected: p.number === stopAt })));
-    pick.hidden = data.puzzles.length < 2;
-    pick.onchange = () => { stopAt = Number(pick.value); stops(); };
-    const p = data.puzzles.find((x) => x.number === stopAt), list = p.stopped, all = list.length - 1, n = list.reduce((a, b) => a + b, 0), most = Math.max(...list);
+    const pick = $("stop-pick"), one = data.puzzles.find((p) => p.number === stopAt); // none: every unpuzzle together
+    pick.replaceChildren(el("option", { value: "", textContent: "All unpuzzles", selected: !one }), ...data.puzzles.map((p) => el("option", { value: p.number, textContent: `${p.number}: ${p.name}`, selected: p === one })));
+    pick.onchange = () => { stopAt = Number(pick.value) || null; stops(); };
+    const name = one ? one.name : "Unpuzzling Words", list = (one || data).stopped, all = list.length - 1, n = list.reduce((a, b) => a + b, 0), most = Math.max(...list);
     $("stops").hidden = $("stop-axis").hidden = !n;
-    $("stop-note").textContent = n ? `${many(n, "person", "people")} played ${p.name}, and ${list[all] ? num(list[all]) : "nobody"} finished.` : `Nobody played ${p.name} in this range.`;
+    $("stop-note").textContent = n ? `Of the ${many(n, "person", "people")} who played ${name}, ${list[all] ? num(list[all]) : "none"} of them completed it.` : `Nobody played ${name} in this range.`;
     if (!n) return;
     $("stops").style.gridTemplateColumns = `repeat(${all}, minmax(0, 1fr)) minmax(62px, 1.3fr)`;
     $("stops").replaceChildren(...list.map((c, i) => {
       const done = i === all, bar = el("i", { className: done ? "done" : "" }); bar.style.height = `${(c / most) * 120}px`;
-      return el("div", { title: done ? `${many(c, "person", "people")} finished` : `${many(c, "person", "people")} got to ${i} of ${all} words` }, el("span", {}, c ? num(c) : "", bar), el("em", { textContent: done ? "Finished" : i }));
+      return el("div", { title: done ? `${many(c, "person", "people")} finished` : `${many(c, "person", "people")} got to ${many(i, "word")}` }, el("span", {}, c ? num(c) : "", bar), el("em", { textContent: done ? "Finished" : i }));
     }));
   }
 

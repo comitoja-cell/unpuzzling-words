@@ -97,12 +97,21 @@ export async function stats(url, req, env, out, now = Date.now()) {
     q("SELECT MIN(day) AS day FROM events"),
     q("SELECT puzzle, COUNT(*) AS count, AVG(ms) AS ms, AVG(moves) AS moves FROM finishes GROUP BY puzzle"),
     // Everyone who played, once each, at their furthest: finished (-1), or the most words they've had at once.
-    q(`SELECT puzzle, words, COUNT(*) AS people FROM (SELECT puzzle, player, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words FROM events
+    // For each puzzle, then ('') over all of them together.
+    q(`WITH best AS (SELECT puzzle, player, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words FROM events
          WHERE day >= ?1 AND ${only} AND kind IN ('start', 'progress', 'finish')
-         GROUP BY puzzle, player) GROUP BY puzzle, words`, from, device),
+         GROUP BY puzzle, player)
+       SELECT puzzle, words, COUNT(*) AS people FROM best GROUP BY puzzle, words
+       UNION ALL SELECT '', words, COUNT(*) FROM (SELECT CASE WHEN MIN(words) < 0 THEN -1 ELSE MAX(words) END AS words FROM best GROUP BY player) GROUP BY words`, from, device),
     q(`SELECT puzzle, SUM(moves) AS moves, SUM(ms) AS ms, COUNT(DISTINCT player) AS people FROM events WHERE day >= ?1 AND ${only} AND moves > 0 GROUP BY puzzle`, from, device),
     playersFrom(env, from, device, 0, RECENT)
   ])).map((r) => r.results);
+  // How many people got to 0 words, 1 word and so on; the last one is finishers.
+  const reached = (id, all) => {
+    const list = Array(all + 1).fill(0);
+    stops.forEach((r) => { if (r.puzzle === id) list[r.words < 0 ? all : Math.min(r.words, all - 1)] += r.people; });
+    return list;
+  };
   const pick = (rows) => Object.fromEntries(COUNTED.map((k) => {
     const r = rows.find((x) => x.kind === k); return [k, { total: r ? r.total : 0, people: r ? r.people : 0 }];
   }));
@@ -112,12 +121,11 @@ export async function stats(url, req, env, out, now = Date.now()) {
     now, today, since: first[0].day, days: list, totals: pick(totals), before: days && first[0].day && first[0].day <= addDays(from, -days) ? pick(before) : null, // only against a full earlier stretch
     returning: returning[0].people,
     devices: DEVICES.map((d) => ({ device: d, ...pick(devices.filter((r) => r.device === d)) })),
+    stopped: reached("", Math.max(...out.map((t) => t.words.length))),
     puzzles: out.map((t, i) => {
       const a = averages.find((r) => r.puzzle === t.id);
-      const all = t.words.length, stopped = Array(all + 1).fill(0); // the last one is finishers
-      stops.forEach((r) => { if (r.puzzle === t.id) stopped[r.words < 0 ? all : Math.min(r.words, all - 1)] += r.people; });
       const m = effort.find((r) => r.puzzle === t.id);
-      return { number: i + 1, name: t.name, stopped, each: m ? { moves: Math.round(m.moves / m.people), ms: Math.round(m.ms / m.people) } : null, level: globalThis.UW_LEVEL(t), ...pick(puzzles.filter((r) => r.puzzle === t.id)), average: a ? { ms: Math.round(a.ms), moves: Math.round(a.moves) } : null };
+      return { number: i + 1, name: t.name, stopped: reached(t.id, t.words.length), each: m ? { moves: Math.round(m.moves / m.people), ms: Math.round(m.ms / m.people) } : null, level: globalThis.UW_LEVEL(t), ...pick(puzzles.filter((r) => r.puzzle === t.id)), average: a ? { ms: Math.round(a.ms), moves: Math.round(a.moves) } : null };
     }).reverse(),
     ...named(players, out),
     sources
