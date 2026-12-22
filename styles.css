@@ -351,8 +351,7 @@ kbd {
 .win-title { margin: 0; font-family: var(--font-display); font-weight: 900; font-size: 22px; line-height: 1.25; letter-spacing: 0.02em; color: var(--text); }
 .win-title span { display: block; margin-top: 2px; font-size: 46px; line-height: 1.05; color: var(--gold); overflow-wrap: anywhere; }
 .win-stats { display: flex; justify-content: center; align-items: baseline; gap: 14px; margin: 18px 0 0; font-variant-numeric: lining-nums tabular-nums; }
-.win-stats span:first-child { font-size: 34px; font-weight: 600; color: var(--gold); }
-.win-stats span + span { color: var(--text-dim); font-size: 19px; }
+.win-stats span { font-size: 26px; font-weight: 600; color: var(--gold); }
 .win-stats span + span::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 14px 0 0; border-radius: 50%; background: var(--line); vertical-align: 0.25em; }
 .win-avg { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-variant-numeric: lining-nums tabular-nums; }
 .win-avg strong { display: block; color: var(--gold); font-size: 19px; font-weight: 600; }

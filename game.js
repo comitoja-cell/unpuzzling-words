@@ -521,9 +521,9 @@
     if (added) $("win-added").innerHTML = "";
     if (added) {
       const a = document.createElement("a");
-      a.href = "#leaderboard"; a.textContent = "See the leaderboard";
+      a.href = "#leaderboard"; a.textContent = "View here";
       a.addEventListener("click", (e) => { e.preventDefault(); showLeaderboard(finished.puzzle); });
-      $("win-added").append(added.rank <= TOP ? `You're number ${added.rank} on the leaderboard. ` : `You're number ${added.rank}. The top ${TOP} make the board. `, a);
+      $("win-added").append(added.rank <= TOP ? `Woohoo! You're number ${added.rank} on this puzzle's leaderboard. ` : `Woohoo! You're number ${added.rank} on this puzzle. The top ${TOP} make the leaderboard. `, a, ".");
     }
     $("name-error").textContent = ""; $("name-submit").disabled = false;
     $("admire-bar").hidden = true;
@@ -771,7 +771,7 @@
     table.hidden = false; table.classList.remove("loading");
     note.textContent = !mine ? ""
       : !mine.best ? `You finished in ${fmt(mine.ms)}. Your best time still stands.`
-      : mine.rank <= TOP ? `You're number ${mine.rank} with a time of ${fmt(mine.ms)}.`
+      : mine.rank <= TOP ? ""
       : `You finished in ${fmt(mine.ms)}, number ${mine.rank} overall. The top ${TOP} make the board.`;
     if (!API) note.textContent += " Scores are only saved on this device.";
     note.hidden = !note.textContent;
