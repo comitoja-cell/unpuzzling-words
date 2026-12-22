@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "../themes.js";
-import { solved, rude, cleanName, checkSubmission, checkFinish, MIN_MS_PER_MOVE } from "../server/rules.js";
+import { solved, rude, cleanName, checkSubmission, checkFinish, checkEvent, MIN_MS_PER_MOVE } from "../server/rules.js";
 
 // A tiny made-up puzzle (no real puzzle's solution is kept in this public repo).
 //   C A .        C A T
@@ -77,4 +77,15 @@ test("a finish needs no name but must be a real, verified game", () => {
   assert.equal(finish({ moves: [] }).status, 422);
   assert.equal(finish({ ms: 1 }).status, 422);
   for (const body of [null, [], "x", 5]) assert.equal(checkFinish(body, PUZZLES).status, 400);
+});
+
+test("only known events are counted, and only what's needed is kept", () => {
+  const ev = (over = {}) => checkEvent({ kind: "start", player: PLAYER, device: "phone", puzzle: "tiny", ...over }, PUZZLES);
+  assert.deepEqual(ev({ name: "Jake", extra: 1 }).entry, { kind: "start", player: PLAYER, device: "phone", puzzle: "tiny", source: "", words: 0 });
+  assert.deepEqual(ev({ kind: "visit", source: "www.reddit.com" }).entry, { kind: "visit", player: PLAYER, device: "phone", puzzle: "", source: "www.reddit.com", words: 0 });
+  assert.equal(ev({ kind: "progress", words: 1 }).entry.words, 1);
+  for (const words of [0, 99, 1.5, "1", undefined]) assert.equal(ev({ kind: "progress", words }).ok, false);
+  assert.equal(ev({ kind: "visit", source: "<script>" }).entry.source, "");
+  for (const bad of [{ kind: "nope" }, { device: "toaster" }, { player: "x" }, { puzzle: "nope" }, { puzzle: undefined }]) assert.equal(ev(bad).ok, false);
+  for (const body of [null, [], "x", 5]) assert.equal(checkEvent(body, PUZZLES).ok, false);
 });

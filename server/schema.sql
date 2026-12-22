@@ -29,3 +29,17 @@ CREATE TABLE IF NOT EXISTS finishes (
   at      INTEGER NOT NULL,
   PRIMARY KEY (puzzle, player)
 );
+
+-- What visitors do, for the private stats page. One row per visit, start, new word, finish or share.
+CREATE TABLE IF NOT EXISTS events (
+  at      INTEGER NOT NULL,   -- ms since 1970
+  day     TEXT    NOT NULL,   -- YYYY-MM-DD in New York
+  kind    TEXT    NOT NULL,   -- visit, start, progress, finish, share
+  player  TEXT    NOT NULL,   -- the same random browser id the leaderboard uses; no names or addresses
+  device  TEXT    NOT NULL,   -- phone, tablet, desktop
+  puzzle  TEXT    NOT NULL,   -- theme id; empty for a visit
+  source  TEXT    NOT NULL,   -- the website that linked here, host name only; "share" for a shared result; empty if unknown
+  words   INTEGER NOT NULL DEFAULT 0  -- progress only: the most words spelled at once so far in this game
+);
+CREATE INDEX IF NOT EXISTS events_day ON events (day, kind);
+CREATE INDEX IF NOT EXISTS events_player ON events (player, kind, day);

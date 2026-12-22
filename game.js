@@ -80,10 +80,45 @@
     }
   };
 
+  /* ---------- visitor counts (stats/index.html): visit, start, progress, finish, share ----------
+     Sends the random browser id, the kind of device, the puzzle and the most words spelled so far. No names, nothing typed.
+     Never gets in the way: failures are ignored. "Don't count this browser" on the stats page turns it off. */
+  const VISIT_GAP = 30 * 60000; // back after this long away counts as a new visit
+  const deviceKind = () => {
+    const ua = navigator.userAgent, side = Math.min(screen.width, screen.height);
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "tablet"; // iPads say they're Macs
+    if (/iPhone|iPod/.test(ua) || (/Android/.test(ua) && /Mobile/.test(ua))) return "phone";
+    if (/Android/.test(ua) || touchScreen.matches) return side >= 600 ? "tablet" : "phone";
+    return "desktop";
+  };
+  // Where this visit came from: a shared result's link (?from=share), or the site that linked here.
+  let source = "";
+  try { const h = new URL(document.referrer).hostname.toLowerCase(); if (h !== location.hostname) source = h; } catch (e) { /* no referrer */ }
+  if (new URLSearchParams(location.search).get("from") === "share") {
+    source = "share";
+    try { window.history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* the tag just stays in the address */ }
+  }
+  function track(kind, puzzle, words) {
+    if (!API || navigator.webdriver || readJSON("uw.nocount") === true) return;
+    // text/plain needs no permission check first; keepalive lets it finish if the page closes.
+    fetch(API + "/events", { method: "POST", keepalive: true, headers: { "content-type": "text/plain" }, body: JSON.stringify({ kind, puzzle, words, source, player: playerId, device: deviceKind() }) }).catch(() => {});
+  }
+  function noteVisit() {
+    if (document.visibilityState === "hidden") return;
+    const seen = readJSON("uw.seen"), now = Date.now();
+    if (!(typeof seen === "number" && now - seen < VISIT_GAP)) track("visit");
+    source = ""; // coming back to an open tab later is a visit of its own
+    writeJSON("uw.seen", now);
+  }
+  noteVisit();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") writeJSON("uw.seen", Date.now()); else noteVisit(); });
+
   /* ---------- state ---------- */
   let theme, N, tiles, gaps, tileAt, gapAt, cursor;
   let moves, history, won, found, foundCells;
   let startLetters; // the board as this puzzle began, for Start over
+  let mostWords = 0; // the most words spelled at once in this game
+  let counted = false; // this game already counts as started (its first move)
   let pendingRestart = 0, toastTimer = 0;
   // The clock runs only while the letters are showing: since = when it last started (0 = stopped).
   let view = "home";
@@ -125,6 +160,7 @@
     });
 
     moves = restore ? restore.moves : 0;
+    counted = moves > 0;
     history = (restore && restore.history) || [];
     $("admire-bar").hidden = true;
     won = restore ? !!restore.won : false;
@@ -140,7 +176,7 @@
     $("how-words").textContent = theme.words.length;
     $("puzzle-name").textContent = theme.name;
     $("puzzle-count").textContent = `Puzzle ${RELEASED.indexOf(theme) + 1} of ${RELEASED.length}.`;
-    update();
+    mostWords = Infinity; update(); mostWords = found.size; // words already there aren't news
     renderTime();
   }
 
@@ -264,6 +300,7 @@
     place(tile); place(gap);
     history.push({ from, to });
     moves++;
+    if (!counted) { counted = true; track("start", theme.id); }
     noteMove();
     sound.slide();
     setCursor(tile);
@@ -339,6 +376,7 @@
 
     if (!won && found.size === theme.words.length) win();
     else if (moves) saveGame();
+    if (!won && found.size > mostWords) { mostWords = found.size; track("progress", theme.id, mostWords); }
   }
 
   /* Timer: runs whenever the letters are visible. It stops, and the letters hide, after IDLE_MS
@@ -411,6 +449,7 @@
     sound.win();
     finished = { puzzle: theme.id, name: theme.name, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]), added: null, average: null };
     $("name-input").value = readJSON("uw.name") || "";
+    track("finish", theme.id);
     showWin(true);
     confetti();
     const f = finished;
@@ -491,7 +530,7 @@
     const t = RELEASED.find((x) => x.id === f.puzzle);
     const moves = plural(f.moves.length, "move");
     const a = averageFor(f), avg = a && a.count >= 2 ? `\n📊 Average time: ${fmt(a.ms)}, ${plural(a.moves, "move")}` : "";
-    return `🧩 I unpuzzled ${f.name}!\n⏱️ My time: ${fmt(f.ms)}, ${moves}${avg}\n👉 Can you beat me? ${SITE}${t ? "#play-" + t.id : ""}`;
+    return `🧩 I unpuzzled ${f.name}!\n⏱️ My time: ${fmt(f.ms)}, ${moves}${avg}\n👉 Can you beat me? ${SITE}?from=share${t ? "#play-" + t.id : ""}`;
   }
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall back below */ }
@@ -507,6 +546,7 @@
   async function shareResult() {
     const f = finished;
     if (!f) return;
+    track("share", f.puzzle);
     const text = shareText(f);
     if (touchScreen.matches && typeof navigator.share === "function") {
       try { await navigator.share({ text }); return; }

@@ -73,6 +73,16 @@ The game's address must be listed in `ORIGINS` in `server/worker.js`, or the bro
 server's replies. To set up the tables: `cd server && npm run schema`. To remove a score, delete its
 row from the `scores` table (and from `finishes`, to take it out of the averages).
 
+## Stats page
+
+`stats/index.html`, at https://unpuzzlingwords.com/stats/, is Jake's private dashboard: visits, games started,
+completed and shared, by day, device, puzzle and source, as people (distinct browsers) and totals. It also shows
+how many words people reached in puzzles they didn't finish, and visits from shared results (`?from=share`). The game sends
+one small event for each (`track()` in `game.js`); `server/stats.js` stores and adds them up. The page itself holds
+no numbers. It asks for the password in the Worker secret `STATS_PASSWORD`; changing that secret signs everyone out.
+When uploading the Worker through the API instead of wrangler, send `keep_bindings: ["secret_text"]` or the secret is lost.
+To test locally, put `STATS_PASSWORD=anything` in `server/.dev.vars` (never committed) and run `npx wrangler dev`.
+
 ## Keys
 
 | Key | Action |

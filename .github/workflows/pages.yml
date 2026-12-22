@@ -38,6 +38,7 @@ jobs:
         run: |
           mkdir _site
           cp index.html styles.css game.js themes.js config.js logo.svg og.png apple-touch-icon.png .nojekyll _site/
+          cp -r stats _site/
       - uses: actions/configure-pages@v5
         with:
           enablement: true

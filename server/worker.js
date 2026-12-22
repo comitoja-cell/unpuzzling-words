@@ -15,11 +15,13 @@
    POSTS_PER_HOUR scores (and FINISHES_PER_HOUR finishes) an hour, so nobody can flood the board
    or the averages with made-up players. A player's first finish of a puzzle counts toward the
    average; playing it again doesn't change it.
+   Visitor counts and the private stats page: stats.js.
    Allowed websites are listed in ORIGINS; requests from elsewhere get no CORS headers.
    Schema: schema.sql. */
 
 import "../themes.js"; // the same puzzles the game uses (sets globalThis.UW_THEMES)
 import { TOP, checkSubmission, checkFinish } from "./rules.js";
+import { addEvent, login, stats } from "./stats.js";
 
 const ORIGINS = ["https://unpuzzlingwords.com", "https://www.unpuzzlingwords.com", "https://comitoja-cell.github.io"];
 const POSTS_PER_HOUR = 30;
@@ -37,7 +39,7 @@ function reply(origin, body, status = 200) {
   if (allowed(origin)) Object.assign(headers, {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, OPTIONS",
-    "access-control-allow-headers": "content-type",
+    "access-control-allow-headers": "content-type, authorization",
     "access-control-max-age": "86400"
   });
   return new Response(status === 204 ? null : JSON.stringify(body), { status, headers });
@@ -125,6 +127,19 @@ export default {
       if (req.method !== "POST") return reply(origin, { error: "Not allowed" }, 405);
       try { return await addFinish(req, env, origin); }
       catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
+    }
+    if (["/events", "/stats", "/stats/login"].includes(url.pathname)) {
+      if (req.method !== (url.pathname === "/stats" ? "GET" : "POST")) return reply(origin, { error: "Not allowed" }, 405);
+      try {
+        let r;
+        if (url.pathname === "/stats") r = await stats(url, req, env);
+        else {
+          const read = await readBody(req, origin);
+          if (read instanceof Response) return read;
+          r = await (url.pathname === "/events" ? addEvent : login)(read.body, req, env, overLimit);
+        }
+        return reply(origin, r.body, r.status);
+      } catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
     }
     if (url.pathname !== "/scores") return reply(origin, { error: "Not found" }, 404);
     try {

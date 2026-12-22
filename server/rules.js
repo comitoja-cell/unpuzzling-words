@@ -77,6 +77,20 @@ export function checkFinish(body, puzzles) {
   return checkGame(body, p);
 }
 
+export const EVENTS = ["visit", "start", "progress", "finish", "share"], DEVICES = ["phone", "tablet", "desktop"];
+
+/** Checks one thing a visitor did, for the stats page. Returns { ok: true, entry } or { ok: false }. */
+export function checkEvent(body, puzzles) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false };
+  const { kind, player, device } = body;
+  if (!EVENTS.includes(kind) || !DEVICES.includes(device) || typeof player !== "string" || !ID_RE.test(player)) return { ok: false };
+  const p = puzzles.find((t) => t.id === body.puzzle && t.available);
+  if (kind !== "visit" && !p) return { ok: false };
+  if (kind === "progress" && !(Number.isInteger(body.words) && body.words > 0 && body.words <= p.words.length)) return { ok: false };
+  const source = kind === "visit" && typeof body.source === "string" && /^[a-z0-9.-]{1,60}$/.test(body.source) ? body.source : "";
+  return { ok: true, entry: { kind, player, device, puzzle: kind === "visit" ? "" : p.id, source, words: kind === "progress" ? body.words : 0 } };
+}
+
 // The player id, the clock and a full replay of the moves.
 function checkGame(body, p) {
   if (typeof body.player !== "string" || !ID_RE.test(body.player)) return { ok: false, status: 400, error: "Bad request" };
