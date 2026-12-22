@@ -547,7 +547,7 @@
     const t = RELEASED.find((x) => x.id === f.puzzle);
     const moves = plural(f.moves.length, "move");
     const a = averageFor(f), avg = a && a.count >= 2 ? `\n📊 Average time: ${fmt(a.ms)}, ${plural(a.moves, "move")}` : "";
-    return `🧩 I unpuzzled ${f.name}!\n⏱️ My time: ${fmt(f.ms)}, ${moves}${avg}\n👉 Can you beat me? ${SITE}?from=share${t ? "#play-" + t.id : ""}`;
+    return `🧩 I unpuzzled ${f.name.toLowerCase()}!\n⏱️ My time: ${fmt(f.ms)}, ${moves}${avg}\n👉 Can you beat me? ${SITE}?from=share${t ? "#play-" + t.id : ""}`;
   }
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall back below */ }
