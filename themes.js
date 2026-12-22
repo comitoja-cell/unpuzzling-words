@@ -1,6 +1,6 @@
 /* Unpuzzling Words — the puzzles, oldest first. Loaded by the game (index.html) and the score
    server (server/worker.js), so both always agree. Only puzzles with available: true are shown.
-   Each needs: words, tiles (exactly size*size - gaps letters), start (the opening board, row by
+   Each needs: primary and secondary (its two colors), words, tiles (exactly size*size - gaps letters), start (the opening board, row by
    row, "." for empty), and released (the date it came out). Never change a released puzzle's start:
    scores depend on it. Checked by tests/puzzles.test.mjs; see README.md, "Adding a puzzle". */
 
@@ -10,6 +10,8 @@ globalThis.UW_THEMES = [
     name: "Coffee",
     released: "2026-12-21",
     available: true,
+    primary: "#d4a24c",
+    secondary: "#2c1308",
     size: 8,
     gaps: 4,
     words: [

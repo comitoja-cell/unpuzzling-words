@@ -13,18 +13,24 @@
   function palette(primary, secondary) {
     const text = mix(primary, light(primary) > light(secondary) ? "#ffffff" : "#000000", 0.67);
     return {
-      "--gold": primary, "--brown": secondary,
+      "--gold": primary, "--brown": secondary, "--gold-rgb": parse(primary).join(", "), "--brown-rgb": parse(secondary).join(", "),
       "--tile": mix(secondary, primary, 0.16), "--tile-hover": mix(secondary, primary, 0.27), "--line": mix(secondary, primary, 0.33),
       "--text": text, "--text-dim": mix(mix(secondary, primary, 0.78), text, 0.35)
     };
   }
-  /** The nearest pair that reads well: pushes the two apart, the secondary color first. */
-  function readable(primary, secondary) {
-    const up = light(primary) >= light(secondary), ends = up ? ["#ffffff", "#000000"] : ["#000000", "#ffffff"];
-    let p = primary, s = secondary;
-    for (let t = 0; t <= 1 && contrast(p, s) < NEEDED + 0.1; t += 0.04) s = mix(secondary, ends[1], Math.min(t, 0.8));
-    for (let t = 0; t <= 1 && contrast(p, s) < NEEDED + 0.1; t += 0.04) p = mix(primary, ends[0], t);
-    return { primary: p, secondary: s };
-  }
-  globalThis.UW_PALETTE = { palette, contrast, readable, NEEDED };
+  // The 30 colors a puzzle can pick from: 15 bright, 15 deep. Released puzzles store the codes, so changing one here never repaints them.
+  const COLORS = [
+    ["Cream", "#f6ead0"], ["Butter", "#f7dc83"], ["Gold", "#d4a24c"], ["Marigold", "#f2a71b"], ["Tangerine", "#f58a3c"],
+    ["Coral", "#f4796b"], ["Blush", "#f3b6b8"], ["Bubblegum", "#ee84b5"], ["Lilac", "#c4a5e6"], ["Periwinkle", "#97a9f0"],
+    ["Sky", "#86c5ee"], ["Aqua", "#6fd3cf"], ["Mint", "#a3e0bd"], ["Lime", "#b5d84b"], ["Silver", "#c9ced6"],
+    ["Cherry", "#9b1422"], ["Rust", "#7d3110"], ["Chestnut", "#55290f"], ["Espresso", "#2c1308"], ["Olive", "#474d14"],
+    ["Forest", "#1d4428"], ["Pine", "#0f3a36"], ["Teal", "#0c5660"], ["Ocean", "#0f4c81"], ["Navy", "#142a55"],
+    ["Midnight", "#12152b"], ["Indigo", "#33277a"], ["Plum", "#4f1d52"], ["Burgundy", "#5e1227"], ["Charcoal", "#2b2e33"]
+  ].map(([name, code]) => ({ name, code }));
+  const works = (a, b) => contrast(a, b) >= NEEDED;
+  const apart = (a, b) => { const A = parse(a), B = parse(b); return Math.hypot(...A.map((x, i) => x - B[i])); };
+  const nearest = (code, list = COLORS) => list.slice().sort((a, b) => apart(a.code, code) - apart(b.code, code))[0];
+  /** The color closest to `change` that reads well with `keep`. */
+  const fix = (keep, change) => nearest(change, COLORS.filter((c) => works(keep, c.code))).code;
+  globalThis.UW_PALETTE = { palette, COLORS, works, nearest, fix };
 })();

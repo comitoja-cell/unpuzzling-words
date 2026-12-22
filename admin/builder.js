@@ -14,14 +14,16 @@
   const count = (s) => { const c = {}; for (const x of s) c[x] = (c[x] || 0) + 1; return c; };
   const letters = (words) => words.reduce((n, w) => n + w.length, 0);
 
-  // The level a word list makes, from its total letters. `short` is how many letters words will have to share.
-  const LEVELS = [{ name: "Easy", from: 0, to: 51 }, { name: "Medium", from: 52, to: 59 }, { name: "Hard", from: 60, to: 64 }, { name: "Extra hard", from: 65, to: Infinity }];
-  const levelOf = (words) => { const n = letters(words); return LEVELS.find((l) => n <= l.to).name; };
+  // The level a word list makes, from its total letters: the ranges in the difficulty guide. Under 45 is too few for a puzzle.
+  const LEVELS = [{ name: "Easy", from: 45, to: 50 }, { name: "Medium", from: 51, to: 59 }, { name: "Hard", from: 60, to: 64 }, { name: "Extra hard", from: 65, to: Infinity }];
+  const MIN_LETTERS = LEVELS[0].from;
+  const levelOf = (words) => { const n = letters(words); return LEVELS.find((l) => n >= l.from && n <= l.to)?.name || ""; };
+  // How many letters the words have to share, also from the guide: Easy 0, Medium 2 to 3, Hard 4 to 5, Extra hard 6 or more.
   function shortFor(words) {
     const n = letters(words), level = levelOf(words);
-    return level === "Easy" ? 0 : level === "Medium" ? (n < 56 ? 2 : 3) : level === "Hard" ? Math.max(4, n - TILES + 1) : Math.max(6, n - TILES);
+    return level === "Medium" ? (n < 56 ? 2 : 3) : level === "Hard" ? (n < 63 ? 4 : 5) : level === "Extra hard" ? Math.max(6, n - TILES) : 0;
   }
-  const slidesFor = (words) => ({ Easy: 200, Medium: 400 })[levelOf(words)] || 6000; // 6000 is a full scramble
+  const slidesFor = (words) => ({ "": 200, Easy: 200, Medium: 400 })[levelOf(words)] || 6000; // 6000 is a full scramble
 
   /** Tidies one typed word: { word } or { error }. */
   function readWord(raw, words) {
@@ -29,7 +31,7 @@
     if (!word) return {};
     if (/[^A-Z]/.test(word)) return { word, error: `${word} has something that isn't a letter.` };
     if (word.length < MIN_LEN) return { word, error: `${word} is too short. Words need at least ${MIN_LEN} letters.` };
-    if (word.length > MAX_LEN) return { word, error: `${word} has ${word.length} letters. The board is ${N} wide, so ${MAX_LEN} is the most.` };
+    if (word.length > MAX_LEN) return { word, error: `${word} is too long. Words can have up to ${MAX_LEN} letters.` };
     if (words.includes(word)) return { word, error: `${word} is already on the list.` };
     return { word };
   }
@@ -122,5 +124,5 @@
     return null;
   }
 
-  globalThis.UW_BUILDER = { N, TILES, GAPS, MIN_WORDS, MIN_LEN, MAX_LEN, LEVELS, letters, levelOf, shortFor, readWord, spelled, build };
+  globalThis.UW_BUILDER = { N, TILES, GAPS, MIN_WORDS, MIN_LETTERS, MIN_LEN, MAX_LEN, LEVELS, letters, levelOf, shortFor, readWord, spelled, build };
 })();

@@ -95,51 +95,60 @@ td b { font-weight: 600; }
 .foot label { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 18px; }
 .foot input { width: 20px; height: 20px; accent-color: var(--gold); }
 /* workshop */
-#workshop { margin-top: 26px; }
+#workshop { margin-top: 24px; font-size: 17px; }
+#workshop .pill, dialog .pill { min-height: 38px; padding: 0 20px; font-size: 17px; }
+.quiet { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0; border: 0; background: none; color: var(--dim); cursor: pointer; } .quiet:hover { color: var(--text); }
+.quiet svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .shelf-top, .bench-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.shelf-head { margin-top: 36px; }
-.shelf { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
-.shelf li { border-bottom: 1px solid var(--line); }
-.shelf li > p { padding: 16px 0; }
-.row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 12px 8px; border: 0; background: none; text-align: left; }
-button.row { cursor: pointer; } button.row:hover { background: var(--card); }
-.row strong { font-size: 21px; font-weight: 600; } .row small { display: block; font-size: 16px; color: var(--dim); }
-.duo { display: block; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
-.bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 48px; align-items: start; margin-top: 22px; }
+.shelf-head { margin-top: 40px; }
+.shelf { list-style: none; margin: 8px 0 0; padding: 0; }
+.shelf li { border-bottom: 1px solid rgba(99, 66, 30, 0.6); }
+.shelf li > p { padding: 12px 0; }
+.row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 4px; border: 0; background: none; text-align: left; }
+button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
+.row strong { font-size: 19px; font-weight: 600; } .row small { display: block; font-size: 15px; line-height: 1.3; color: var(--dim); }
+.duo { display: block; position: relative; width: 38px; height: 24px; } .duo::before, .duo::after { content: ""; position: absolute; top: 0; left: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.28); } .duo::after { left: 14px; background: var(--b); }
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: 56px; align-items: start; margin-top: 12px; }
 .form { display: grid; gap: 34px; }
-.lab { display: block; margin: 0 0 8px; font: 600 20px/1.3 "EB Garamond", Georgia, serif; color: var(--text); }
-.field { width: 100%; height: 48px; padding: 0 16px; border: 2px solid var(--line); border-radius: 12px; background: transparent; }
-.field:focus { border-color: var(--gold); outline: none; } .field::placeholder { color: var(--dim); opacity: 0.8; }
-.big-field { height: 56px; font-size: 24px; }
-#w-error { min-height: 0; margin-top: 8px; } #w-error:empty { display: none; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; } .chips:empty { display: none; }
-.chips button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 12px 0 14px; border: 0; border-radius: 9px; background: var(--card); font: 700 16px/1 Cinzel, Georgia, serif; cursor: pointer; }
-.chips button:hover { background: var(--line); } .chips svg { width: 12px; height: 12px; fill: none; stroke: var(--dim); stroke-width: 2.4; stroke-linecap: round; }
-.tally { margin-top: 18px; font-size: 24px; } .tally b { font-weight: 600; color: var(--gold); }
-.scale { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
-.scale li { padding: 7px 12px 8px; border-radius: 10px; background: var(--card); color: var(--dim); line-height: 1.25; } .scale b { display: block; font-weight: 600; } .scale small { font-size: 15px; }
-.scale li[aria-current] { color: #fff7e6; } .scale li[aria-current][data-level="Easy"] { background: #3a7a3c; } .scale li[aria-current][data-level="Medium"] { background: #b55400; } .scale li[aria-current][data-level="Hard"] { background: #cb2c20; } .scale li[aria-current][data-level="Extra hard"] { background: #86121a; }
-.colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; color: var(--dim); }
-.swatch { display: flex; gap: 8px; margin-top: 4px; color: var(--text); }
-.swatch input[type="color"] { flex: none; width: 56px; height: 48px; padding: 0; border: 2px solid var(--line); border-radius: 12px; background: none; cursor: pointer; overflow: hidden; }
-.swatch input::-webkit-color-swatch-wrapper { padding: 0; } .swatch input::-webkit-color-swatch { border: 0; } .swatch input::-moz-color-swatch { border: 0; }
-.warn { margin-top: 12px; color: #ffb4a2; }
-#w-again { margin-top: 6px; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-top: 26px; border-top: 1px solid var(--line); } .actions p { flex-basis: 100%; }
-.pill:disabled { opacity: 0.45; cursor: default; }
-.views { position: sticky; top: 20px; overflow: hidden; border: 1px solid var(--line-admin); border-radius: 18px; color: var(--text); }
+.theme { width: 100%; padding: 2px 0 8px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--gold); font: 900 32px/1.2 Cinzel, Georgia, serif; }
+.theme:focus, .words:focus-within { border-color: var(--gold); outline: none; } .theme::placeholder { color: var(--line); opacity: 1; }
+.words { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); cursor: text; }
+.words ul { display: contents; list-style: none; }
+.words input { flex: 1 1 130px; min-width: 0; height: 30px; padding: 0 2px; border: 0; outline: none; background: none; font-size: 18px; } .words input::placeholder { color: var(--dim); opacity: 0.75; }
+.words li button { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px 0 11px; border: 0; border-radius: 99px; background: var(--card); font: 700 13px/1 Cinzel, Georgia, serif; letter-spacing: 0.02em; cursor: pointer; }
+.words li button:hover { background: #4c2612; } .words li svg { width: 8px; height: 8px; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; opacity: 0.7; } .words li button:hover svg { stroke: var(--text); opacity: 1; }
+#w-error { min-height: 0; margin-top: 8px; font-size: 16px; } #w-error:empty { display: none; }
+.tally { margin-top: 16px; color: var(--dim); } .tally b { font-weight: 600; color: var(--text); }
+.scale { display: grid; grid-template-columns: 6fr 9fr 5fr 6fr; gap: 3px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.3; color: var(--dim); }
+.scale li::before { content: ""; display: block; height: 4px; margin-bottom: 7px; border-radius: 4px; background: var(--card); }
+.scale small { display: block; font-size: 14px; opacity: 0.8; }
+.scale li[aria-current] { color: var(--text); font-weight: 600; } .scale li[aria-current] small { font-weight: 400; }
+.scale li[aria-current][data-level="Easy"]::before { background: #57a65a; } .scale li[aria-current][data-level="Medium"]::before { background: #e07a1c; } .scale li[aria-current][data-level="Hard"]::before { background: #e5463a; } .scale li[aria-current][data-level="Extra hard"]::before { background: #b3202c; }
+.slots { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
+.slots button { display: flex; align-items: center; gap: 9px; min-height: 40px; margin-bottom: -1px; padding: 0 0 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); cursor: pointer; } .slots button[aria-pressed="true"] { border-color: var(--gold); color: var(--text); }
+.slots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.35); } .slots b { font-weight: 600; }
+.paints { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 12px 0; margin-top: 16px; }
+.paints button { display: grid; justify-items: center; gap: 5px; padding: 2px 0; border: 0; background: none; color: var(--dim); font-size: 13.5px; line-height: 1.1; cursor: pointer; }
+.paints i { position: relative; width: 28px; height: 28px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.22); transition: transform 0.12s; } .paints button:hover i { transform: scale(1.12); }
+.paints button[aria-pressed="true"] { color: var(--text); font-weight: 600; } .paints button[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--brown), 0 0 0 4px var(--gold); }
+.paints .clash:not([aria-pressed="true"]) { opacity: 0.38; }
+.warn { margin-top: 14px; font-size: 16px; color: #ffb4a2; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.pill:disabled { opacity: 0.4; cursor: default; }
+@media (pointer: coarse) { .words li button { height: 34px; } .words input { height: 36px; } #workshop .pill, dialog .pill, .quiet { min-height: 44px; } }
+.views { position: sticky; top: 20px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-admin); border-radius: 16px; color: var(--text); }
 .v-home { display: grid; justify-items: center; padding: 28px 16px 26px; background: var(--gold); color: var(--brown); text-align: center; }
 .v-home svg { width: 58px; } .v-home strong { margin-top: 12px; font: 900 27px/1.1 Cinzel, Georgia, serif; } .v-home > span { margin-top: 5px; font-size: 16px; }
 .v-home div { display: flex; gap: 8px; margin-top: 16px; } .v-home i { min-width: 104px; padding: 6px 14px; border: 2px solid var(--brown); border-radius: 99px; font-size: 15px; font-style: normal; font-weight: 600; } .v-home i + i { background: var(--brown); color: var(--gold); }
 .v-game { padding: 18px 18px 22px; background: var(--brown); } .v-game p { display: flex; align-items: center; gap: 4px; min-height: 32px; } .v-game p strong { font: 900 22px/1.15 Cinzel, Georgia, serif; color: var(--gold); overflow-wrap: anywhere; }
 .v-game > div { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; margin-top: 10px; }
-.v-game ul { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; } .v-game li { padding: 4px 7px; border-radius: 5px; background: var(--tile); font: 700 11px/1.3 Cinzel, Georgia, serif; color: var(--text); } .v-game li:first-child { background: var(--gold); color: var(--brown); }
+.v-game ul { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; } .v-game li { padding: 4px 7px; border-radius: 5px; background: var(--tile); font: 700 11px/1.3 Cinzel, Georgia, serif; color: var(--gold); } .v-game li:first-child { background: var(--gold); color: var(--brown); }
 .v-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-self: start; gap: 3px; padding: 7px; border: 1px solid var(--gold); border-radius: 11px; }
-.v-board i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 5px; background: var(--tile); color: var(--text); font: 700 15px/1 Cinzel, Georgia, serif; } .v-board i.gap { background: none; box-shadow: inset 0 0 0 1px var(--line); }
-dialog { width: min(440px, calc(100vw - 32px)); padding: 26px 26px 22px; border: 2px solid var(--gold); border-radius: 18px; background: var(--brown); color: var(--text); } dialog::backdrop { background: rgba(0, 0, 0, 0.6); } dialog p { margin-top: 12px; } dialog .error:empty { display: none; }
+.v-board i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 5px; background: var(--tile); color: var(--gold); font: 700 15px/1 Cinzel, Georgia, serif; } .v-board i.gap { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border: 1px solid var(--gold); border-radius: 16px; font-size: 17px; background: var(--brown); color: var(--text); } dialog::backdrop { background: rgba(0, 0, 0, 0.6); } dialog p { margin-top: 12px; } dialog .error:empty { display: none; }
 .ask-row { display: flex; justify-content: flex-end; align-items: center; gap: 22px; margin-top: 22px; }
-@media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); gap: 34px; } .views { position: static; } }
-@media (max-width: 520px) { .tabs { gap: 16px; } .tabs button { font-size: 18px; white-space: nowrap; } .scale { grid-template-columns: repeat(2, minmax(0, 1fr)); } .swatch input[type="color"] { width: 46px; } .swatch .field { padding: 0 10px; } .row { gap: 12px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
+@media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); gap: 36px; } .views { position: static; } }
+@media (max-width: 520px) { .tabs { gap: 16px; } .tabs button { font-size: 18px; white-space: nowrap; } .theme { font-size: 27px; } .paints { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 0; } .scale { grid-template-columns: repeat(4, minmax(0, 1fr)); } .scale li { font-size: 14px; } .scale small { font-size: 13px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
 @media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .wrap { padding-left: 14px; padding-right: 14px; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 4px; font-size: 17px; } .tile { padding: 12px; } .tile .big { font-size: 30px; } .tile .big small { font-size: 16px; } .card { padding: 14px; } }
 </style>
@@ -225,38 +234,24 @@ dialog { width: min(440px, calc(100vw - 32px)); padding: 26px 26px 22px; border:
         <ul class="shelf" id="w-released"></ul>
       </div>
       <div id="bench" hidden>
-        <div class="bench-top"><button class="link" id="w-back" type="button">Back to all unpuzzles</button><span class="dim" id="w-saved" role="status"></span></div>
+        <div class="bench-top"><button class="quiet" id="w-back" type="button"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2l-4 4 4 4"/></svg>All unpuzzles</button><span class="dim" id="w-saved" role="status"></span></div>
         <div class="bench">
           <div class="form">
+            <input class="theme" id="w-name" type="text" maxlength="24" autocomplete="off" spellcheck="true" placeholder="Theme" aria-label="Theme">
             <section>
-              <label class="lab" for="w-name">Theme</label>
-              <input class="field big-field" id="w-name" type="text" maxlength="24" autocomplete="off" spellcheck="true" placeholder="Farm Animals">
-            </section>
-            <section>
-              <label class="lab" for="w-word">Words</label>
-              <input class="field" id="w-word" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type a word, then press Enter">
+              <div class="words" id="w-words"><ul id="w-chips"></ul><input id="w-word" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Add a word"></div>
               <p class="error" id="w-error" role="alert"></p>
-              <ul class="chips" id="w-chips"></ul>
               <p class="tally" id="w-tally" role="status"></p>
               <ol class="scale" id="w-scale"></ol>
             </section>
             <section>
-              <h3 class="lab">Colors</h3>
-              <div class="colors">
-                <label>Primary<span class="swatch"><input type="color" id="w-primary"><input class="field" type="text" id="w-primary-hex" maxlength="7" spellcheck="false" aria-label="Primary color code"></span></label>
-                <label>Secondary<span class="swatch"><input type="color" id="w-secondary"><input class="field" type="text" id="w-secondary-hex" maxlength="7" spellcheck="false" aria-label="Secondary color code"></span></label>
-              </div>
-              <p class="warn" id="w-contrast" hidden>These two are too close to read easily. <button class="link" id="w-fix" type="button">Fix it for me</button></p>
-            </section>
-            <section>
-              <h3 class="lab">Opening board</h3>
-              <p id="w-board" role="status"></p>
-              <button class="link" id="w-again" type="button" hidden>Make a different one</button>
+              <div class="slots" role="group" aria-label="Which color to change"><button type="button" id="w-slot-primary"></button><button type="button" id="w-slot-secondary"></button></div>
+              <div class="paints" id="w-paints" role="group"></div>
+              <p class="warn" id="w-contrast" role="status" hidden><span id="w-contrast-text"></span> <button class="link" id="w-fix" type="button"></button></p>
             </section>
             <section class="actions">
               <button class="pill" id="w-release" type="button">Release</button>
-              <button class="link" id="w-delete" type="button">Delete draft</button>
-              <p class="dim" id="w-todo"></p>
+              <button class="quiet" id="w-delete" type="button">Delete draft</button>
             </section>
           </div>
           <div class="views" id="w-views" aria-label="How the site will look">
@@ -445,7 +440,7 @@ dialog { width: min(440px, calc(100vw - 32px)); padding: 26px 26px 22px; border:
     catch (err) { if (err.status === 401) { token = null; store.set("uw.stats", null); gate(err.message); } throw err; }
   };
   const when = (at) => new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const levelTag = (words) => { const l = B.levelOf(words), t = el("span", { className: "level", textContent: l }); t.dataset.level = l; return t; };
+  const levelTag = (words) => { const l = B.levelOf(words); if (!l) return ""; const t = el("span", { className: "level", textContent: l }); t.dataset.level = l; return t; };
   const duo = (p) => { const d = el("span", { className: "duo" }); d.style.setProperty("--a", p.primary); d.style.setProperty("--b", p.secondary); return d; };
   const sizeText = (p) => `${many(p.words.length, "word")}, ${many(B.letters(p.words), "letter")}`;
 
@@ -461,7 +456,7 @@ dialog { width: min(440px, calc(100vw - 32px)); padding: 26px 26px 22px; border:
   function shelf() {
     $("shelf").hidden = false; $("bench").hidden = true;
     const drafts = puzzles.filter((p) => !p.released).sort((a, b) => b.updated - a.updated), out = puzzles.filter((p) => p.released).sort((a, b) => b.released - a.released);
-    const row = (tag, p, props, title, line) => { const m = el("strong", { textContent: title }); return el("li", {}, el(tag, { className: "row", ...props }, duo(p), el("span", {}, m, el("small", { textContent: line })), p.words.length ? levelTag(p.words) : "")); };
+    const row = (tag, p, props, title, line) => { const m = el("strong", { textContent: title }); return el("li", {}, el(tag, { className: "row", ...props }, duo(p), el("span", {}, m, el("small", { textContent: line })), levelTag(p.words))); };
     $("w-drafts").replaceChildren(...(drafts.length ? drafts.map((p) => row("button", p, { type: "button", onclick: () => openDraft(p) }, p.name || "Untitled", `${p.words.length ? sizeText(p) : "No words yet"}. Saved ${when(p.updated)}`)) : [el("li", {}, el("p", { className: "dim", textContent: "No drafts yet. Start one with New unpuzzle." }))]));
     $("w-released").replaceChildren(...out.map((p, i) => row("div", p, {}, `Puzzle ${out.length - i}: ${p.name}`, `${sizeText(p)}. Released ${new Date(p.released).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`)));
   }
@@ -471,7 +466,7 @@ dialog { width: min(440px, calc(100vw - 32px)); padding: 26px 26px 22px; border:
   function openDraft(p) {
     draft = p; hash("#workshop/" + p.id);
     $("shelf").hidden = true; $("bench").hidden = false; $("w-saved").textContent = p.updated ? "Saved" : ""; $("w-error").textContent = ""; $("w-word").value = "";
-    $("w-name").value = p.name; for (const k of ["primary", "secondary"]) $(`w-${k}`).value = $(`w-${k}-hex`).value = p[k];
+    $("w-name").value = p.name; slot = "primary";
     drawDraft(); if (!p.board) plan(0); window.scrollTo(0, 0);
   }
   function closeDraft() {
@@ -506,8 +501,16 @@ dialog { width: min(440px, calc(100vw - 32px)); padding: 26px 26px 22px; border:
     return problems.length === 0;
   }
   const enter = () => { const box = $("w-word"); if (draft && box.value.trim() && (addWords(box.value) || /[\s,;]/.test(box.value.trim()))) box.value = ""; };
-  $("w-word").addEventListener("keydown", (e) => { if (["Enter", ",", " "].includes(e.key) && !e.isComposing) { e.preventDefault(); enter(); } });
+  $("w-word").addEventListener("keydown", (e) => {
+    if (["Enter", ",", " "].includes(e.key) && !e.isComposing) { e.preventDefault(); enter(); }
+    if (e.key === "Backspace" && !e.target.value && !e.repeat && draft.words.length) removeWord(draft.words.at(-1));
+  });
   $("w-word").addEventListener("input", (e) => { $("w-error").textContent = ""; if (/[\s,;]/.test(e.target.value)) enter(); }); // phones, and pasting a list
+  $("w-word").addEventListener("beforeinput", (e) => { // a ninth letter never goes in
+    const box = e.target; if (e.inputType !== "insertText" || !e.data || /[\s,;]/.test(e.data) || box.selectionStart !== box.selectionEnd) return;
+    if (box.value.length + e.data.length > B.MAX_LEN) { e.preventDefault(); $("w-error").textContent = `Words can have up to ${B.MAX_LEN} letters.`; }
+  });
+  $("w-words").addEventListener("click", (e) => { if (e.target === $("w-words")) $("w-word").focus(); });
   $("w-word").addEventListener("blur", enter);
   function removeWord(w) {
     draft.words = draft.words.filter((x) => x !== w); draft.board = null; $("w-error").textContent = ""; changed(); plan(); $("w-word").focus();
@@ -515,14 +518,22 @@ dialog { width: min(440px, calc(100vw - 32px)); padding: 26px 26px 22px; border:
 
   /* theme and colors */
   $("w-name").addEventListener("input", (e) => { draft.name = e.target.value.replace(/\s+/g, " ").trimStart(); changed(); });
-  for (const k of ["primary", "secondary"]) {
-    $(`w-${k}`).addEventListener("input", (e) => { draft[k] = $(`w-${k}-hex`).value = e.target.value; changed(); });
-    $(`w-${k}-hex`).addEventListener("input", (e) => { const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(e.target.value.trim()); if (m && (m[1].length === 6 || e.target.value.trim().length <= 4)) { const h = "#" + (m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1]).toLowerCase(); draft[k] = $(`w-${k}`).value = h; changed(); } });
-    $(`w-${k}-hex`).addEventListener("blur", (e) => { if (draft) e.target.value = draft[k]; });
+  // Two slots, one set of 30 colors. Whichever slot is open, colors that don't read well with the other one are faded.
+  let slot = "primary";
+  const other = () => (slot === "primary" ? "secondary" : "primary"), nameOf = (code) => P.nearest(code).name;
+  for (const k of ["primary", "secondary"]) $(`w-slot-${k}`).addEventListener("click", () => { slot = k; drawColors(); });
+  $("w-paints").append(...P.COLORS.map((c) => { const b = el("button", { type: "button", onclick: () => { draft[slot] = c.code; changed(); } }, el("i"), c.name); b.dataset.code = c.code; b.firstChild.style.setProperty("--c", c.code); return b; }));
+  $("w-fix").addEventListener("click", () => { draft[slot] = P.fix(draft[other()], draft[slot]); changed(); });
+  function drawColors() {
+    const mine = draft[slot], theirs = draft[other()];
+    for (const [k, label] of [["primary", "Primary"], ["secondary", "Secondary"]]) { const b = $(`w-slot-${k}`), i = el("i"); i.style.setProperty("--c", draft[k]); b.replaceChildren(i, el("span", {}, label + " ", el("b", { textContent: nameOf(draft[k]) }))); b.setAttribute("aria-pressed", k === slot); }
+    $("w-paints").setAttribute("aria-label", `${slot === "primary" ? "Primary" : "Secondary"} color`);
+    for (const b of $("w-paints").children) { const bad = !P.works(b.dataset.code, theirs); b.setAttribute("aria-pressed", b.dataset.code === mine); b.classList.toggle("clash", bad); b.title = bad ? `Hard to read with ${nameOf(theirs)}` : ""; }
+    const clash = !P.works(mine, theirs); $("w-contrast").hidden = !clash;
+    if (clash) { $("w-contrast-text").textContent = mine === theirs ? `Both colors are ${nameOf(mine)}, so nothing would show up.` : `${nameOf(draft.primary)} and ${nameOf(draft.secondary)} are too close to read together.`; $("w-fix").textContent = `Use ${nameOf(P.fix(theirs, mine))} instead`; }
   }
-  $("w-fix").addEventListener("click", () => { Object.assign(draft, P.readable(draft.primary, draft.secondary)); for (const k of ["primary", "secondary"]) $(`w-${k}`).value = $(`w-${k}-hex`).value = draft[k]; changed(); });
 
-  /* the opening board: made by itself whenever the words change */
+  /* the board: made quietly whenever the words change */
   let boardState = "";
   function plan(delay = 900) {
     clearTimeout(buildTimer); const run = ++building, p = draft;
@@ -534,26 +545,18 @@ dialog { width: min(440px, calc(100vw - 32px)); padding: 26px 26px 22px; border:
       boardState = board ? "" : "none"; p.board = board; board ? changed() : drawDraft();
     }, delay);
   }
-  $("w-again").addEventListener("click", () => plan(0));
-
-  const missing = () => [!draft.name.trim() && "add a theme", draft.words.length < B.MIN_WORDS && `add at least ${many(B.MIN_WORDS - draft.words.length, "more word")}`, P.contrast(draft.primary, draft.secondary) < P.NEEDED && "fix the colors",
-    draft.words.length >= B.MIN_WORDS && !draft.board && (boardState === "none" ? "change the words so they fit" : "wait for the opening board")].filter(Boolean);
   function drawDraft() {
     const d = draft, level = B.levelOf(d.words), n = B.letters(d.words);
     $("w-chips").replaceChildren(...d.words.map((w) => { const b = el("button", { type: "button", onclick: () => removeWord(w) }); b.setAttribute("aria-label", `Remove ${w}`); b.innerHTML = `${w}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>`; return el("li", {}, b); }));
     $("w-tally").replaceChildren(el("b", { textContent: num(n) }), ` ${n === 1 ? "letter" : "letters"} in `, el("b", { textContent: num(d.words.length) }), ` ${d.words.length === 1 ? "word" : "words"}`);
-    $("w-scale").replaceChildren(...B.LEVELS.map((l) => { const li = el("li", {}, el("b", { textContent: l.name }), el("small", { textContent: !l.from ? `Up to ${l.to} letters` : l.to === Infinity ? `${l.from} or more` : `${l.from} to ${l.to}` })); li.dataset.level = l.name; if (d.words.length && l.name === level) li.setAttribute("aria-current", "true"); return li; }));
-    $("w-contrast").hidden = P.contrast(d.primary, d.secondary) >= P.NEEDED;
-    $("w-board").textContent = d.board ? "Ready. It has all 60 tiles, and it can be solved."
-      : boardState === "building" ? "Making a board that fits every word…"
-      : boardState === "none" ? "These words don't fit on the board together. Try removing one, or swapping a long word for a shorter one."
-      : `Makes itself once you have ${B.MIN_WORDS} words.`;
-    $("w-again").hidden = !d.board;
-    const todo = missing(); $("w-release").disabled = todo.length > 0;
-    $("w-todo").textContent = todo.length ? `Before you can release it: ${todo.length > 1 ? todo.slice(0, -1).join(", ") + " and " + todo.at(-1) : todo[0]}.` : "";
+    $("w-word").placeholder = d.words.length ? "Add a word" : "Type a word, or paste a list";
+    $("w-scale").replaceChildren(...B.LEVELS.map((l) => { const li = el("li", {}, l.name, el("small", { textContent: l.to === Infinity ? `${l.from} or more` : `${l.from} to ${l.to}` })); li.dataset.level = l.name; if (l.name === level) li.setAttribute("aria-current", "true"); return li; }));
+    drawColors();
+    if (boardState === "none") $("w-error").textContent = "These words don't fit on one board. Remove one, or swap a long one for something shorter.";
+    $("w-release").disabled = !(d.name.trim() && level && d.board && P.works(d.primary, d.secondary));
     // the two mini screens
     for (const [k, v] of Object.entries(P.palette(d.primary, d.secondary))) $("w-views").style.setProperty(k, v);
-    $("v-name").textContent = d.name.trim() || "Your theme"; $("v-level").textContent = level; $("v-level").dataset.level = level; $("v-level").hidden = !d.words.length;
+    $("v-name").textContent = d.name.trim() || "Your theme"; $("v-level").textContent = level; $("v-level").dataset.level = level; $("v-level").hidden = !level;
     $("v-words").replaceChildren(...d.words.slice().sort().map((w) => el("li", { textContent: w })));
     $("v-board").replaceChildren(...[...(d.board ? d.board.start : " ".repeat(64))].map((c) => el("i", { className: c === "." ? "gap" : "", textContent: c === "." ? "" : c })));
   }

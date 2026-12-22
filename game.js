@@ -609,7 +609,7 @@
     const ctx = cv.getContext("2d");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const W = cv.width = cv.offsetWidth, H = cv.height = cv.offsetHeight;
-    const colors = ["#d4a24c", "#f3e3c3", "#c2a474"];
+    const mix = getComputedStyle(document.documentElement), colors = ["--gold", "--text", "--text-dim"].map((k) => mix.getPropertyValue(k).trim());
     const ps = Array.from({ length: 170 }, () => ({
       x: Math.random() * W, y: -20 - Math.random() * H * 0.6,
       w: 6 + Math.random() * 8, h: 4 + Math.random() * 6,
@@ -692,6 +692,29 @@
     };
   })();
 
+  /* ---------- long puzzle names ---------- */
+  // The name shares a line with the time box, so a long one shrinks to fit, then wraps.
+  function fitName() {
+    const name = $("puzzle-name"), box = $("hud"), s = name.style; if (!name.offsetParent) return;
+    s.fontSize = s.whiteSpace = s.maxWidth = s.lineHeight = "";
+    const a = name.getBoundingClientRect(), h = box.getBoundingClientRect(), beside = h.top < a.bottom && h.left > a.left;
+    const room = (beside ? h.left - 16 : $("board-wrap").getBoundingClientRect().right) - a.left, full = parseFloat(getComputedStyle(name).fontSize);
+    if (a.width <= room) return;
+    const size = Math.floor(full * room / a.width);
+    if (size >= 18) s.fontSize = size + "px"; else Object.assign(s, { fontSize: "18px", lineHeight: "1.05", whiteSpace: "normal", maxWidth: room + "px" });
+  }
+  { const watch = new ResizeObserver(fitName); watch.observe($("hud")); watch.observe($("board-wrap")); }
+  document.fonts?.ready.then(fitName);
+
+  /* ---------- colors ---------- */
+  // Every puzzle keeps its own two colors, on its board and its leaderboard. Everywhere else wears the newest puzzle's.
+  function setColors(p) {
+    const root = document.documentElement.style, own = UW_PALETTE.palette(p.primary, p.secondary);
+    const first = p.primary === "#d4a24c" && p.secondary === "#2c1308"; // Coffee's are the ones in styles.css
+    for (const k in own) first ? root.removeProperty(k) : root.setProperty(k, own[k]);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", view === "play" ? p.secondary : p.primary);
+  }
+
   /* ---------- views: home, play, leaderboard ---------- */
   const playHash = (t) => (t === CURRENT ? "#play" : "#play-" + t.id);
   let nextShown = null; // which puzzle the leaderboard opens on
@@ -705,13 +728,14 @@
     view = play ? "play" : hash === "leaderboard" || hash === "unpuzzles" ? hash : "home";
     ["help", "settings", "menu", "win"].forEach((o) => { $(o).hidden = true; });
     ["home", "play", "leaderboard", "unpuzzles"].forEach((v) => { $("view-" + v).hidden = v !== view; });
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", view === "play" ? "#2c1308" : "#d4a24c");
     if (view === "play") {
       const p = RELEASED.find((t) => t.id === play[1]) || CURRENT;
+      setColors(p); requestAnimationFrame(fitName);
       if (p !== theme || won) newGame(savedGame(p) || { theme: p.id });
       if (moves === 0 && clock() === 0) openHelp(); // only a fresh game starts with the instructions
       else { resume(); focusBoard(); }
     } else {
+      setColors(CURRENT); // the leaderboard then switches to its puzzle's
       if (view === "unpuzzles") renderPast();
       if (view === "leaderboard") { shownPuzzle = nextShown || CURRENT.id; nextShown = null; renderScores(); }
     }
@@ -746,7 +770,7 @@
 
   async function renderScores() {
     const call = ++scoresCall, p = RELEASED.find((t) => t.id === shownPuzzle) || CURRENT, at = RELEASED.indexOf(p);
-    shownPuzzle = p.id;
+    shownPuzzle = p.id; setColors(p);
     const note = $("scores-note"), table = $("scores-table"), body = $("scores-body");
     pick.value = p.id;
     $("scores-prev").disabled = at === 0; $("scores-next").disabled = at === RELEASED.length - 1;
