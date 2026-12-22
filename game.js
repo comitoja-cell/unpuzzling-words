@@ -220,7 +220,7 @@
     return out;
   }
   function scan(letters) {
-    const f = new Set(), cellsLit = new Set();
+    const f = new Set(), cellsLit = new Set(), spans = new Map(); // spans: each spelled word's first and last cell
     // Words count in all four directions: each row and column is scanned forward and reversed.
     const L = lines(letters);
     const all = L.concat(L.map((ln) => ({ s: ln.s.split("").reverse().join(""), ix: ln.ix.slice().reverse() })));
@@ -229,12 +229,14 @@
         let p = ln.s.indexOf(w);
         while (p >= 0) {
           f.add(w);
+          const a = Math.min(ln.ix[p], ln.ix[p + w.length - 1]), b = Math.max(ln.ix[p], ln.ix[p + w.length - 1]);
+          spans.set(`${a}-${b}`, [a, b]);
           for (let i = 0; i < w.length; i++) cellsLit.add(ln.ix[p + i]);
           p = ln.s.indexOf(w, p + 1);
         }
       }
     }
-    return { found: f, cells: cellsLit };
+    return { found: f, cells: cellsLit, spans };
   }
   const currentLetters = () => tileAt.map((t) => (t ? t.letter : null));
 
@@ -359,6 +361,32 @@
     sound.thud();
   }
 
+  /* ---------- borders around spelled words, like a word search ---------- */
+  // Two layers in board units (each cell is 10 wide): `under` fills the seams between a word's tiles, `over` draws
+  // its border on top. Every word has its own border, so where two words share a letter, two borders cross.
+  const svgEl = (tag, attrs) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+  function drawBorders(spans) {
+    const board = $("board"), layer = (name) => {
+      let s = board.querySelector(`.${name}`);
+      if (!s) { s = svgEl("svg", { class: `borders ${name}`, viewBox: `0 0 ${N * 10} ${N * 10}`, "aria-hidden": "true" }); board.append(s); }
+      return s;
+    };
+    const under = layer("under"), over = layer("over"), box = ([a, b]) => ({ r: Math.floor(a / N), c: a % N, r2: Math.floor(b / N), c2: b % N });
+    for (const s of [under, over]) for (const n of [...s.children]) if (!spans.has(n.dataset.span)) n.remove();
+    const all = [...spans].map(([key, ends]) => ({ key, ...box(ends) }));
+    for (const w of all) {
+      // A word inside a longer one (ICE in JUICE) gets a slightly smaller border, so both show.
+      const inside = all.some((o) => o !== w && o.r <= w.r && o.r2 >= w.r2 && o.c <= w.c && o.c2 >= w.c2);
+      const shape = (pad, rx) => ({ x: w.c * 10 + pad, y: w.r * 10 + pad, width: (w.c2 - w.c + 1) * 10 - pad * 2, height: (w.r2 - w.r + 1) * 10 - pad * 2, rx });
+      const put = (s, attrs) => {
+        let n = [...s.children].find((x) => x.dataset.span === w.key);
+        if (!n) { n = svgEl("rect", {}); n.dataset.span = w.key; s.append(n); }
+        for (const k in attrs) n.setAttribute(k, attrs[k]);
+      };
+      put(under, shape(0.4, 0.96)); put(over, inside ? shape(1.9, 2.6) : shape(1.1, 3));
+    }
+  }
+
   /* ---------- render ---------- */
   function update() {
     const letters = currentLetters();
@@ -370,6 +398,7 @@
       t.el.classList.toggle("lit", foundCells.has(t.idx));
       t.el.classList.toggle("movable", neighborGaps(t).length > 0);
     });
+    drawBorders(res.spans);
     markTargets();
     $("wordlist").querySelectorAll("li").forEach((li) => {
       const done = found.has(li.dataset.word);
