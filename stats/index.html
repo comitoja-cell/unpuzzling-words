@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Private stats page. It holds no numbers itself: they come from the score server after signing in (server/stats.js). -->
-<title>Unpuzzling Words stats</title>
+<title>Unpuzzling Words, Stats</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#2c1308">
@@ -30,9 +30,20 @@ button, select, input { font: inherit; color: inherit; }
 
 .gate { max-width: 380px; margin: 16vh auto 0; }
 .gate form { display: grid; gap: 12px; margin-top: 22px; }
+.pass { position: relative; }
+.pass .link { position: absolute; right: 8px; top: 3px; height: 40px; padding: 0 10px; text-decoration: none; }
+.gate .pass input { width: 100%; padding-right: 72px; }
 .gate input { height: 46px; padding: 0 16px; border: 2px solid var(--line); border-radius: 999px; background: transparent; }
 .error { min-height: 1.4em; color: #ffb4a2; }
 
+.title { position: relative; display: flex; align-items: center; gap: 6px; }
+.info-btn { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--gold); cursor: pointer; }
+.info-btn:hover, .info-btn[aria-expanded="true"] { background: var(--card); }
+.info-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.info { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: min(440px, calc(100vw - 28px)); padding: 18px 20px; border: 2px solid var(--gold); border-radius: 14px; background: var(--brown); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+.info dl { margin: 10px 0 0; }
+.info dt { margin-top: 10px; font-weight: 600; }
+.info dd { margin: 0; color: var(--dim); font-size: 17px; line-height: 1.35; }
 .recent { margin-top: 10px; font-size: 20px; text-wrap: pretty; }
 .recent b { color: var(--gold); font-weight: 600; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 16px; }
@@ -70,8 +81,6 @@ th { padding: 6px 14px 6px 0; color: var(--dim); font-weight: 400; font-size: 16
 td { padding: 9px 14px 9px 0; border-top: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
 td small { display: block; font-size: 15px; line-height: 1.25; color: var(--dim); }
 td b { font-weight: 600; }
-.meter { width: 110px; height: 8px; margin-top: 6px; border-radius: 4px; background: rgba(243, 227, 195, 0.12); }
-.meter i { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: var(--people); }
 .level { display: inline-block; margin-left: 8px; padding: 0 9px; border-radius: 999px; color: #fff7e6; font-size: 14px; font-weight: 600; line-height: 20px; vertical-align: 1px; }
 .level[data-level="Easy"] { background: #3a7a3c; } .level[data-level="Medium"] { background: #b55400; } .level[data-level="Hard"] { background: #cb2c20; } .level[data-level="Extra hard"] { background: #86121a; }
 .pick { min-height: 40px; padding: 0 12px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); }
@@ -90,17 +99,37 @@ td b { font-weight: 600; }
 <body>
 <main class="wrap">
   <section class="gate" id="gate" hidden>
-    <h1>Unpuzzling Words stats</h1>
+    <h1>Unpuzzling Words, Stats</h1>
     <form id="login">
       <input type="text" name="username" value="stats" autocomplete="username" hidden>
-      <input id="password" type="password" autocomplete="current-password" aria-label="Password" placeholder="Password" required>
+      <div class="pass">
+        <input id="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Password" placeholder="Password" required>
+        <button class="link" id="reveal" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+      </div>
       <button class="pill" type="submit">Sign in</button>
       <p class="error" id="gate-error" role="alert"></p>
     </form>
   </section>
 
   <section id="page" hidden>
-    <div class="head"><h1>Unpuzzling Words stats</h1><button class="link" id="signout" type="button">Sign out</button></div>
+    <div class="head">
+      <div class="title">
+        <h1>Unpuzzling Words, Stats</h1>
+        <button class="info-btn" id="info-btn" type="button" aria-label="How these numbers are counted" aria-expanded="false" aria-controls="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.2v.1"/></svg></button>
+        <div class="info" id="info" role="region" aria-label="How these numbers are counted" hidden>
+          <h2>How these are counted</h2>
+          <dl>
+            <dt>People</dt><dd>Counted by browser, so one person on a phone and a laptop counts as two.</dd>
+            <dt>Total</dt><dd>Every time it happened. Shown when it's different from the number of people.</dd>
+            <dt>Visit</dt><dd>One trip to the site. Coming back after 30 minutes away is a new visit.</dd>
+            <dt>Game started</dt><dd>Counted on the first move.</dd>
+            <dt>Where people stop</dt><dd>Leaves out anyone who played in the last hour.</dd>
+            <dt>Days</dt><dd>Midnight to midnight, New York time.</dd>
+          </dl>
+        </div>
+      </div>
+      <button class="link" id="signout" type="button">Sign out</button>
+    </div>
     <p class="recent" id="recent"></p>
     <p class="error" id="page-error" role="alert" hidden></p>
     <div class="filters">
@@ -128,7 +157,6 @@ td b { font-weight: 600; }
     </div>
     <div class="foot">
       <label><input type="checkbox" id="nocount"> Don't count this browser</label>
-      <p>People are counted by browser, so one person on a phone and a laptop counts as two. A visit is a trip to the site; coming back after 30 minutes away is a new one. A game counts as started on its first move. Where people stop leaves out anyone who played in the last hour. Days run midnight to midnight, New York time.</p>
     </div>
   </section>
 </main>
@@ -139,8 +167,8 @@ td b { font-weight: 600; }
   const $ = (id) => document.getElementById(id), API = globalThis.UW_API || "";
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } } };
   const METRICS = [["visit", "Visits"], ["start", "Games started"], ["finish", "Games completed"], ["share", "Shares"]];
-  const RANGES = [[7, "7 days"], [30, "30 days"], [90, "90 days"], [0, "All time"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
-  let token = store.get("uw.stats"), days = 7, device = "", metric = "visit", stopAt = null, data = null, call = 0;
+  const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
+  let token = store.get("uw.stats"), days = 0, device = "", metric = "visit", stopAt = null, data = null, call = 0;
 
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const num = (n) => n.toLocaleString("en-US"), many = (n, one, more = one + "s") => `${num(n)} ${n === 1 ? one : more}`;
@@ -160,9 +188,18 @@ td b { font-weight: 600; }
     e.preventDefault(); $("gate-error").textContent = "";
     try {
       token = (await ask("/stats/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: $("password").value }) })).token;
-      store.set("uw.stats", token); $("password").value = ""; load();
+      store.set("uw.stats", token); $("password").value = ""; reveal(false); load();
     } catch (err) { $("gate-error").textContent = err.message; }
   });
+  function reveal(on) {
+    const b = $("reveal"); $("password").type = on ? "text" : "password";
+    b.textContent = on ? "Hide" : "Show"; b.setAttribute("aria-label", on ? "Hide password" : "Show password"); b.setAttribute("aria-pressed", on);
+  }
+  $("reveal").addEventListener("click", () => { reveal($("password").type === "password"); $("password").focus(); });
+  function info(open) { $("info").hidden = !open; $("info-btn").setAttribute("aria-expanded", open); }
+  $("info-btn").addEventListener("click", () => info($("info").hidden));
+  document.addEventListener("click", (e) => { if (!e.target.closest(".title")) info(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("info").hidden) { info(false); $("info-btn").focus(); } });
   $("signout").addEventListener("click", () => { token = null; store.set("uw.stats", null); gate(); });
   $("nocount").checked = store.get("uw.nocount") === true;
   $("nocount").addEventListener("change", (e) => store.set("uw.nocount", e.target.checked ? true : null));
@@ -190,13 +227,13 @@ td b { font-weight: 600; }
     segments($("devices"), DEVICES, () => device, (v) => { device = v; controls(); load(); });
   }
 
-  // "Yesterday, 42 people visited, 18 started a game, 6 completed one and 2 shared."
+  // "All time: 42 people visited, 18 started a game, 6 completed one and 2 shared." Follows the chosen range.
   function sentence(when, d) {
-    if (!d.visit.people && !d.start.people) return [el("b", { textContent: when }), ": no visitors."];
+    if (!d.visit.people && !d.start.people) return [el("b", { textContent: when }), ": no visitors yet."];
     return [el("b", { textContent: when }), `: ${many(d.visit.people, "person", "people")} visited, ${num(d.start.people)} started a game, ${num(d.finish.people)} completed one and ${num(d.share.people)} shared.`];
   }
   function render() {
-    $("recent").replaceChildren(...sentence("Yesterday", data.recent.yesterday), el("br"), ...sentence("Today so far", data.recent.today));
+    $("recent").replaceChildren(...sentence(days ? `Last ${days} days` : "All time", data.totals));
     const t = data.totals, b = data.before;
     const rate = { visit: t.visit.people ? `${pct(data.returning, t.visit.people)} have come back on another day` : "", start: pct(t.start.people, t.visit.people) && `${pct(t.start.people, t.visit.people)} of visitors`, finish: pct(t.finish.people, t.start.people) && `${pct(t.finish.people, t.start.people)} of people who started`, share: pct(t.share.people, t.finish.people) && `${pct(t.share.people, t.finish.people)} of people who completed` };
     const change = (k) => {
@@ -207,12 +244,13 @@ td b { font-weight: 600; }
     $("tiles").replaceChildren(...METRICS.map(([k, label]) => {
       const e = el("button", { type: "button", className: "tile", onclick: () => { metric = k; render(); $("tiles").children[METRICS.findIndex((m) => m[0] === k)].focus(); } },
         el("span", { className: "name", textContent: label }), el("span", { className: "big" }, num(t[k].people), el("small", { textContent: t[k].people === 1 ? " person" : " people" })),
-        el("span", { className: "note", textContent: `${num(t[k].total)} in total` }), ...[rate[k], change(k)].filter(Boolean).map((x) => el("span", { className: "note", textContent: x })));
+        ...[t[k].total !== t[k].people && `${num(t[k].total)} in total`, rate[k], change(k)].filter(Boolean).map((x) => el("span", { className: "note", textContent: x })));
       e.setAttribute("aria-pressed", k === metric); return e;
     }));
     $("chart-title").textContent = `${METRICS.find((m) => m[0] === metric)[1]} by day`;
     chart();
-    const cell = (d, extra) => el("td", {}, el("b", { textContent: num(d.people) }), el("small", { textContent: `${num(d.total)} total` }), ...(extra ? [extra] : []));
+    // The total only when it says something the number of people doesn't.
+    const cell = (d) => el("td", {}, el("b", { textContent: num(d.people) }), ...(d.total !== d.people ? [el("small", { textContent: `${num(d.total)} total` })] : []));
     const table = (id, heads, rows, none) => $(id).replaceChildren(el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { scope: "col", textContent: h })))),
       el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
     const text = (s) => el("td", { textContent: s }), names = METRICS.map((m) => m[1]);
@@ -226,8 +264,7 @@ td b { font-weight: 600; }
     $("devices-note").textContent = device ? "Always shows every device." : "";
     $("devices-note").hidden = !device;
     table("t-devices", ["Device", "Visitors", "Started", "Completed", "Shared"], data.devices.map((d) => {
-      const m = el("div", { className: "meter" }, el("i")); m.firstChild.style.width = seen ? `${(d.visit.people / seen) * 100}%` : "0"; if (!d.visit.people) m.firstChild.style.minWidth = 0;
-      return [el("td", {}, DEVICES.find((x) => x[0] === d.device)[1], el("small", { textContent: seen ? `${pct(d.visit.people, seen)} of visitors` : "" }), m), ...METRICS.map(([k]) => cell(d[k]))];
+      return [el("td", {}, DEVICES.find((x) => x[0] === d.device)[1], ...(seen ? [el("small", { textContent: `${pct(d.visit.people, seen)} of visitors` })] : [])), ...METRICS.map(([k]) => cell(d[k]))];
     }));
     table("t-sources", ["Source", "Visitors"], data.sources.map((s) => [text(s.source === "share" ? "Shared result" : s.source || "Typed in, texted or unknown"), cell(s)]), "No visits in this range.");
   }
