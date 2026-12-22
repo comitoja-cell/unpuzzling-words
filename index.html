@@ -24,13 +24,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.26.0">
+<link rel="stylesheet" href="styles.css?v=1.27.0">
 <!-- Before anything shows: the puzzles, then the newest one's colors. The second-to-last comes from the score server. -->
-<script src="config.js?v=1.26.0"></script>
-<script src="palette.js?v=1.26.0"></script>
-<script src="themes.js?v=1.26.0"></script>
+<script src="config.js?v=1.27.0"></script>
+<script src="palette.js?v=1.27.0"></script>
+<script src="themes.js?v=1.27.0"></script>
 <script src="https://unpuzzling-words-scores.unpuzzlingwords.workers.dev/puzzles.js"></script>
-<script src="latest.js?v=1.26.0"></script>
+<script src="latest.js?v=1.27.0"></script>
 </head>
 <body>
 <!-- BODY-START -->
@@ -256,15 +256,16 @@
     <h2 id="win-title" class="win-title">You unpuzzled <span id="win-name"></span></h2>
     <p class="win-stats"><span id="win-time">0:00</span><span id="win-moves">0 moves</span></p>
     <p class="win-avg" id="win-avg" hidden><strong id="win-verdict"></strong><span id="win-average"></span></p>
+    <p class="win-added" id="win-added" role="status"></p>
+    <p class="win-listed" id="win-listed"><span id="win-listed-as"></span> <button id="btn-rename" type="button">Change name</button></p>
     <form class="name-form" id="name-form" novalidate>
       <label class="visually-hidden" for="name-input">Your name for the leaderboard</label>
       <div class="name-row">
         <input id="name-input" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="Your name" aria-describedby="name-error">
-        <button id="name-submit" type="submit">Add to leaderboard</button>
+        <button id="name-submit" type="submit">Add my name</button>
       </div>
       <p class="name-error" id="name-error" role="alert"></p>
     </form>
-    <p class="win-added" id="win-added" role="status" hidden></p>
     <button class="win-share" id="btn-share" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
       <span id="share-label">Share my result</span>
@@ -273,7 +274,7 @@
   </div>
 </div>
 
-<script src="game.js?v=1.26.0"></script>
+<script src="game.js?v=1.27.0"></script>
 <!-- BODY-END -->
 </body>
 </html>

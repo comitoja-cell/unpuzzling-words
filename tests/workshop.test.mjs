@@ -138,3 +138,18 @@ test("if the database is down, the site still opens", async () => {
   const r = await s.raw("/puzzles.js");
   assert.equal(r.status, 200); assert.equal(await r.text(), ""); assert.equal(r.headers.get("cache-control"), "no-store");
 });
+
+test("every finish goes on the leaderboard, with or without a name, and the average matches the list", async () => {
+  const s = site(), d = await draft(1); await s.admin({ action: "save", puzzle: d }); await s.admin({ action: "release", id: id(1) });
+  const post = async (path, who, ms, name) => { const r = await s.call(path, { method: "POST", body: JSON.stringify({ puzzle: "farm-animals", player: id(who), ms, moves: d.board.solution, ...(name && { name }) }) }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+  const pickOf = ({ rank, best, name, average }) => [rank, best, name, average.count, average.ms];
+  assert.deepEqual(pickOf(await post("/finishes", 1, 600000)), [1, true, null, 1, 600000]);
+  assert.deepEqual(pickOf(await post("/finishes", 2, 800000)), [2, true, null, 2, 700000]); // shares and leaves without a name
+  assert.deepEqual(pickOf(await post("/scores", 1, 600000, "Ann")), [1, true, "Ann", 2, 700000]); // the same game, now with a name: still one row
+  assert.deepEqual(pickOf(await post("/finishes", 1, 900000)), [1, false, "Ann", 2, 700000]); // slower again: the best stays, and so does the name
+  assert.deepEqual(pickOf(await post("/finishes", 2, 400000)), [1, true, null, 2, 500000]); // faster again: the average follows the list
+  const { top, average } = (await s.call("/scores?puzzle=farm-animals")).body;
+  assert.deepEqual(top.map((x) => [x.rank, x.name, x.ms]), [[1, "No name", 400000], [2, "Ann", 600000]]);
+  assert.equal(average.ms, top.reduce((n, x) => n + x.ms, 0) / top.length);
+  assert.equal((await s.call("/scores", { method: "POST", body: JSON.stringify({ puzzle: "farm-animals", player: id(3), ms: 5e5, moves: d.board.solution, name: "" }) })).status, 422);
+});

@@ -366,7 +366,7 @@ kbd {
 .win-avg { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-variant-numeric: lining-nums tabular-nums; }
 .win-avg strong { display: block; color: var(--gold); font-size: 19px; font-weight: 600; }
 .win-avg span { display: block; margin-top: 2px; color: var(--text-dim); font-size: 16px; line-height: 1.4; white-space: pre-line; }
-.name-form { margin-top: 26px; }
+.name-form { margin-top: 14px; }
 .name-row { display: flex; padding: 4px; border: 2px solid var(--gold); border-radius: 999px; background: var(--tile); }
 .name-row:focus-within { box-shadow: 0 0 0 3px rgba(var(--gold-rgb), 0.35); }
 .name-row input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 0; background: transparent; font-size: 18px; outline: none; }
@@ -375,9 +375,13 @@ kbd {
 .name-row button:hover { background: var(--text); }
 .name-row button:disabled { opacity: 0.6; cursor: default; }
 .name-error { margin: 8px 0 0; min-height: 1.4em; white-space: pre-line; color: var(--gold); font-size: 16px; }
-.win-added { margin: 26px 0 8px; font-size: 19px; line-height: 1.4; font-variant-numeric: lining-nums; }
+.win-added { margin: 20px 0 0; font-size: 19px; line-height: 1.4; font-variant-numeric: lining-nums; }
 .win-added a { color: var(--gold); text-underline-offset: 3px; }
-.win-share { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 6px; padding: 0 20px; border: 2px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer; }
+.name-error:empty { min-height: 0; margin: 0; }
+.win-listed { margin: 4px 0 0; color: var(--text-dim); font-size: 17px; }
+.win-listed button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.win-listed button:hover { color: var(--gold); }
+.win-share { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 18px; padding: 0 20px; border: 2px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer; }
 .win-share:hover { border-color: var(--gold); color: var(--gold); }
 .win-share svg, .admire-share svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .win-share.done { border-color: var(--gold); color: var(--gold); }
@@ -564,4 +568,4 @@ kbd {
 
 /* test play from the Workshop: only the game itself */
 .testing .menu-button { visibility: hidden; width: 0; min-width: 0; padding: 0; margin: 0; }
-.testing .footer, .testing .name-form, .testing .win-added, .testing .win-share, .testing #admire-add, .testing #admire-share { display: none !important; }
+.testing .footer, .testing .name-form, .testing .win-added, .testing .win-listed, .testing .win-share, .testing #admire-add, .testing #admire-share { display: none !important; }

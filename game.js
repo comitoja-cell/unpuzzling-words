@@ -69,17 +69,17 @@
       if (API) return board.call(`/scores?puzzle=${encodeURIComponent(id)}&player=${playerId}`);
       return { top: board.local(id).slice(0, TOP).map((s, i) => ({ ...s, rank: i + 1, you: i === 0 })), average: null };
     },
-    // Counts a finished game toward the puzzle's averages, named or not. Returns the new average.
+    // Puts a finished game on the leaderboard, as "No name" until the player adds one. Returns { rank, best, name, top, average }.
     async finish(id, entry) {
-      if (!API) return null;
-      return (await board.call("/finishes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ puzzle: id, player: playerId, ...entry }) })).average;
+      if (!API) return board.add(id, { name: null, ...entry });
+      return board.call("/finishes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ puzzle: id, player: playerId, ...entry }) });
     },
     async add(id, entry) {
       if (API) return board.call("/scores", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ puzzle: id, player: playerId, ...entry }) });
-      const mine = { name: entry.name, ms: entry.ms, moves: entry.moves.length, at: Date.now() }, old = board.local(id)[0];
+      const old = board.local(id)[0], name = entry.name || (old && old.name) || "No name", mine = { name, ms: entry.ms, moves: entry.moves.length, at: Date.now() };
       const isBest = !old || mine.ms < old.ms || (mine.ms === old.ms && mine.moves <= old.moves);
       writeJSON("uw.board." + id, [isBest ? mine : { ...old, name: mine.name }]);
-      return { rank: 1, best: isBest };
+      return { rank: 1, best: isBest, name: name === "No name" ? null : name };
     }
   };
 
@@ -496,19 +496,42 @@
     try { localStorage.removeItem(gameKey()); } catch (e) { /* storage unavailable */ }
     renderTime();
     sound.win();
-    finished = { puzzle: theme.id, name: theme.name, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]), added: null, average: null };
-    $("name-input").value = readJSON("uw.name") || "";
+    finished = { puzzle: theme.id, name: theme.name, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]), placed: null, failed: false, average: null };
+    const known = readJSON("uw.name"), f = finished; // someone who gave a name before goes straight in under it
+    $("name-input").value = typeof known === "string" ? known : "";
     track("finish", theme.id, sinceReport());
     showWin(true);
     confetti();
-    const f = finished;
-    board.finish(f.puzzle, { ms: f.ms, moves: f.moves })
-      .then((a) => {
-        if (a && a.count >= 2) { averages[f.puzzle] = { average: a, at: Date.now() }; if (theme.id === f.puzzle) renderHudAverage(); }
-        if (finished === f) { f.average = a; renderAverage(); }
-      })
-      .catch(() => { /* the averages are a bonus: the win stands without them */ });
+    const entry = { ms: f.ms, moves: f.moves };
+    (known ? board.add(f.puzzle, { name: known, ...entry }).catch(() => board.finish(f.puzzle, entry)) : board.finish(f.puzzle, entry))
+      .then((r) => { if (!f.placed || !f.placed.name) placedAt(f, r); })
+      .catch(() => { f.failed = true; if (finished === f) renderPlace(); }); // adding a name tries again
   }
+  // The leaderboard's answer for a finish: its rank, the name it's under and the new average.
+  function placedAt(f, r) {
+    f.placed = r; f.failed = false;
+    lastResult = { puzzle: f.puzzle, ms: f.ms, ...r };
+    if (r.average) { f.average = r.average; averages[f.puzzle] = { average: r.average, at: Date.now() }; if (theme.id === f.puzzle) renderHudAverage(); }
+    if (finished !== f) return;
+    renderAverage(); renderPlace();
+    if (!$("admire-bar").hidden) admire();
+  }
+  // Under the time and moves: the rank, the name it's under, and the box to add or change the name.
+  function renderPlace(renaming = false) {
+    const p = finished.placed, line = $("win-added"); line.textContent = "";
+    if (p) {
+      const a = document.createElement("a");
+      a.href = "#leaderboard"; a.textContent = "View here";
+      a.addEventListener("click", (e) => { e.preventDefault(); showLeaderboard(finished.puzzle); });
+      line.append(p.rank <= TOP ? `Woohoo! You're number ${p.rank} on this puzzle's leaderboard. ` : `Woohoo! You're number ${p.rank} on this puzzle. The top ${TOP} make the leaderboard. `, a, ".");
+    } else line.textContent = finished.failed ? "We couldn't reach the leaderboard. Add your name to try again." : "Adding you to the leaderboard…";
+    $("win-listed").hidden = !p;
+    $("win-listed-as").textContent = p && p.name ? `You're listed as ${p.name}.` : "You're listed as \u201cNo name\u201d for now.";
+    $("btn-rename").hidden = !(p && p.name) || renaming;
+    $("name-form").hidden = !!(p && p.name) && !renaming;
+    $("name-submit").textContent = renaming ? "Save name" : "Add my name";
+  }
+
   // Each puzzle's average, for the Average row above the board. Fetched when a puzzle opens, at most every few minutes.
   const averages = {}; // id -> { average, at }
   function loadAverage(id) {
@@ -539,36 +562,26 @@
     $("win-average").textContent = averageLine(a);
   }
 
-  let finished = null; // the latest win: { puzzle, ms, moves, added }
-  // The win window. Its two choices lead to each other: Admire my work closes it and leaves a bar
-  // under the board to come back; adding a name keeps the window open, with Admire my work below.
+  let finished = null; // the latest win: { puzzle, name, ms, moves, placed, failed, average }
+  // The win window. Admire my work closes it and leaves a bar under the board to come back.
   function showWin(fresh) {
-    const added = finished.added;
     clearTimeout(shareTimer); $("share-label").textContent = "Share my result"; $("btn-share").classList.remove("done");
     $("win-name").textContent = finished.name;
     $("win-time").textContent = fmt(finished.ms);
     $("win-moves").textContent = `${finished.moves.length} move${finished.moves.length === 1 ? "" : "s"}`;
     renderAverage();
-    $("name-form").hidden = !!added; $("win-added").hidden = !added;
-    if (added) $("win-added").innerHTML = "";
-    if (added) {
-      const a = document.createElement("a");
-      a.href = "#leaderboard"; a.textContent = "View here";
-      a.addEventListener("click", (e) => { e.preventDefault(); showLeaderboard(finished.puzzle); });
-      $("win-added").append(added.rank <= TOP ? `Woohoo! You're number ${added.rank} on this puzzle's leaderboard. ` : `Woohoo! You're number ${added.rank} on this puzzle. The top ${TOP} make the leaderboard. `, a, ".");
-    }
+    renderPlace();
     $("name-error").textContent = ""; $("name-submit").disabled = false;
     $("admire-bar").hidden = true;
     $("win").hidden = false;
     // Desktop: put the cursor in the name box once the last keystroke is over. Phones: don't pop the keyboard.
-    if (!added && matchMedia("(hover: hover)").matches) setTimeout(() => { if (!$("win").hidden) $("name-input").focus(); }, fresh ? 500 : 0);
+    if (matchMedia("(hover: hover)").matches) setTimeout(() => { if (!$("win").hidden && !$("name-form").hidden) $("name-input").focus(); }, fresh ? 500 : 0);
   }
   function admire() {
     $("win").hidden = true;
     if (!finished) return;
-    const added = finished && finished.added;
     $("admire-text").textContent = `Unpuzzled in ${fmt(finished.ms)}`;
-    $("admire-add").textContent = added ? "See your result" : "Add to leaderboard";
+    $("admire-add").textContent = finished.placed && finished.placed.name ? "See your result" : "Add my name";
     $("admire-bar").hidden = false;
     $("admire-add").focus({ preventScroll: true });
   }
@@ -617,22 +630,17 @@
     e.preventDefault();
     const input = $("name-input"), btn = $("name-submit"), err = $("name-error"), f = finished;
     const name = input.value.replace(/\s+/g, " ").trim();
-    if (!name) { err.textContent = "Enter a name to add your time."; input.focus(); return; }
+    if (!name) { err.textContent = "Type a name first."; input.focus(); return; }
     if (!f || btn.disabled) return;
-    err.textContent = ""; btn.disabled = true; btn.textContent = "Adding…";
+    err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
     try {
       const r = await board.add(f.puzzle, { name, ms: f.ms, moves: f.moves });
       writeJSON("uw.name", name);
-      lastResult = { puzzle: f.puzzle, ms: f.ms, ...r };
-      if (r.average) f.average = r.average;
-      f.added = r;
-      // Only redraw if the player is still looking at this win (not admiring, not playing again).
-      if (finished === f && !$("win").hidden) showWin();
-      else if (finished === f && !$("admire-bar").hidden) admire();
+      placedAt(f, r);
     } catch (x) {
       err.textContent = x.shown ? x.message : "Couldn't reach the leaderboard. Check your connection and try again.";
     } finally {
-      btn.disabled = false; btn.textContent = "Add to leaderboard";
+      btn.disabled = false; btn.textContent = "Add my name";
     }
   }
 
@@ -874,6 +882,7 @@
   $("admire-share").addEventListener("click", shareResult);
   $("admire-add").addEventListener("click", () => showWin());
   $("name-form").addEventListener("submit", submitName);
+  $("btn-rename").addEventListener("click", () => { renderPlace(true); $("name-input").focus(); $("name-input").select(); });
   $("set-hints").addEventListener("change", (e) => { settings.hints = e.target.checked; saveSettings(); applyHints(); });
   $("btn-test-sound").addEventListener("click", () => {
     if (!settings.sound) { settings.sound = true; saveSettings(); applySound(); }
