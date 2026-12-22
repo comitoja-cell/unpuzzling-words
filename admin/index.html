@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Private admin page: stats and the Workshop. It holds nothing itself: everything comes from the score server after signing in. -->
+<title>Unpuzzling Words, Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2c1308">
+<link rel="icon" href="../logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=EB+Garamond:wght@400;500;600&display=swap">
+<style>
+:root { --brown: #2c1308; --card: #38190c; --line: #63421e; --gold: #d4a24c; --text: #f3e3c3; --dim: #c9ad80; --people: #c98f35; --total: #2f93cc; --line-admin: #63421e; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--brown); color: var(--text); font: 18px/1.4 "EB Garamond", Georgia, serif; font-variant-numeric: lining-nums tabular-nums; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top, 0px)) 20px 48px; }
+h1, h2 { margin: 0; font-family: Cinzel, Georgia, serif; font-weight: 900; color: var(--gold); line-height: 1.15; }
+h1 { font-size: clamp(24px, 4.4vw, 34px); }
+h2 { font-size: 20px; }
+p { margin: 0; }
+.dim { color: var(--dim); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pill { min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--gold); color: var(--brown); font-weight: 600; cursor: pointer; }
+.link { padding: 0; border: 0; background: none; color: var(--gold); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.gate { max-width: 380px; margin: 16vh auto 0; }
+.gate form { display: grid; gap: 12px; margin-top: 22px; }
+.pass { position: relative; }
+.pass .link { position: absolute; right: 8px; top: 3px; height: 40px; padding: 0 10px; text-decoration: none; }
+.gate .pass input { width: 100%; padding-right: 72px; }
+.gate input { height: 46px; padding: 0 16px; border: 2px solid var(--line); border-radius: 999px; background: transparent; }
+.error { min-height: 1.4em; color: #ffb4a2; }
+
+.title { position: relative; display: flex; align-items: center; gap: 6px; }
+.info-btn { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--gold); cursor: pointer; }
+.info-btn:hover, .info-btn[aria-expanded="true"] { background: var(--card); }
+.info-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.info { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: min(440px, calc(100vw - 28px)); padding: 18px 20px; border: 2px solid var(--gold); border-radius: 14px; background: var(--brown); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+.info dl { margin: 10px 0 0; }
+.info dt { margin-top: 10px; font-weight: 600; }
+.info dd { margin: 0; color: var(--dim); font-size: 17px; line-height: 1.35; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 16px; }
+.seg { display: inline-flex; padding: 2px; border: 2px solid var(--line); border-radius: 999px; }
+.seg button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--dim); cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--gold); color: var(--brown); font-weight: 600; }
+
+#numbers, #everyone { transition: opacity 0.15s; }
+.loading { opacity: 0.5; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { display: grid; align-content: start; gap: 1px; padding: 14px 16px; border: 2px solid transparent; border-radius: 14px; background: var(--card); text-align: left; cursor: pointer; }
+.tile:hover { border-color: var(--line); }
+.tile[aria-pressed="true"] { border-color: var(--gold); }
+.tile .name { font-weight: 600; }
+.tile .big { font-size: 40px; font-weight: 600; line-height: 1.1; color: var(--gold); font-variant-numeric: lining-nums; }
+.tile .big small { font-size: 18px; font-weight: 400; color: var(--dim); }
+.tile .note { font-size: 16px; line-height: 1.35; color: var(--dim); }
+.card { margin-top: 12px; padding: 18px 18px 16px; border-radius: 14px; background: var(--card); }
+.card > .dim { font-size: 16px; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; }
+.legend { display: flex; gap: 18px; font-size: 16px; }
+.legend span::before { content: ""; display: inline-block; width: 18px; height: 3px; margin-right: 7px; border-radius: 2px; vertical-align: middle; background: var(--c); }
+.plot { position: relative; margin-top: 10px; }
+.plot svg { display: block; width: 100%; height: 240px; overflow: visible; touch-action: pan-y; }
+.plot text { fill: var(--dim); font-size: 14px; }
+.tip { position: absolute; top: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--brown); font-size: 16px; line-height: 1.35; pointer-events: none; white-space: nowrap; }
+.tip b { font-weight: 600; }
+.tip div::before { content: ""; display: inline-block; width: 12px; height: 3px; margin-right: 7px; vertical-align: middle; background: var(--c); }
+details { margin-top: 8px; font-size: 16px; }
+summary { color: var(--gold); cursor: pointer; }
+.scroll { overflow-x: auto; }
+table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 17px; }
+th { padding: 6px 14px 6px 0; color: var(--dim); font-weight: 400; font-size: 16px; text-align: left; white-space: nowrap; vertical-align: bottom; }
+td { padding: 9px 14px 9px 0; border-top: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+td small { display: block; font-size: 15px; line-height: 1.25; color: var(--dim); }
+td b { font-weight: 600; }
+.level { display: inline-block; margin-left: 8px; padding: 0 9px; border-radius: 999px; color: #fff7e6; font-size: 14px; font-weight: 600; line-height: 20px; vertical-align: 1px; }
+.level[data-level="Easy"] { background: #3a7a3c; } .level[data-level="Medium"] { background: #b55400; } .level[data-level="Hard"] { background: #cb2c20; } .level[data-level="Extra hard"] { background: #86121a; }
+.pick { min-height: 40px; padding: 0 12px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); }
+.stops { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; max-width: 760px; margin-top: 14px; text-align: center; font-size: 16px; }
+.stops div { display: grid; grid-template-rows: 150px auto; }
+.stops span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.stops i { width: min(100%, 30px); border-radius: 4px 4px 0 0; background: var(--people); }
+.stops em { padding-top: 4px; border-top: 1px solid var(--line); color: var(--dim); font-style: normal; }
+.tabs { display: flex; gap: 22px; margin-top: 18px; border-bottom: 1px solid var(--line); }
+.tabs button { min-height: 44px; margin-bottom: -1px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--dim); font-size: 20px; cursor: pointer; }
+.tabs button[aria-selected="true"] { border-color: var(--gold); color: var(--text); font-weight: 600; }
+.more { margin-top: 14px; }
+.foot { display: grid; gap: 10px; margin-top: 26px; font-size: 16px; color: var(--dim); max-width: 74ch; }
+.foot label { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 18px; }
+.foot input { width: 20px; height: 20px; accent-color: var(--gold); }
+/* workshop */
+#workshop { margin-top: 26px; }
+.shelf-top, .bench-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.shelf-head { margin-top: 36px; }
+.shelf { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.shelf li { border-bottom: 1px solid var(--line); }
+.shelf li > p { padding: 16px 0; }
+.row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 12px 8px; border: 0; background: none; text-align: left; }
+button.row { cursor: pointer; } button.row:hover { background: var(--card); }
+.row strong { font-size: 21px; font-weight: 600; } .row small { display: block; font-size: 16px; color: var(--dim); }
+.duo { display: block; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 48px; align-items: start; margin-top: 22px; }
+.form { display: grid; gap: 34px; }
+.lab { display: block; margin: 0 0 8px; font: 600 20px/1.3 "EB Garamond", Georgia, serif; color: var(--text); }
+.field { width: 100%; height: 48px; padding: 0 16px; border: 2px solid var(--line); border-radius: 12px; background: transparent; }
+.field:focus { border-color: var(--gold); outline: none; } .field::placeholder { color: var(--dim); opacity: 0.8; }
+.big-field { height: 56px; font-size: 24px; }
+#w-error { min-height: 0; margin-top: 8px; } #w-error:empty { display: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; } .chips:empty { display: none; }
+.chips button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 12px 0 14px; border: 0; border-radius: 9px; background: var(--card); font: 700 16px/1 Cinzel, Georgia, serif; cursor: pointer; }
+.chips button:hover { background: var(--line); } .chips svg { width: 12px; height: 12px; fill: none; stroke: var(--dim); stroke-width: 2.4; stroke-linecap: round; }
+.tally { margin-top: 18px; font-size: 24px; } .tally b { font-weight: 600; color: var(--gold); }
+.scale { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.scale li { padding: 7px 12px 8px; border-radius: 10px; background: var(--card); color: var(--dim); line-height: 1.25; } .scale b { display: block; font-weight: 600; } .scale small { font-size: 15px; }
+.scale li[aria-current] { color: #fff7e6; } .scale li[aria-current][data-level="Easy"] { background: #3a7a3c; } .scale li[aria-current][data-level="Medium"] { background: #b55400; } .scale li[aria-current][data-level="Hard"] { background: #cb2c20; } .scale li[aria-current][data-level="Extra hard"] { background: #86121a; }
+.colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; color: var(--dim); }
+.swatch { display: flex; gap: 8px; margin-top: 4px; color: var(--text); }
+.swatch input[type="color"] { flex: none; width: 56px; height: 48px; padding: 0; border: 2px solid var(--line); border-radius: 12px; background: none; cursor: pointer; overflow: hidden; }
+.swatch input::-webkit-color-swatch-wrapper { padding: 0; } .swatch input::-webkit-color-swatch { border: 0; } .swatch input::-moz-color-swatch { border: 0; }
+.warn { margin-top: 12px; color: #ffb4a2; }
+#w-again { margin-top: 6px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-top: 26px; border-top: 1px solid var(--line); } .actions p { flex-basis: 100%; }
+.pill:disabled { opacity: 0.45; cursor: default; }
+.views { position: sticky; top: 20px; overflow: hidden; border: 1px solid var(--line-admin); border-radius: 18px; color: var(--text); }
+.v-home { display: grid; justify-items: center; padding: 28px 16px 26px; background: var(--gold); color: var(--brown); text-align: center; }
+.v-home svg { width: 58px; } .v-home strong { margin-top: 12px; font: 900 27px/1.1 Cinzel, Georgia, serif; } .v-home > span { margin-top: 5px; font-size: 16px; }
+.v-home div { display: flex; gap: 8px; margin-top: 16px; } .v-home i { min-width: 104px; padding: 6px 14px; border: 2px solid var(--brown); border-radius: 99px; font-size: 15px; font-style: normal; font-weight: 600; } .v-home i + i { background: var(--brown); color: var(--gold); }
+.v-game { padding: 18px 18px 22px; background: var(--brown); } .v-game p { display: flex; align-items: center; gap: 4px; min-height: 32px; } .v-game p strong { font: 900 22px/1.15 Cinzel, Georgia, serif; color: var(--gold); overflow-wrap: anywhere; }
+.v-game > div { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; margin-top: 10px; }
+.v-game ul { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; } .v-game li { padding: 4px 7px; border-radius: 5px; background: var(--tile); font: 700 11px/1.3 Cinzel, Georgia, serif; color: var(--text); } .v-game li:first-child { background: var(--gold); color: var(--brown); }
+.v-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-self: start; gap: 3px; padding: 7px; border: 1px solid var(--gold); border-radius: 11px; }
+.v-board i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 5px; background: var(--tile); color: var(--text); font: 700 15px/1 Cinzel, Georgia, serif; } .v-board i.gap { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+dialog { width: min(440px, calc(100vw - 32px)); padding: 26px 26px 22px; border: 2px solid var(--gold); border-radius: 18px; background: var(--brown); color: var(--text); } dialog::backdrop { background: rgba(0, 0, 0, 0.6); } dialog p { margin-top: 12px; } dialog .error:empty { display: none; }
+.ask-row { display: flex; justify-content: flex-end; align-items: center; gap: 22px; margin-top: 22px; }
+@media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); gap: 34px; } .views { position: static; } }
+@media (max-width: 520px) { .tabs { gap: 16px; } .tabs button { font-size: 18px; white-space: nowrap; } .scale { grid-template-columns: repeat(2, minmax(0, 1fr)); } .swatch input[type="color"] { width: 46px; } .swatch .field { padding: 0 10px; } .row { gap: 12px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .wrap { padding-left: 14px; padding-right: 14px; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 4px; font-size: 17px; } .tile { padding: 12px; } .tile .big { font-size: 30px; } .tile .big small { font-size: 16px; } .card { padding: 14px; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="gate" id="gate" hidden>
+    <h1>Unpuzzling Words, Admin</h1>
+    <form id="login">
+      <input type="text" name="username" value="stats" autocomplete="username" hidden>
+      <div class="pass">
+        <input id="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Password" placeholder="Password" required>
+        <button class="link" id="reveal" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+      </div>
+      <button class="pill" type="submit">Sign in</button>
+      <p class="error" id="gate-error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="page" hidden>
+    <div class="head">
+      <div class="title">
+        <h1>Unpuzzling Words, Admin</h1>
+        <button class="info-btn" id="info-btn" type="button" aria-label="How these numbers are counted" aria-expanded="false" aria-controls="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.2v.1"/></svg></button>
+        <div class="info" id="info" role="region" aria-label="How these numbers are counted" hidden>
+          <h2>How these are counted</h2>
+          <dl>
+            <dt>People</dt><dd>Counted by browser, so one person on a phone and a laptop counts as two.</dd>
+            <dt>Total</dt><dd>Every time it happened. Visits always show it. The other boxes show it when it's different from the number of people.</dd>
+            <dt>Visit</dt><dd>One trip to the site. Coming back after 30 minutes away is a new visit.</dd>
+            <dt>Game started</dt><dd>Counted on the first move.</dd>
+            <dt>Moves and time</dt><dd>Everything a person played, finished or not. The time leaves out pauses. They come in when someone leaves the page, finishes, or goes a minute without a move.</dd>
+            <dt>Players</dt><dd>Numbered in the order they first visited. There are no names because nobody logs in.</dd>
+            <dt>Where people stop</dt><dd>Leaves out anyone who played in the last hour.</dd>
+            <dt>Days</dt><dd>Midnight to midnight, New York time.</dd>
+          </dl>
+        </div>
+      </div>
+      <button class="link" id="signout" type="button">Sign out</button>
+    </div>
+    <p class="error" id="page-error" role="alert" hidden></p>
+    <div class="tabs" role="tablist" aria-label="Pages">
+      <button type="button" role="tab" id="tab-overview" aria-controls="numbers">Summary statistics</button>
+      <button type="button" role="tab" id="tab-players" aria-controls="everyone">Individual plays</button>
+      <button type="button" role="tab" id="tab-workshop" aria-controls="workshop">Workshop</button>
+    </div>
+    <div class="filters" id="filters">
+      <div class="seg" id="ranges" role="group" aria-label="Time range"></div>
+      <div class="seg" id="devices" role="group" aria-label="Device"></div>
+    </div>
+    <div id="numbers" role="tabpanel" aria-labelledby="tab-overview">
+      <div class="tiles" id="tiles" role="group" aria-label="Choose what the chart shows"></div>
+      <div class="card">
+        <div class="head"><h2 id="chart-title"></h2><p class="legend"><span style="--c:var(--people)">People</span><span style="--c:var(--total)">Total</span></p></div>
+        <div class="plot" id="plot"></div>
+        <details><summary>Show every day as a table</summary><div class="scroll"><table id="t-days"></table></div></details>
+      </div>
+      <div class="card"><h2>Puzzles</h2><div class="scroll"><table id="t-puzzles"></table></div></div>
+      <div class="card"><div class="head"><h2>Latest plays</h2><button class="link" id="see-all" type="button"></button></div><div class="scroll"><table id="t-players"></table></div></div>
+      <div class="card">
+        <div class="head"><h2>Where people stop</h2><select class="pick" id="stop-pick" aria-label="Puzzle"></select></div>
+        <p id="stop-note"></p>
+        <div class="stops" id="stops"></div>
+        <p class="dim" id="stop-axis">Most words spelled at once</p>
+      </div>
+      <div class="two">
+        <div class="card"><h2>Devices</h2><p class="dim" id="devices-note"></p><div class="scroll"><table id="t-devices"></table></div></div>
+        <div class="card"><h2>Where visitors come from</h2><div class="scroll"><table id="t-sources"></table></div></div>
+      </div>
+    </div>
+    <div id="everyone" role="tabpanel" aria-labelledby="tab-players" hidden>
+      <div class="card">
+        <div class="head"><h2>Individual plays</h2><p class="dim" id="all-note"></p></div>
+        <div class="scroll"><table id="t-all"></table></div>
+        <button class="pill more" id="all-more" type="button" hidden>Show more</button>
+      </div>
+    </div>
+    <div id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden>
+      <div id="shelf">
+        <div class="shelf-top"><h2>Drafts</h2><button class="pill" id="w-new" type="button">New unpuzzle</button></div>
+        <ul class="shelf" id="w-drafts"></ul>
+        <h2 class="shelf-head">Released</h2>
+        <ul class="shelf" id="w-released"></ul>
+      </div>
+      <div id="bench" hidden>
+        <div class="bench-top"><button class="link" id="w-back" type="button">Back to all unpuzzles</button><span class="dim" id="w-saved" role="status"></span></div>
+        <div class="bench">
+          <div class="form">
+            <section>
+              <label class="lab" for="w-name">Theme</label>
+              <input class="field big-field" id="w-name" type="text" maxlength="24" autocomplete="off" spellcheck="true" placeholder="Farm Animals">
+            </section>
+            <section>
+              <label class="lab" for="w-word">Words</label>
+              <input class="field" id="w-word" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type a word, then press Enter">
+              <p class="error" id="w-error" role="alert"></p>
+              <ul class="chips" id="w-chips"></ul>
+              <p class="tally" id="w-tally" role="status"></p>
+              <ol class="scale" id="w-scale"></ol>
+            </section>
+            <section>
+              <h3 class="lab">Colors</h3>
+              <div class="colors">
+                <label>Primary<span class="swatch"><input type="color" id="w-primary"><input class="field" type="text" id="w-primary-hex" maxlength="7" spellcheck="false" aria-label="Primary color code"></span></label>
+                <label>Secondary<span class="swatch"><input type="color" id="w-secondary"><input class="field" type="text" id="w-secondary-hex" maxlength="7" spellcheck="false" aria-label="Secondary color code"></span></label>
+              </div>
+              <p class="warn" id="w-contrast" hidden>These two are too close to read easily. <button class="link" id="w-fix" type="button">Fix it for me</button></p>
+            </section>
+            <section>
+              <h3 class="lab">Opening board</h3>
+              <p id="w-board" role="status"></p>
+              <button class="link" id="w-again" type="button" hidden>Make a different one</button>
+            </section>
+            <section class="actions">
+              <button class="pill" id="w-release" type="button">Release</button>
+              <button class="link" id="w-delete" type="button">Delete draft</button>
+              <p class="dim" id="w-todo"></p>
+            </section>
+          </div>
+          <div class="views" id="w-views" aria-label="How the site will look">
+            <div class="v-home">
+              <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="var(--brown)"/><rect x="54.5" y="12.5" width="33" height="33" rx="6.5" fill="none" stroke="var(--gold)" stroke-opacity=".45" stroke-width="3"/><g fill="var(--gold)"><rect x="11" y="11" width="36" height="36" rx="8"/><rect x="11" y="53" width="36" height="36" rx="8"/><rect x="53" y="53" width="36" height="36" rx="8"/></g><g fill="none" stroke="var(--brown)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 20v10a8 8 0 0 0 16 0V20"/><path d="M60 62l5 18 6-14 6 14 5-18"/></g></svg>
+              <strong>Unpuzzling Words</strong><span>Slide letters to spell words</span>
+              <div><i>Leaderboard</i><i>Play</i></div>
+            </div>
+            <div class="v-game">
+              <p><strong id="v-name"></strong><b class="level" id="v-level"></b></p>
+              <div><ul id="v-words"></ul><div class="v-board" id="v-board"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <dialog id="w-ask"><h2 id="w-ask-title"></h2><p id="w-ask-text"></p><p class="error" id="w-ask-error" role="alert"></p><div class="ask-row"><button class="link" id="w-ask-no" type="button"></button><button class="pill" id="w-ask-yes" type="button"></button></div></dialog>
+    </div>
+    <div class="foot" id="foot">
+      <label><input type="checkbox" id="nocount"> Don't count this browser</label>
+    </div>
+  </section>
+</main>
+<script src="../config.js"></script>
+<script src="../palette.js"></script>
+<script src="builder.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id), API = globalThis.UW_API || "";
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } } };
+  const METRICS = [["visit", "Visits"], ["start", "Games started"], ["finish", "Games completed"], ["share", "Shares"]];
+  const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
+  let token = store.get("uw.stats"), days = 0, device = "", metric = "visit", stopAt = null, data = null, call = 0;
+  let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : "overview", everyone = null; // everyone = { entries, players } so far
+
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const num = (n) => n.toLocaleString("en-US"), many = (n, one, more = one + "s") => `${num(n)} ${n === 1 ? one : more}`;
+  const pct = (a, b) => (b ? `${Math.min(100, Math.round((a / b) * 100))}%` : null);
+  const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const day = (d, opts = { month: "short", day: "numeric" }) => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+
+  async function ask(path, init = {}) {
+    let res, body;
+    try { res = await fetch(API + path, { ...init, signal: AbortSignal.timeout(15000) }); body = await res.json(); }
+    catch (e) { throw new Error("Couldn't reach the server. Check your connection and try again."); }
+    if (!res.ok) throw Object.assign(new Error(body.error || "Something went wrong. Try again."), { status: res.status });
+    return body;
+  }
+  function gate(message = "") { $("page").hidden = true; $("gate").hidden = false; $("gate-error").textContent = message; $("password").focus(); }
+  $("login").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("gate-error").textContent = "";
+    try {
+      token = (await ask("/stats/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: $("password").value }) })).token;
+      store.set("uw.stats", token); $("password").value = ""; reveal(false); load();
+    } catch (err) { $("gate-error").textContent = err.message; }
+  });
+  function reveal(on) {
+    const b = $("reveal"); $("password").type = on ? "text" : "password";
+    b.textContent = on ? "Hide" : "Show"; b.setAttribute("aria-label", on ? "Hide password" : "Show password"); b.setAttribute("aria-pressed", on);
+  }
+  $("reveal").addEventListener("click", () => { reveal($("password").type === "password"); $("password").focus(); });
+  function info(open) { $("info").hidden = !open; $("info-btn").setAttribute("aria-expanded", open); }
+  $("info-btn").addEventListener("click", () => info($("info").hidden));
+  document.addEventListener("click", (e) => { if (!e.target.closest(".title")) info(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("info").hidden) { info(false); $("info-btn").focus(); } });
+  $("signout").addEventListener("click", () => { token = null; store.set("uw.stats", null); gate(); });
+  $("nocount").checked = store.get("uw.nocount") === true;
+  $("nocount").addEventListener("change", (e) => store.set("uw.nocount", e.target.checked ? true : null));
+
+  let loadedAt = 0;
+  async function load(more = false) {
+    if (!token) return gate();
+    if (view === "workshop") return openWorkshop();
+    const mine = ++call, all = view === "players", box = $(all ? "everyone" : "numbers"); box.classList.add("loading");
+    try {
+      const skip = all && more && everyone ? everyone.players.length : 0;
+      const d = await ask(`/stats?days=${days}&device=${device}${all ? `&view=players&skip=${skip}` : ""}`, { headers: { authorization: "Bearer " + token } });
+      if (mine !== call) return;
+      $("gate").hidden = true; $("page").hidden = false; $("page-error").hidden = true;
+      if (all) { everyone = skip ? { ...d, players: everyone.players.concat(d.players) } : d; renderEveryone(); }
+      else { data = d; render(); }
+      loadedAt = Date.now();
+    } catch (err) {
+      if (mine !== call) return;
+      if (err.status === 401) { token = null; store.set("uw.stats", null); return gate(loadedAt ? err.message : ""); }
+      if (!loadedAt) return gate(err.message);
+      $("page-error").textContent = err.message; $("page-error").hidden = false;
+    } finally { box.classList.remove("loading"); }
+  }
+
+  function segments(box, options, value, choose) {
+    box.replaceChildren(...options.map(([v, label]) => { const b = el("button", { type: "button", textContent: label, onclick: () => choose(v) }); b.setAttribute("aria-pressed", v === value()); return b; }));
+  }
+  function controls() {
+    segments($("ranges"), RANGES, () => days, (v) => { days = v; controls(); load(); });
+    segments($("devices"), DEVICES, () => device, (v) => { device = v; controls(); load(); });
+  }
+
+  // The total only when it says something the number of people doesn't.
+  const cell = (d) => el("td", {}, el("b", { textContent: num(d.people) }), ...(d.total !== d.people ? [el("small", { textContent: `${num(d.total)} total` })] : []));
+  const table = (id, heads, rows, none) => $(id).replaceChildren(el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { scope: "col", textContent: h })))),
+    el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
+  const text = (s) => el("td", { textContent: s });
+  // One row per person and puzzle: the latest in Summary statistics, every one in Individual plays.
+  const playersTable = (id, rows) => table(id, ["Player", "Puzzle", "Moves", "Time", "Words", "Device", "Last played"], rows.map((r) => [
+    text(`Player ${num(r.number)}`), text(r.puzzle),
+    el("td", {}, el("b", { textContent: r.moves ? num(r.moves) : "Not in yet" }), ...(r.games > 1 ? [el("small", { textContent: `over ${num(r.games)} games` })] : [])),
+    text(r.moves ? clock(r.ms) : "Not in yet"),
+    text(r.finished ? `Finished all ${r.of}` : `Got to ${r.words} of ${r.of}`), text(DEVICES.find((x) => x[0] === r.device)[1]),
+    text(new Date(r.last).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))
+  ]), "Nobody has played in this range.");
+  function renderEveryone() {
+    const { entries, players } = everyone, left = entries - players.length;
+    playersTable("t-all", players);
+    $("all-note").textContent = !entries ? "" : left > 0 ? `Showing ${num(players.length)} of ${num(entries)}` : many(entries, "entry", "entries");
+    $("all-more").hidden = left <= 0;
+  }
+  const hash = (h) => { try { window.history.replaceState(null, "", h || location.pathname + location.search); } catch (e) { /* not allowed in a preview */ } };
+  function show(v) {
+    view = v; hash(v === "players" ? "#plays" : v === "workshop" ? "#workshop" : "");
+    if (v !== "workshop") closeDraft();
+    $("filters").hidden = $("foot").hidden = $("info-btn").hidden = v === "workshop"; info(false);
+    for (const [name, box] of [["overview", "numbers"], ["players", "everyone"], ["workshop", "workshop"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
+    load();
+  }
+  $("tab-overview").addEventListener("click", () => show("overview"));
+  $("tab-players").addEventListener("click", () => show("players"));
+  $("tab-workshop").addEventListener("click", () => { closeDraft(); show("workshop"); });
+  $("see-all").addEventListener("click", () => { show("players"); $("tab-players").focus(); });
+  $("all-more").addEventListener("click", () => load(true));
+
+  function render() {
+    const t = data.totals, b = data.before;
+    const rate = { visit: t.visit.people ? `${pct(data.returning, t.visit.people)} have come back on another day` : "", start: pct(t.start.people, t.visit.people) && `${pct(t.start.people, t.visit.people)} of visitors`, finish: pct(t.finish.people, t.start.people) && `${pct(t.finish.people, t.start.people)} of people who started`, share: pct(t.share.people, t.finish.people) && `${pct(t.share.people, t.finish.people)} of people who completed` };
+    const change = (k) => {
+      if (!b || !b[k].people) return "";
+      const c = Math.round((t[k].people / b[k].people - 1) * 100);
+      return c === 0 ? `Same as the ${days} days before` : `${c > 0 ? "▲ Up" : "▼ Down"} ${Math.abs(c)}% from the ${days} days before`;
+    };
+    $("tiles").replaceChildren(...METRICS.map(([k, label]) => {
+      const e = el("button", { type: "button", className: "tile", onclick: () => { metric = k; render(); $("tiles").children[METRICS.findIndex((m) => m[0] === k)].focus(); } },
+        el("span", { className: "name", textContent: label }), el("span", { className: "big" }, num(t[k].people), el("small", { textContent: `${k === "visit" ? " unique" : ""} ${t[k].people === 1 ? "person" : "people"}` })),
+        ...[k === "visit" ? many(t[k].total, "total visit") : t[k].total !== t[k].people && `${num(t[k].total)} in total`, rate[k], change(k)].filter(Boolean).map((x) => el("span", { className: "note", textContent: x })));
+      e.setAttribute("aria-pressed", k === metric); return e;
+    }));
+    $("chart-title").textContent = `${METRICS.find((m) => m[0] === metric)[1]} by day`;
+    chart();
+    const names = METRICS.map((m) => m[1]);
+    table("t-days", ["Day", ...names], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), ...METRICS.map(([k]) => cell(d[k]))]));
+    table("t-puzzles", ["Puzzle", "Plays", "Completed", "Completion rate", "Moves per person", "Time per person", "Shares", "Average first finish"], data.puzzles.map((p) => {
+      const name = el("td", {}, `${p.number}: ${p.name}`), level = el("span", { className: "level", textContent: p.level }); level.dataset.level = p.level; name.append(level);
+      return [name, cell(p.start), cell(p.finish), text(pct(p.finish.people, p.start.people) || "No plays yet"), text(p.each ? num(p.each.moves) : "None yet"), text(p.each ? clock(p.each.ms) : "None yet"), cell(p.share), p.average ? el("td", {}, clock(p.average.ms), el("small", { textContent: `${many(p.average.moves, "move")}, all time` })) : text("None yet")];
+    }));
+    playersTable("t-players", data.players);
+    $("see-all").textContent = `See all ${num(data.entries)}`; $("see-all").hidden = !data.entries;
+    stops();
+    const seen = data.devices.reduce((n, d) => n + d.visit.people, 0);
+    $("devices-note").textContent = device ? "Always shows every device." : "";
+    $("devices-note").hidden = !device;
+    table("t-devices", ["Device", "Visitors", "Started", "Completed", "Shared"], data.devices.map((d) => {
+      return [el("td", {}, DEVICES.find((x) => x[0] === d.device)[1], ...(seen ? [el("small", { textContent: `${pct(d.visit.people, seen)} of visitors` })] : [])), ...METRICS.map(([k]) => cell(d[k]))];
+    }));
+    table("t-sources", ["Source", "Visitors"], data.sources.map((s) => [text(s.source === "share" ? "Shared result" : s.source || "Typed in, texted or unknown"), cell(s)]), "No visits in this range.");
+  }
+
+  // People who played a puzzle but haven't finished it, by the most words they had at once.
+  function stops() {
+    const pick = $("stop-pick");
+    if (!data.puzzles.some((p) => p.number === stopAt)) stopAt = data.puzzles[0].number;
+    pick.replaceChildren(...data.puzzles.map((p) => el("option", { value: p.number, textContent: `${p.number}: ${p.name}`, selected: p.number === stopAt })));
+    pick.hidden = data.puzzles.length < 2;
+    pick.onchange = () => { stopAt = Number(pick.value); stops(); };
+    const p = data.puzzles.find((x) => x.number === stopAt), list = p.stopped.slice(0, -1), all = p.stopped.length - 1, n = list.reduce((a, b) => a + b, 0), most = Math.max(...list);
+    $("stops").hidden = $("stop-axis").hidden = !n;
+    if (!n) { $("stop-note").textContent = `Nobody has stopped partway through ${p.name} in this range.`; return; }
+    const half = Math.ceil(n / 2); let sum = 0; const mid = list.findIndex((c) => (sum += c) >= half);
+    $("stop-note").textContent = `${many(n, "person hasn't", "people haven't")} finished ${p.name}. ${mid ? `Half of them never got past ${mid} of its ${all} words.` : "At least half of them stopped before spelling a word."}`;
+    $("stops").replaceChildren(...list.map((c, i) => { const bar = el("i"); bar.style.height = `${(c / most) * 120}px`; const col = el("div", { title: `${many(c, "person", "people")} stopped at ${i} of ${all} words` }, el("span", {}, c ? num(c) : "", bar), el("em", { textContent: i })); return col; }));
+  }
+
+  /* ---------- the Workshop: drafts, the editor and releasing ---------- */
+  const B = globalThis.UW_BUILDER, P = globalThis.UW_PALETTE, FIRST_COLORS = { primary: "#d4a24c", secondary: "#2c1308" };
+  let puzzles = null, draft = null, building = 0, buildTimer = 0, saveTimer = 0, saving = Promise.resolve(), unsaved = false;
+  const workshop = async (body) => {
+    try { return await ask("/workshop", { method: body ? "POST" : "GET", headers: { authorization: "Bearer " + token, ...(body && { "content-type": "application/json" }) }, ...(body && { body: JSON.stringify(body) }) }); }
+    catch (err) { if (err.status === 401) { token = null; store.set("uw.stats", null); gate(err.message); } throw err; }
+  };
+  const when = (at) => new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const levelTag = (words) => { const l = B.levelOf(words), t = el("span", { className: "level", textContent: l }); t.dataset.level = l; return t; };
+  const duo = (p) => { const d = el("span", { className: "duo" }); d.style.setProperty("--a", p.primary); d.style.setProperty("--b", p.secondary); return d; };
+  const sizeText = (p) => `${many(p.words.length, "word")}, ${many(B.letters(p.words), "letter")}`;
+
+  async function openWorkshop() {
+    if (draft) return;
+    try {
+      puzzles = (await workshop()).puzzles;
+      $("gate").hidden = true; $("page").hidden = false; $("page-error").hidden = true; shelf();
+      const wanted = location.hash.split("/")[1], d = wanted && puzzles.find((p) => p.id === wanted && !p.released);
+      if (d) openDraft(d);
+    } catch (err) { if (err.status !== 401) { $("page").hidden = false; $("gate").hidden = true; $("page-error").textContent = err.message; $("page-error").hidden = false; } }
+  }
+  function shelf() {
+    $("shelf").hidden = false; $("bench").hidden = true;
+    const drafts = puzzles.filter((p) => !p.released).sort((a, b) => b.updated - a.updated), out = puzzles.filter((p) => p.released).sort((a, b) => b.released - a.released);
+    const row = (tag, p, props, title, line) => { const m = el("strong", { textContent: title }); return el("li", {}, el(tag, { className: "row", ...props }, duo(p), el("span", {}, m, el("small", { textContent: line })), p.words.length ? levelTag(p.words) : "")); };
+    $("w-drafts").replaceChildren(...(drafts.length ? drafts.map((p) => row("button", p, { type: "button", onclick: () => openDraft(p) }, p.name || "Untitled", `${p.words.length ? sizeText(p) : "No words yet"}. Saved ${when(p.updated)}`)) : [el("li", {}, el("p", { className: "dim", textContent: "No drafts yet. Start one with New unpuzzle." }))]));
+    $("w-released").replaceChildren(...out.map((p, i) => row("div", p, {}, `Puzzle ${out.length - i}: ${p.name}`, `${sizeText(p)}. Released ${new Date(p.released).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`)));
+  }
+  $("w-new").addEventListener("click", () => { openDraft({ id: crypto.randomUUID(), name: "", words: [], ...FIRST_COLORS, board: null, updated: 0, released: null }); $("w-name").focus(); });
+  $("w-back").addEventListener("click", () => { closeDraft(); shelf(); $("w-new").focus(); });
+
+  function openDraft(p) {
+    draft = p; hash("#workshop/" + p.id);
+    $("shelf").hidden = true; $("bench").hidden = false; $("w-saved").textContent = p.updated ? "Saved" : ""; $("w-error").textContent = ""; $("w-word").value = "";
+    $("w-name").value = p.name; for (const k of ["primary", "secondary"]) $(`w-${k}`).value = $(`w-${k}-hex`).value = p[k];
+    drawDraft(); if (!p.board) plan(0); window.scrollTo(0, 0);
+  }
+  function closeDraft() {
+    if (!draft) return;
+    if (unsaved) save(); // don't wait for the pause in typing
+    clearTimeout(buildTimer); building++; draft = null;
+    if (view === "workshop") hash("#workshop");
+  }
+  // Every change saves itself after a short pause. An untouched new draft is never saved.
+  function changed() {
+    unsaved = true; draft.updated = Date.now(); if (!puzzles.includes(draft)) puzzles.push(draft);
+    $("w-saved").textContent = "Saving…"; clearTimeout(saveTimer); saveTimer = setTimeout(save, 600); drawDraft();
+  }
+  function save() {
+    clearTimeout(saveTimer); const p = draft; if (!p) return saving; unsaved = false;
+    const copy = structuredClone(p);
+    return (saving = saving.catch(() => {}).then(() => workshop({ action: "save", puzzle: copy })).then(
+      () => { if (draft === p && !unsaved) $("w-saved").textContent = "Saved"; },
+      (err) => { if (draft === p && err.status !== 401) { unsaved = true; $("w-saved").textContent = "Not saved yet. Trying again…"; clearTimeout(saveTimer); saveTimer = setTimeout(save, 5000); } throw err; }
+    )).catch(() => {});
+  }
+
+  /* words */
+  function addWords(text) {
+    const problems = []; let added = 0;
+    for (const raw of text.split(/[\s,;]+/)) {
+      const { word, error } = B.readWord(raw, draft.words);
+      if (error) problems.push(error); else if (word) { draft.words.push(word); added++; }
+    }
+    $("w-error").textContent = problems.join(" ");
+    if (added) { draft.board = null; changed(); plan(); }
+    return problems.length === 0;
+  }
+  const enter = () => { const box = $("w-word"); if (draft && box.value.trim() && (addWords(box.value) || /[\s,;]/.test(box.value.trim()))) box.value = ""; };
+  $("w-word").addEventListener("keydown", (e) => { if (["Enter", ",", " "].includes(e.key) && !e.isComposing) { e.preventDefault(); enter(); } });
+  $("w-word").addEventListener("input", (e) => { $("w-error").textContent = ""; if (/[\s,;]/.test(e.target.value)) enter(); }); // phones, and pasting a list
+  $("w-word").addEventListener("blur", enter);
+  function removeWord(w) {
+    draft.words = draft.words.filter((x) => x !== w); draft.board = null; $("w-error").textContent = ""; changed(); plan(); $("w-word").focus();
+  }
+
+  /* theme and colors */
+  $("w-name").addEventListener("input", (e) => { draft.name = e.target.value.replace(/\s+/g, " ").trimStart(); changed(); });
+  for (const k of ["primary", "secondary"]) {
+    $(`w-${k}`).addEventListener("input", (e) => { draft[k] = $(`w-${k}-hex`).value = e.target.value; changed(); });
+    $(`w-${k}-hex`).addEventListener("input", (e) => { const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(e.target.value.trim()); if (m && (m[1].length === 6 || e.target.value.trim().length <= 4)) { const h = "#" + (m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1]).toLowerCase(); draft[k] = $(`w-${k}`).value = h; changed(); } });
+    $(`w-${k}-hex`).addEventListener("blur", (e) => { if (draft) e.target.value = draft[k]; });
+  }
+  $("w-fix").addEventListener("click", () => { Object.assign(draft, P.readable(draft.primary, draft.secondary)); for (const k of ["primary", "secondary"]) $(`w-${k}`).value = $(`w-${k}-hex`).value = draft[k]; changed(); });
+
+  /* the opening board: made by itself whenever the words change */
+  let boardState = "";
+  function plan(delay = 900) {
+    clearTimeout(buildTimer); const run = ++building, p = draft;
+    if (p.words.length < B.MIN_WORDS) { boardState = "few"; return drawDraft(); }
+    boardState = "building"; drawDraft();
+    buildTimer = setTimeout(async () => {
+      const board = await B.build(p.words, { seconds: 15, stop: () => run !== building });
+      if (run !== building || draft !== p) return;
+      boardState = board ? "" : "none"; p.board = board; board ? changed() : drawDraft();
+    }, delay);
+  }
+  $("w-again").addEventListener("click", () => plan(0));
+
+  const missing = () => [!draft.name.trim() && "add a theme", draft.words.length < B.MIN_WORDS && `add at least ${many(B.MIN_WORDS - draft.words.length, "more word")}`, P.contrast(draft.primary, draft.secondary) < P.NEEDED && "fix the colors",
+    draft.words.length >= B.MIN_WORDS && !draft.board && (boardState === "none" ? "change the words so they fit" : "wait for the opening board")].filter(Boolean);
+  function drawDraft() {
+    const d = draft, level = B.levelOf(d.words), n = B.letters(d.words);
+    $("w-chips").replaceChildren(...d.words.map((w) => { const b = el("button", { type: "button", onclick: () => removeWord(w) }); b.setAttribute("aria-label", `Remove ${w}`); b.innerHTML = `${w}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>`; return el("li", {}, b); }));
+    $("w-tally").replaceChildren(el("b", { textContent: num(n) }), ` ${n === 1 ? "letter" : "letters"} in `, el("b", { textContent: num(d.words.length) }), ` ${d.words.length === 1 ? "word" : "words"}`);
+    $("w-scale").replaceChildren(...B.LEVELS.map((l) => { const li = el("li", {}, el("b", { textContent: l.name }), el("small", { textContent: !l.from ? `Up to ${l.to} letters` : l.to === Infinity ? `${l.from} or more` : `${l.from} to ${l.to}` })); li.dataset.level = l.name; if (d.words.length && l.name === level) li.setAttribute("aria-current", "true"); return li; }));
+    $("w-contrast").hidden = P.contrast(d.primary, d.secondary) >= P.NEEDED;
+    $("w-board").textContent = d.board ? "Ready. It has all 60 tiles, and it can be solved."
+      : boardState === "building" ? "Making a board that fits every word…"
+      : boardState === "none" ? "These words don't fit on the board together. Try removing one, or swapping a long word for a shorter one."
+      : `Makes itself once you have ${B.MIN_WORDS} words.`;
+    $("w-again").hidden = !d.board;
+    const todo = missing(); $("w-release").disabled = todo.length > 0;
+    $("w-todo").textContent = todo.length ? `Before you can release it: ${todo.length > 1 ? todo.slice(0, -1).join(", ") + " and " + todo.at(-1) : todo[0]}.` : "";
+    // the two mini screens
+    for (const [k, v] of Object.entries(P.palette(d.primary, d.secondary))) $("w-views").style.setProperty(k, v);
+    $("v-name").textContent = d.name.trim() || "Your theme"; $("v-level").textContent = level; $("v-level").dataset.level = level; $("v-level").hidden = !d.words.length;
+    $("v-words").replaceChildren(...d.words.slice().sort().map((w) => el("li", { textContent: w })));
+    $("v-board").replaceChildren(...[...(d.board ? d.board.start : " ".repeat(64))].map((c) => el("i", { className: c === "." ? "gap" : "", textContent: c === "." ? "" : c })));
+  }
+
+  /* release and delete, each behind a question */
+  let onYes = null;
+  function confirmBox(title, text, yes, no, action) {
+    $("w-ask-title").textContent = title; $("w-ask-text").textContent = text; $("w-ask-yes").textContent = yes; $("w-ask-no").textContent = no; $("w-ask-error").textContent = ""; onYes = action; $("w-ask").showModal();
+  }
+  $("w-ask-no").addEventListener("click", () => $("w-ask").close());
+  $("w-ask-yes").addEventListener("click", async () => {
+    $("w-ask-yes").disabled = true;
+    try { await onYes(); $("w-ask").close(); closeDraft(); shelf(); } catch (err) { $("w-ask-error").textContent = err.message; } finally { $("w-ask-yes").disabled = false; }
+  });
+  $("w-release").addEventListener("click", () => {
+    const p = draft, n = puzzles.filter((x) => x.released).length + 1;
+    confirmBox(`Release ${p.name.trim()}?`, `It becomes Puzzle ${n}. Play opens it for everyone, and the whole site switches to its colors. You can't change its words or board after that.`, "Release it", "Not yet", async () => {
+      await save(); const { puzzle } = await workshop({ action: "release", id: p.id }); puzzles = puzzles.filter((x) => x !== p).concat(puzzle);
+    });
+  });
+  $("w-delete").addEventListener("click", () => {
+    const p = draft;
+    confirmBox(`Delete ${p.name.trim() || "this draft"}?`, "This can't be undone.", "Delete it", "Keep it", async () => {
+      clearTimeout(saveTimer); unsaved = false; await saving; await workshop({ action: "delete", id: p.id }); puzzles = puzzles.filter((x) => x !== p);
+    });
+  });
+
+  /* ---------- the trend: two lines, a crosshair and one tooltip ---------- */
+  const NS = "http://www.w3.org/2000/svg", svgEl = (tag, a = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
+  function chart() {
+    const box = $("plot"), list = data.days.map((d) => ({ day: d.day, ...d[metric] }));
+    const W = Math.max(280, box.clientWidth), H = 240, L = 40, R = 14, T = 12, B = 28, n = list.length;
+    const top = Math.max(4, ...list.map((d) => d.total)), pow = 10 ** Math.floor(Math.log10(top / 4)), step = Math.max(1, [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s * 4 >= top && Number.isInteger(s)) || pow * 10), max = step * Math.ceil(top / step);
+    const x = (i) => (n === 1 ? (L + W - R) / 2 : L + (i / (n - 1)) * (W - L - R)), y = (v) => T + (1 - v / max) * (H - T - B);
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", tabindex: 0, "aria-label": `${$("chart-title").textContent}. Use the left and right arrow keys to read each day, or open the table below.` });
+    for (let v = 0; v <= max; v += step) svg.append(svgEl("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "#63421e", "stroke-opacity": v ? 0.55 : 1 }), svgEl("text", { x: L - 8, y: y(v) + 5, "text-anchor": "end" }, num(v)));
+    const every = Math.max(1, Math.ceil((n - 1) / Math.max(1, Math.floor((W - L - R) / 76))));
+    for (let i = n - 1; i >= 0; i -= every) if (n === 1 || x(i) - L > 24 || i === 0) svg.append(svgEl("text", { x: x(i), y: H - 6, "text-anchor": n > 1 && i === n - 1 ? "end" : n > 1 && i === 0 ? "start" : "middle" }, day(list[i].day)));
+    for (const [k, c] of [["total", "#2f93cc"], ["people", "#c98f35"]]) {
+      if (n > 1) svg.append(svgEl("polyline", { points: list.map((d, i) => `${x(i)},${y(d[k])}`).join(" "), fill: "none", stroke: c, "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      svg.append(svgEl("circle", { cx: x(n - 1), cy: y(list[n - 1][k]), r: 4.5, fill: c, stroke: "#38190c", "stroke-width": 2 }));
+    }
+    const hair = svgEl("line", { y1: T, y2: H - B, stroke: "#c9ad80", "stroke-opacity": 0.7 }), dots = ["total", "people"].map((k) => svgEl("circle", { r: 5, fill: k === "total" ? "#2f93cc" : "#c98f35", stroke: "#38190c", "stroke-width": 2 }));
+    const tip = el("div", { className: "tip", hidden: true }), show = [hair, ...dots]; show.forEach((e) => { e.style.display = "none"; }); svg.append(...show);
+    let at = n - 1;
+    const point = (i) => {
+      at = Math.max(0, Math.min(n - 1, i)); const d = list[at], X = x(at);
+      show.forEach((e) => { e.style.display = ""; }); hair.setAttribute("x1", X); hair.setAttribute("x2", X);
+      ["total", "people"].forEach((k, j) => { dots[j].setAttribute("cx", X); dots[j].setAttribute("cy", y(d[k])); });
+      const row = (c, v, label) => { const r = el("div", {}, el("b", { textContent: num(v) }), ` ${label}`); r.style.setProperty("--c", c); return r; };
+      tip.replaceChildren(day(d.day, { weekday: "long", month: "short", day: "numeric" }), row("var(--people)", d.people, d.people === 1 ? "person" : "people"), row("var(--total)", d.total, "in total"));
+      tip.hidden = false; const w = tip.offsetWidth; tip.style.left = `${Math.max(0, Math.min(W - w, X + 14 + w > W ? X - w - 14 : X + 14))}px`;
+    };
+    const hide = () => { tip.hidden = true; show.forEach((e) => { e.style.display = "none"; }); };
+    const move = (e) => { const r = svg.getBoundingClientRect(); point(n === 1 ? 0 : Math.round(((e.clientX - r.left) * (W / r.width) - L) / (W - L - R) * (n - 1))); };
+    svg.addEventListener("pointermove", move); svg.addEventListener("pointerdown", move); svg.addEventListener("pointerleave", hide);
+    svg.addEventListener("focus", () => { if (svg.matches(":focus-visible")) point(at); }); svg.addEventListener("blur", hide);
+    svg.addEventListener("keydown", (e) => { const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (by) { e.preventDefault(); point(at + by); } });
+    box.replaceChildren(svg, tip);
+  }
+  let width = 0;
+  new ResizeObserver(() => { const w = $("plot").clientWidth; if (data && w && w !== width) { width = w; chart(); } }).observe($("plot"));
+  // Left open overnight, it catches up when you look at it again.
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && unsaved) save(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && loadedAt && Date.now() - loadedAt > 5 * 60000) load(); });
+  controls(); show(view);
+})();
+</script>
+</body>
+</html>
