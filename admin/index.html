@@ -82,10 +82,11 @@ td b { font-weight: 600; }
 .level { display: inline-block; margin-left: 8px; padding: 0 9px; border-radius: 999px; color: #fff7e6; font-size: 14px; font-weight: 600; line-height: 20px; vertical-align: 1px; }
 .level[data-level="Easy"] { background: #3a7a3c; } .level[data-level="Medium"] { background: #b55400; } .level[data-level="Hard"] { background: #cb2c20; } .level[data-level="Extra hard"] { background: #86121a; }
 .pick { min-height: 40px; padding: 0 12px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); }
-.stops { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; max-width: 760px; margin-top: 14px; text-align: center; font-size: 16px; }
+.stops { display: grid; gap: 4px; max-width: 760px; margin-top: 14px; text-align: center; font-size: 16px; }
 .stops div { display: grid; grid-template-rows: 150px auto; }
 .stops span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .stops i { width: min(100%, 30px); border-radius: 4px 4px 0 0; background: var(--people); }
+.stops i.done { background: #57a65a; }
 .stops em { padding-top: 4px; border-top: 1px solid var(--line); color: var(--dim); font-style: normal; }
 .tabs { display: flex; gap: 22px; margin-top: 18px; border-bottom: 1px solid var(--line); }
 .tabs button { min-height: 44px; margin-bottom: -1px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--dim); font-size: 20px; cursor: pointer; }
@@ -183,9 +184,9 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <dt>Visit</dt><dd>One trip to the site. Coming back after 30 minutes away is a new visit.</dd>
             <dt>Game started</dt><dd>Counted on the first move.</dd>
             <dt>Moves and time</dt><dd>Everything a person played, finished or not. The time leaves out pauses. They come in when someone leaves the page, finishes, or goes a minute without a move.</dd>
-            <dt>Individual plays</dt><dd>One row for each game. Someone who starts over gets a new row, and someone who comes back to an unfinished game stays on the same one.</dd>
+            <dt>Individual plays</dt><dd>One row for each game. Starting over makes a new row on the next move, and someone who comes back to an unfinished game stays on the same one.</dd>
             <dt>Players</dt><dd>Numbered in the order they first visited. There are no names because nobody logs in.</dd>
-            <dt>Where people stop</dt><dd>Leaves out anyone who played in the last hour.</dd>
+            <dt>Where people stop</dt><dd>Everyone who made a move, counted once at their furthest: the most words they had spelled at one time, or Finished. People who only looked aren't in it.</dd>
             <dt>Days</dt><dd>Midnight to midnight, New York time.</dd>
           </dl>
         </div>
@@ -429,12 +430,15 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     pick.replaceChildren(...data.puzzles.map((p) => el("option", { value: p.number, textContent: `${p.number}: ${p.name}`, selected: p.number === stopAt })));
     pick.hidden = data.puzzles.length < 2;
     pick.onchange = () => { stopAt = Number(pick.value); stops(); };
-    const p = data.puzzles.find((x) => x.number === stopAt), list = p.stopped.slice(0, -1), all = p.stopped.length - 1, n = list.reduce((a, b) => a + b, 0), most = Math.max(...list);
+    const p = data.puzzles.find((x) => x.number === stopAt), list = p.stopped, all = list.length - 1, n = list.reduce((a, b) => a + b, 0), most = Math.max(...list);
     $("stops").hidden = $("stop-axis").hidden = !n;
-    if (!n) { $("stop-note").textContent = `Nobody has stopped partway through ${p.name} in this range.`; return; }
-    const half = Math.ceil(n / 2); let sum = 0; const mid = list.findIndex((c) => (sum += c) >= half);
-    $("stop-note").textContent = `${many(n, "person hasn't", "people haven't")} finished ${p.name}. ${mid ? `Half of them never got past ${mid} of its ${all} words.` : "At least half of them stopped before spelling a word."}`;
-    $("stops").replaceChildren(...list.map((c, i) => { const bar = el("i"); bar.style.height = `${(c / most) * 120}px`; const col = el("div", { title: `${many(c, "person", "people")} stopped at ${i} of ${all} words` }, el("span", {}, c ? num(c) : "", bar), el("em", { textContent: i })); return col; }));
+    $("stop-note").textContent = n ? `${many(n, "person", "people")} played ${p.name}, and ${list[all] ? num(list[all]) : "nobody"} finished.` : `Nobody played ${p.name} in this range.`;
+    if (!n) return;
+    $("stops").style.gridTemplateColumns = `repeat(${all}, minmax(0, 1fr)) minmax(62px, 1.3fr)`;
+    $("stops").replaceChildren(...list.map((c, i) => {
+      const done = i === all, bar = el("i", { className: done ? "done" : "" }); bar.style.height = `${(c / most) * 120}px`;
+      return el("div", { title: done ? `${many(c, "person", "people")} finished` : `${many(c, "person", "people")} got to ${i} of ${all} words` }, el("span", {}, c ? num(c) : "", bar), el("em", { textContent: done ? "Finished" : i }));
+    }));
   }
 
   /* ---------- the Workshop: drafts, the editor and releasing ---------- */

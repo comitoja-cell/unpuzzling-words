@@ -96,10 +96,10 @@ export async function stats(url, req, env, out, now = Date.now()) {
     q(`SELECT COUNT(*) AS people FROM (SELECT player FROM events WHERE kind = 'visit' AND ${only} GROUP BY player HAVING MAX(day) >= ?1 AND COUNT(DISTINCT day) > 1)`, from, device),
     q("SELECT MIN(day) AS day FROM events"),
     q("SELECT puzzle, COUNT(*) AS count, AVG(ms) AS ms, AVG(moves) AS moves FROM finishes GROUP BY puzzle"),
-    // People who played but haven't finished, by the most words they've had at once. Skips anyone active in the last hour.
-    q(`SELECT puzzle, words, COUNT(*) AS people FROM (SELECT puzzle, player, MAX(words) AS words FROM events
+    // Everyone who played, once each, at their furthest: finished (-1), or the most words they've had at once.
+    q(`SELECT puzzle, words, COUNT(*) AS people FROM (SELECT puzzle, player, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words FROM events
          WHERE day >= ?1 AND ${only} AND kind IN ('start', 'progress', 'finish')
-         GROUP BY puzzle, player HAVING SUM(kind = 'finish') = 0 AND MAX(at) < ?3) GROUP BY puzzle, words`, from, device, now - 36e5),
+         GROUP BY puzzle, player) GROUP BY puzzle, words`, from, device),
     q(`SELECT puzzle, SUM(moves) AS moves, SUM(ms) AS ms, COUNT(DISTINCT player) AS people FROM events WHERE day >= ?1 AND ${only} AND moves > 0 GROUP BY puzzle`, from, device),
     playersFrom(env, from, device, 0, RECENT)
   ])).map((r) => r.results);
@@ -114,8 +114,8 @@ export async function stats(url, req, env, out, now = Date.now()) {
     devices: DEVICES.map((d) => ({ device: d, ...pick(devices.filter((r) => r.device === d)) })),
     puzzles: out.map((t, i) => {
       const a = averages.find((r) => r.puzzle === t.id);
-      const stopped = Array(t.words.length + 1).fill(0);
-      stops.forEach((r) => { if (r.puzzle === t.id && r.words <= t.words.length) stopped[r.words] = r.people; });
+      const all = t.words.length, stopped = Array(all + 1).fill(0); // the last one is finishers
+      stops.forEach((r) => { if (r.puzzle === t.id) stopped[r.words < 0 ? all : Math.min(r.words, all - 1)] += r.people; });
       const m = effort.find((r) => r.puzzle === t.id);
       return { number: i + 1, name: t.name, stopped, each: m ? { moves: Math.round(m.moves / m.people), ms: Math.round(m.ms / m.people) } : null, level: globalThis.UW_LEVEL(t), ...pick(puzzles.filter((r) => r.puzzle === t.id)), average: a ? { ms: Math.round(a.ms), moves: Math.round(a.moves) } : null };
     }).reverse(),
