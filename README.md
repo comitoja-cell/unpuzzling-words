@@ -14,7 +14,7 @@ leaderboard is a small Cloudflare Worker with a D1 (SQLite) database.
 | `styles.css` | All styling. Colors and fonts are tokens in `:root` at the top |
 | `game.js` | Game logic: board, moves, undo, word detection, timer, saving, screens, keys, sound |
 | `themes.js` | The first puzzle, Coffee, and how levels work. Shared by the game and the server |
-| `palette.js` | The 30 colors, and every shade worked out from a puzzle's two |
+| `palette.js` | The 50 colors, and every shade worked out from a puzzle's two |
 | `latest.js` | Adds the puzzles released from the Workshop, and paints the page in the newest one's colors |
 | `admin/` | The private admin page: stats and the Workshop; `builder.js` makes the boards |
 | `config.js` | The score server's address. Empty = scores stay in the browser (handy offline) |
@@ -57,7 +57,7 @@ to that puzzle.
 ## Adding a puzzle
 
 Sign in at https://unpuzzlingwords.com/admin, open the Workshop tab, and start a new unpuzzle: a theme, words
-(3 to 8 letters, at least 45 letters in all) and two of the 30 colors. The board makes itself
+(3 to 8 letters, at least 45 letters in all) and two of the 50 colors. The board makes itself
 (`admin/builder.js`): it finds a layout where every word fits, picks 60 tiles that are short the right number of
 letters for the level, then slides tiles at random from that layout, so the board can always be solved. Test play
 opens the real game with only that draft in it; nothing is saved or counted. Release puts it live within about a

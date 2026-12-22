@@ -39,8 +39,8 @@ test("levels and word rules follow the guide", () => {
   assert.ok(B.readWord("cow", ["COW"]).error);
 });
 
-test("30 colors, each with something it works with, and every suggested fix works", () => {
-  assert.equal(P.COLORS.length, 30); assert.equal(new Set(P.COLORS.map((c) => c.name)).size, 30);
+test("50 colors, each with something it works with, and every suggested fix works", () => {
+  assert.equal(P.COLORS.length, 50); assert.equal(new Set(P.COLORS.map((c) => c.name)).size, 50);
   for (const a of P.COLORS) { assert.ok(P.COLORS.some((b) => P.works(a.code, b.code)), a.name); for (const b of P.COLORS) assert.ok(P.works(a.code, P.fix(a.code, b.code))); }
 });
 

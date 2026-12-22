@@ -127,7 +127,7 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 .slots { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
 .slots button { display: flex; align-items: center; gap: 9px; min-height: 40px; margin-bottom: -1px; padding: 0 0 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); cursor: pointer; } .slots button[aria-pressed="true"] { border-color: var(--gold); color: var(--text); }
 .slots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.35); } .slots b { font-weight: 600; }
-.paints { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 12px 0; margin-top: 16px; }
+.paints { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 11px 0; margin-top: 16px; }
 .paints button { display: grid; justify-items: center; gap: 5px; padding: 2px 0; border: 0; background: none; color: var(--dim); font-size: 13.5px; line-height: 1.1; cursor: pointer; }
 .paints i { position: relative; width: 28px; height: 28px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.22); transition: transform 0.12s; } .paints button:hover i { transform: scale(1.12); }
 .paints button[aria-pressed="true"] { color: var(--text); font-weight: 600; } .paints button[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--brown), 0 0 0 4px var(--gold); }
@@ -150,7 +150,7 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border: 1px solid var(--gold); border-radius: 16px; font-size: 17px; background: var(--brown); color: var(--text); } dialog::backdrop { background: rgba(0, 0, 0, 0.6); } dialog p { margin-top: 12px; } dialog .error:empty { display: none; }
 .ask-row { display: flex; justify-content: flex-end; align-items: center; gap: 22px; margin-top: 22px; }
 @media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); gap: 36px; } .views { position: static; } }
-@media (max-width: 520px) { .tabs { gap: 16px; } .tabs button { font-size: 18px; white-space: nowrap; } .theme { font-size: 27px; } .paints { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 0; } .scale { grid-template-columns: repeat(4, minmax(0, 1fr)); } .scale li { font-size: 14px; } .scale small { font-size: 13px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
+@media (max-width: 520px) { .tabs { gap: 16px; } .tabs button { font-size: 18px; white-space: nowrap; } .theme { font-size: 27px; } .paints { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 0; } .scale { grid-template-columns: repeat(4, minmax(0, 1fr)); } .scale li { font-size: 14px; } .scale small { font-size: 13px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
 @media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .wrap { padding-left: 14px; padding-right: 14px; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 4px; font-size: 17px; } .tile { padding: 12px; } .tile .big { font-size: 30px; } .tile .big small { font-size: 16px; } .card { padding: 14px; } }
 </style>
@@ -522,7 +522,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
 
   /* theme and colors */
   $("w-name").addEventListener("input", (e) => { draft.name = e.target.value.replace(/\s+/g, " ").trimStart(); changed(); });
-  // Two slots, one set of 30 colors. Whichever slot is open, colors that don't read well with the other one are faded.
+  // Two slots, one set of 50 colors. Whichever slot is open, colors that don't read well with the other one are faded.
   let slot = "primary";
   const other = () => (slot === "primary" ? "secondary" : "primary"), nameOf = (code) => P.nearest(code).name;
   for (const k of ["primary", "secondary"]) $(`w-slot-${k}`).addEventListener("click", () => { slot = k; drawColors(); });

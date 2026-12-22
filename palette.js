@@ -18,14 +18,14 @@
       "--text": text, "--text-dim": mix(mix(secondary, primary, 0.78), text, 0.35)
     };
   }
-  // The 30 colors a puzzle can pick from: 15 bright, 15 deep. Released puzzles store the codes, so changing one here never repaints them.
+  // The 50 colors a puzzle can pick from. Each column is one family, so the Workshop shows them in rows of 10:
+  // light, plain, dark, then more light and more deep. Released puzzles store the codes, so changing one here never repaints them.
   const COLORS = [
-    ["Cream", "#f6ead0"], ["Butter", "#f7dc83"], ["Gold", "#d4a24c"], ["Marigold", "#f2a71b"], ["Tangerine", "#f58a3c"],
-    ["Coral", "#f4796b"], ["Blush", "#f3b6b8"], ["Bubblegum", "#ee84b5"], ["Lilac", "#c4a5e6"], ["Periwinkle", "#97a9f0"],
-    ["Sky", "#86c5ee"], ["Aqua", "#6fd3cf"], ["Mint", "#a3e0bd"], ["Lime", "#b5d84b"], ["Silver", "#c9ced6"],
-    ["Cherry", "#9b1422"], ["Rust", "#7d3110"], ["Chestnut", "#55290f"], ["Espresso", "#2c1308"], ["Olive", "#474d14"],
-    ["Forest", "#1d4428"], ["Pine", "#0f3a36"], ["Teal", "#0c5660"], ["Ocean", "#0f4c81"], ["Navy", "#142a55"],
-    ["Midnight", "#12152b"], ["Indigo", "#33277a"], ["Plum", "#4f1d52"], ["Burgundy", "#5e1227"], ["Charcoal", "#2b2e33"]
+    ["Light red", "#ff9d96"], ["Light orange", "#ffbe85"], ["Light yellow", "#fff0a3"], ["Light green", "#a5dfa0"], ["Light teal", "#93dcd4"], ["Light blue", "#a3cdfa"], ["Light purple", "#cdb4f5"], ["Light pink", "#ffc7da"], ["Tan", "#d8b98f"], ["White", "#ffffff"],
+    ["Red", "#c9181f"], ["Orange", "#f5811f"], ["Yellow", "#ffd429"], ["Green", "#18702f"], ["Teal", "#0a6a6c"], ["Blue", "#1c5fd4"], ["Purple", "#7434bd"], ["Pink", "#f26ba5"], ["Brown", "#7d4a22"], ["Gray", "#5a5f66"],
+    ["Dark red", "#8f1218"], ["Dark orange", "#a84300"], ["Mustard", "#c99a12"], ["Dark green", "#11532a"], ["Dark teal", "#0a4b4e"], ["Dark blue", "#123a8c"], ["Dark purple", "#46207d"], ["Dark pink", "#b01f64"], ["Dark brown", "#4a2a12"], ["Black", "#000000"],
+    ["Coral", "#f9766a"], ["Peach", "#ffd3b0"], ["Gold", "#d4a24c"], ["Lime", "#b3dc3c"], ["Mint", "#bff0d4"], ["Sky", "#63bdf2"], ["Lavender", "#e2d6fb"], ["Magenta", "#bd1f92"], ["Cream", "#f7ecd2"], ["Silver", "#c6cbd2"],
+    ["Maroon", "#5c0f1c"], ["Rust", "#74300f"], ["Olive", "#4c5216"], ["Forest", "#0f3a20"], ["Aqua", "#4fd6d6"], ["Navy", "#10244f"], ["Indigo", "#2b2272"], ["Plum", "#4f1742"], ["Espresso", "#2c1308"], ["Charcoal", "#2b2e33"]
   ].map(([name, code]) => ({ name, code }));
   const works = (a, b) => contrast(a, b) >= NEEDED;
   const apart = (a, b) => { const A = parse(a), B = parse(b); return Math.hypot(...A.map((x, i) => x - B[i])); };
