@@ -156,7 +156,7 @@ test("the full list pages through every player exactly once", async () => {
 
 test("each play shows the latest place it was played from, and nothing finer than a city", async () => {
   const s = site();
-  const from = async (who, kind, cf) => { const r = new Request("https://x/events", { method: "POST", headers: { "cf-connecting-ip": "203.0.113.9" }, body: JSON.stringify({ kind, player: `00000000-0000-4000-8000-00000000000${who}`, device: "phone", puzzle: "coffee", moves: 5, ms: 5000 }) }); Object.defineProperty(r, "cf", { value: cf }); assert.equal((await worker.fetch(r, s.env)).status, 204); await new Promise((ok) => setTimeout(ok, 3)); };
+  const from = async (who, kind, cf) => { const r = new Request("https://x/events", { method: "POST", headers: { "cf-connecting-ip": "203.0.113.9" }, body: JSON.stringify({ kind, player: `00000000-0000-4000-8000-00000000000${who}`, device: "phone", puzzle: "coffee", ...(kind === "progress" && { words: 1, moves: 5, ms: 5000 }) }) }); Object.defineProperty(r, "cf", { value: cf }); assert.equal((await worker.fetch(r, s.env)).status, 204); await new Promise((ok) => setTimeout(ok, 3)); };
   const JC = { city: "Jersey City", region: "New Jersey", regionCode: "NJ", country: "US", latitude: "40.7", postalCode: "07302" };
   await from(1, "start", JC); await from(1, "progress", { ...JC, city: "Boston", regionCode: "MA" }); await from(1, "progress", undefined); // moved, then unknown: keeps the last known
   await from(2, "start", { city: "Paris", region: "Ile-de-France", regionCode: "IDF", country: "FR" });
