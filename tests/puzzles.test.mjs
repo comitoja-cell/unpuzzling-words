@@ -50,5 +50,7 @@ test("levels follow the number of letters a puzzle is short", () => {
   assert.equal(level(["CAT", "COT"], "CAOT"), "Medium"); // short a C and a T
   assert.equal(level(["CAT", "COT", "CUT"], "CAOUT"), "Hard");
   assert.equal(level(["CAT", "COT", "CUT", "ACT"], "CAOUT"), "Extra hard");
-  assert.equal(globalThis.UW_SHORT(released.find((t) => t.id === "coffee")), 7);
+  const coffee = released.find((t) => t.id === "coffee");
+  assert.equal(globalThis.UW_SHORT(coffee), 3);
+  assert.equal(globalThis.UW_LEVEL(coffee), "Medium");
 });

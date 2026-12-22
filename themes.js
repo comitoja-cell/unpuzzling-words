@@ -14,7 +14,7 @@ globalThis.UW_THEMES = [
     gaps: 4,
     words: [
       "BEANS", "BREW", "CAFFEINE", "COFFEE", "ESPRESSO", "FILTER", "ICE",
-      "LATTE", "MILK", "MOCHA", "MUG", "ROAST", "SUGAR"
+      "LATTE", "MOCHA", "MUG", "SUGAR"
     ],
     // Exact tile inventory from the version_2 sheet (60 tiles).
     tiles:
@@ -23,7 +23,7 @@ globalThis.UW_THEMES = [
       "UU" + "W",
     // The opening board, left to right, top to bottom ("." = empty). Everyone starts from this one,
     // so times can be compared. Never change it once scores exist for this puzzle.
-    start: "KTFTS.FGNAWTSEMBRPHAFICFMLISREFROUUEESGAISC.NELLOOEEARCEE.MI.AOB",
+    start: "MEAURFCOHLWPS.ETGLRALBETACATEI.ERSFSSEFNU.NFMIECKIFEIRSEOMOG.BOA",
     // Share-card emoji
     emoji: "☕"
   },
