@@ -287,6 +287,8 @@ kbd {
 .well { box-shadow: inset 0 0 0 1px rgba(212, 162, 76, 0.16); }
 /* empty spaces the held letter can slide into */
 .gap.target .well { box-shadow: inset 0 0 0 2px rgba(212, 162, 76, 0.6); }
+.gap.target.ask .well { animation: ask 0.45s ease-in-out 2; }
+@keyframes ask { 50% { background: rgba(212, 162, 76, 0.4); box-shadow: inset 0 0 0 3px var(--gold); } }
 /* letters in a spelled word */
 .hints .board .tile.lit .face { background: var(--gold); color: var(--brown); }
 /* the letter being held */
@@ -550,5 +552,5 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .tile, .face, .wordlist li, .pill, .btn, .tool { transition: none; }
-  .tile.cursor .face, .cell.bump, .logo-slider, .menu, .wordlist li.done, .demo > .d-glow, .demo > .d-tap, .how-list .press { animation: none; }
+  .tile.cursor .face, .cell.bump, .logo-slider, .menu, .wordlist li.done, .demo > .d-glow, .demo > .d-tap, .how-list .press, .gap.ask .well { animation: none; }
 }

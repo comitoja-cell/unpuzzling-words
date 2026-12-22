@@ -86,7 +86,8 @@ row from the `scores` table (and from `finishes`, to take it out of the averages
 | Esc | Settings, or close the open window |
 | ? | How to play |
 
-Mouse and touch: click or tap a letter next to an empty space to slide it.
+Mouse and touch: click or tap a letter next to an empty space to slide it. If it has more than one
+space beside it, that picks it up and the spaces pulse; click or tap the one you want.
 
 ## Later
 

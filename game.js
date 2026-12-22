@@ -290,9 +290,14 @@
   function onTileClick(tile) {
     if (won) return;
     const adjacent = neighborGaps(tile);
-    if (!adjacent.length) { setCursor(tile); focusBoard(); return; }
-    slide(tile, adjacent[0]);
+    // One open space beside it: slide in. Several: hold the letter and let the player choose (onGapClick).
+    if (adjacent.length === 1) slide(tile, adjacent[0]);
+    else { setCursor(tile); askWhere(adjacent); }
     focusBoard();
+  }
+  // Pulses the spaces the held letter can go to.
+  function askWhere(spaces) {
+    spaces.forEach(({ el }) => { el.classList.remove("ask"); void el.offsetWidth; el.classList.add("ask"); });
   }
   function onGapClick(gap) {
     if (won) return;
