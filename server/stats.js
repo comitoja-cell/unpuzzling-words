@@ -3,7 +3,7 @@
    POST /events { kind, player, device, puzzle?, source?, words?, moves?, ms? } -> 204   sent by the game (track() in game.js)
    POST /stats/login { password }  -> 200 { token }                   good for TOKEN_DAYS
    GET  /stats?days=7|30|90|0[&device=phone|tablet|desktop]           needs Authorization: Bearer <token>; 0 = all time
-        &view=players[&skip=100]                                   every player, PAGE at a time
+        &view=players[&skip=100]                                   every game, PAGE at a time
 
    "People" are distinct random browser ids: one person on a phone and a laptop counts as two.
    The password is the Worker secret STATS_PASSWORD. Until it's set, nobody can sign in. */
@@ -55,14 +55,17 @@ export async function signedIn(req, env, now = Date.now()) {
 }
 
 /* ---------- the numbers ---------- */
-// One row per person and puzzle, latest first. People are numbered in the order they first came; their browser ids stay here.
+// One row per game, latest first. A person's game on a puzzle runs from one 'start' to the next, however many days or
+// sittings it takes, and its row always covers the whole game. People are numbered in the order they first came; their browser ids stay here.
 const playersFrom = (env, from, device, skip, count) => env.DB.prepare(
   `WITH ids AS (SELECT player, ROW_NUMBER() OVER (ORDER BY MIN(at), player) AS number FROM events GROUP BY player)
-   SELECT ids.number, e.puzzle, MAX(e.device) AS device, SUM(e.kind = 'start') AS games, SUM(e.moves) AS moves, SUM(e.ms) AS ms,
+   , played AS (SELECT *, SUM(kind = 'start') OVER (PARTITION BY player, puzzle ORDER BY at, rowid) AS game
+     FROM events WHERE kind IN ('start', 'progress', 'finish'))
+   SELECT ids.number, e.puzzle, MAX(e.device) AS device, SUM(e.moves) AS moves, SUM(e.ms) AS ms,
      MAX(e.words) AS words, SUM(e.kind = 'finish') AS finished, MAX(e.at) AS last, COUNT(*) OVER () AS entries
-   FROM events e JOIN ids ON ids.player = e.player
-   WHERE e.day >= ?1 AND (?2 = '' OR e.device = ?2) AND e.kind IN ('start', 'progress', 'finish')
-   GROUP BY e.player, e.puzzle ORDER BY last DESC, ids.number LIMIT ?3 OFFSET ?4`
+   FROM played e JOIN ids ON ids.player = e.player
+   GROUP BY e.player, e.puzzle, e.game HAVING MAX(e.day) >= ?1 AND (?2 = '' OR MAX(e.device) = ?2)
+   ORDER BY last DESC, ids.number, e.game DESC LIMIT ?3 OFFSET ?4`
 ).bind(from, device, count, skip);
 const named = (rows, puzzles) => ({
   entries: rows.length ? rows[0].entries : 0, // how many there are in all

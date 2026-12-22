@@ -111,19 +111,30 @@ test("the stats stay private, and junk or bots aren't counted", async () => {
   assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM events").get().n, 0);
 });
 
-test("moves and time add up per person, finished or not", async () => {
+test("every game is its own row, with its own moves and time, finished or not", async () => {
   const s = site();
   await s.send("visit", 1, "phone"); await s.send("visit", 2, "desktop"); await s.send("visit", 3, "phone"); // person 3 only looks
   await s.send("start", 1, "phone"); await s.send("progress", 1, "phone", { words: 2, moves: 120, ms: 60000 }); await s.send("progress", 1, "phone", { words: 5, moves: 80, ms: 40000 }); // quits after 200
   await s.send("start", 2, "desktop"); await s.send("progress", 2, "desktop", { words: 8, moves: 300, ms: 200000 }); await s.send("finish", 2, "desktop", { moves: 100, ms: 50000 }); // wins in 400
   await s.send("start", 2, "desktop"); await s.send("progress", 2, "desktop", { words: 0, moves: 10, ms: 5000 }); // and plays again
-  const d = await s.read(), who = (n) => { const { last, ...r } = d.players.find((p) => p.number === n); return r; };
-  assert.equal(d.players.length, 2);
-  assert.deepEqual(who(1), { number: 1, puzzle: "Coffee", device: "phone", games: 1, moves: 200, ms: 100000, words: 5, finished: 0, of: 11 });
-  assert.deepEqual(who(2), { number: 2, puzzle: "Coffee", device: "desktop", games: 2, moves: 410, ms: 255000, words: 8, finished: 1, of: 11 });
+  const d = await s.read(), who = (n) => d.players.filter((p) => p.number === n).map(({ last, ...r }) => r);
+  assert.deepEqual([d.players.length, d.entries], [3, 3]);
+  assert.deepEqual(who(1), [{ number: 1, puzzle: "Coffee", device: "phone", moves: 200, ms: 100000, words: 5, finished: 0, of: 11 }]);
+  const two = { number: 2, puzzle: "Coffee", device: "desktop", of: 11 };
+  assert.deepEqual(who(2), [{ ...two, moves: 10, ms: 5000, words: 0, finished: 0 }, { ...two, moves: 400, ms: 250000, words: 8, finished: 1 }]); // newest first
   assert.deepEqual(d.puzzles.find((p) => p.name === "Coffee").each, { moves: 305, ms: 177500 }); // (200 + 410) / 2 and (100 + 255) / 2 seconds
   assert.ok(!JSON.stringify(d).includes("00000000-0000-4000")); // browser ids never leave the server
   assert.deepEqual((await s.read("days=7&device=phone")).players.map((p) => p.number), [1]);
+});
+
+test("a game played over several days is one whole row, and one from before counting began still shows", async () => {
+  const s = site(), add = (daysAgo, kind, who, moves, words) => { const at = Date.now() - daysAgo * 864e5; s.db.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms) VALUES (?, ?, ?, ?, 'phone', 'coffee', '', ?, ?, ?)").run(at, dayOf(at), kind, `00000000-0000-4000-8000-${String(who).padStart(12, "0")}`, words, moves, moves * 1000); };
+  add(20, "start", 1, 0, 0); add(20, "progress", 1, 50, 3); add(1, "progress", 1, 30, 6); // began before this week, still going
+  add(20, "start", 2, 0, 0); add(19, "finish", 2, 90, 0); add(1, "start", 2, 0, 0); add(1, "progress", 2, 7, 1); // an old game and a new one
+  add(1, "progress", 3, 12, 2); // no start on record
+  const rows = (d) => d.players.map((p) => [p.number, p.moves, p.words, p.finished]).sort();
+  assert.deepEqual(rows(await s.read("days=7")), [[1, 80, 6, 0], [2, 7, 1, 0], [3, 12, 2, 0]]);
+  assert.deepEqual(rows(await s.read()), [[1, 80, 6, 0], [2, 7, 1, 0], [2, 90, 0, 1], [3, 12, 2, 0]]);
 });
 
 test("the full list pages through every player exactly once", async () => {

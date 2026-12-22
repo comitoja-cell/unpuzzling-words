@@ -183,6 +183,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <dt>Visit</dt><dd>One trip to the site. Coming back after 30 minutes away is a new visit.</dd>
             <dt>Game started</dt><dd>Counted on the first move.</dd>
             <dt>Moves and time</dt><dd>Everything a person played, finished or not. The time leaves out pauses. They come in when someone leaves the page, finishes, or goes a minute without a move.</dd>
+            <dt>Individual plays</dt><dd>One row for each game. Someone who starts over gets a new row, and someone who comes back to an unfinished game stays on the same one.</dd>
             <dt>Players</dt><dd>Numbered in the order they first visited. There are no names because nobody logs in.</dd>
             <dt>Where people stop</dt><dd>Leaves out anyone who played in the last hour.</dd>
             <dt>Days</dt><dd>Midnight to midnight, New York time.</dd>
@@ -278,9 +279,9 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     </div>
   </section>
 </main>
-<script src="../config.js?v=1.25.0"></script>
-<script src="../palette.js?v=1.25.0"></script>
-<script src="builder.js?v=1.25.0"></script>
+<script src="../config.js?v=1.25.1"></script>
+<script src="../palette.js?v=1.25.1"></script>
+<script src="builder.js?v=1.25.1"></script>
 <script>
 (() => {
   "use strict";
@@ -359,10 +360,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const table = (id, heads, rows, none) => $(id).replaceChildren(el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { scope: "col", textContent: h })))),
     el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
   const text = (s) => el("td", { textContent: s });
-  // One row per person and puzzle: the latest in Summary statistics, every one in Individual plays.
+  // One row per game: the latest in Summary statistics, every one in Individual plays.
   const playersTable = (id, rows) => table(id, ["Player", "Puzzle", "Moves", "Time", "Words", "Device", "Last played"], rows.map((r) => [
     text(`Player ${num(r.number)}`), text(r.puzzle),
-    el("td", {}, el("b", { textContent: r.moves ? num(r.moves) : "Not in yet" }), ...(r.games > 1 ? [el("small", { textContent: `over ${num(r.games)} games` })] : [])),
+    el("td", {}, el("b", { textContent: r.moves ? num(r.moves) : "Not in yet" })),
     text(r.moves ? clock(r.ms) : "Not in yet"),
     text(r.finished ? `Finished all ${r.of}` : `Got to ${r.words} of ${r.of}`), text(DEVICES.find((x) => x[0] === r.device)[1]),
     text(new Date(r.last).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))
