@@ -116,7 +116,7 @@ test("a released puzzle reaches players without its solution, takes scores, and 
   assert.equal((await s.latest()).length, 1);
 });
 
-test("words spelt, over every puzzle together, counts each person once at their best", async () => {
+test("words spelled, over every puzzle together, counts each person once at their best", async () => {
   const s = site(); await s.admin({ action: "save", puzzle: await draft(1) }); await s.admin({ action: "release", id: id(1) });
   const ev = (who, puzzle, kind, words = 0) => s.call("/events", { method: "POST", body: JSON.stringify({ kind, player: id(who), device: "phone", puzzle, words, moves: 5, ms: 5000 }) });
   await ev(1, "coffee", "start"); await ev(1, "coffee", "progress", 4); await ev(1, "farm-animals", "start"); await ev(1, "farm-animals", "finish"); // finished one of two
