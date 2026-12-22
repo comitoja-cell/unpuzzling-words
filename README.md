@@ -13,11 +13,14 @@ leaderboard is a small Cloudflare Worker with a D1 (SQLite) database.
 | `index.html` | Every screen: home, game, How to play, settings, win, all unpuzzles, leaderboard |
 | `styles.css` | All styling. Colors and fonts are tokens in `:root` at the top |
 | `game.js` | Game logic: board, moves, undo, word detection, timer, saving, screens, keys, sound |
-| `themes.js` | The puzzles: words, tiles, opening board and release date. Shared by the game and the server |
+| `themes.js` | The first puzzle, Coffee, and how levels work. Shared by the game and the server |
+| `palette.js` | The 30 colors, and every shade worked out from a puzzle's two |
+| `latest.js` | Adds the puzzles released from the Workshop, and paints the page in the newest one's colors |
+| `admin/` | The private admin page: stats and the Workshop; `builder.js` makes the boards |
 | `config.js` | The score server's address. Empty = scores stay in the browser (handy offline) |
 | `logo.svg`, `apple-touch-icon.png`, `og.png` | Tab icon, phone home-screen icon, link-preview image |
-| `server/` | Score server: `worker.js` (HTTP), `rules.js` (what a valid score is), `schema.sql`, `names.js` (name filter) |
-| `tests/` | `node --test tests/*.test.mjs`: score rules and puzzle data checks |
+| `server/` | Score server: `worker.js` (HTTP), `rules.js` (what a valid score is), `workshop.js` (drafts and releasing), `stats.js`, `schema.sql`, `names.js` (name filter) |
+| `tests/` | `node --test tests/*.test.mjs`: score rules, stats, the Workshop and puzzle data |
 | `.github/workflows/pages.yml` | On every push to `main`: run the tests, then publish the site files only |
 
 ## How it works
@@ -53,18 +56,19 @@ to that puzzle.
 
 ## Adding a puzzle
 
-1. Copy the `coffee` block in `themes.js`. Set `id`, `name`, `words`, `tiles` (exactly 60 letters),
-   `released` (today's date), and `start`: the opening board, 64
-   characters read left to right, top to bottom, `.` for the 4 empty spaces.
-2. Make sure a solution exists: every word must fit on the board at once.
-3. Run `node --test tests/*.test.mjs`. It checks the tiles, board, words and date.
-4. Push to `main` (the site updates itself), then redeploy the server so it knows the new puzzle:
-   `cd server && npm install && npx wrangler deploy`.
+Sign in at https://unpuzzlingwords.com/admin, open the Workshop tab, and start a new unpuzzle: a theme, words
+(3 to 8 letters, at least 45 letters in all) and two of the 30 colors. The board makes itself
+(`admin/builder.js`): it finds a layout where every word fits, picks 60 tiles that are short the right number of
+letters for the level, then slides tiles at random from that layout, so the board can always be solved. Test play
+opens the real game with only that draft in it; nothing is saved or counted. Release puts it live within about a
+minute, with no push or deploy. A released puzzle can't be changed or deleted, because scores depend on it.
 
-The level (Easy, Medium, Hard, Extra hard) and the word and letter counts are worked out from `words`
-and `tiles`; see `UW_LEVEL` in `themes.js`.
+Released puzzles live in the `puzzles` table. The server hands them out as `/puzzles.js` (never the solution), which
+every page loads in `<head>` so it opens in the newest puzzle's colors; `latest.js` adds them to Coffee, which is in
+`themes.js`, and keeps a copy in the browser in case the server can't be reached.
 
-Never change a puzzle's `start` once people have scores on it.
+**Colors.** `palette.js` works out every shade from a puzzle's primary and secondary. The game and leaderboard use
+their own puzzle's pair; the home page and All unpuzzles use the newest one's.
 
 ## Score server
 
@@ -73,9 +77,10 @@ The game's address must be listed in `ORIGINS` in `server/worker.js`, or the bro
 server's replies. To set up the tables: `cd server && npm run schema`. To remove a score, delete its
 row from the `scores` table (and from `finishes`, to take it out of the averages).
 
-## Stats page
+## Admin page
 
-`stats/index.html`, at https://unpuzzlingwords.com/stats/, is Jake's private dashboard: visits, games started,
+`admin/index.html`, at https://unpuzzlingwords.com/admin, is Jake's private page: the Workshop (above) and stats. The old
+/stats address forwards to it. The stats cover visits, games started,
 completed and shared, by day, device, puzzle and source, as people (distinct browsers) and totals. It also shows
 how many words people reached in puzzles they didn't finish, and visits from shared results (`?from=share`). The game sends
 one small event for each (`track()` in `game.js`); `server/stats.js` stores and adds them up. Progress is sent

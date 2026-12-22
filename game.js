@@ -11,6 +11,9 @@
   "use strict";
 
   const THEMES = window.UW_THEMES;
+  // Test play from the Workshop: one draft, nothing saved, counted or sent, no menu and no leaderboard.
+  const TESTING = window.UW_TESTING === true;
+  document.body.classList.toggle("testing", TESTING);
   const $ = (id) => document.getElementById(id);
   const boardEl = $("board");
   const DIRS = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
@@ -37,12 +40,12 @@
   const settings = { hints: true, sound: true };
   { const s = readJSON(SETTINGS_KEY); if (s && typeof s === "object") for (const k in settings) if (typeof s[k] === "boolean") settings[k] = s[k]; }
   function readJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
-  function writeJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage unavailable */ } }
+  function writeJSON(key, val) { if (TESTING) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage unavailable */ } }
   const saveSettings = () => writeJSON(SETTINGS_KEY, settings);
 
   /* ---------- leaderboard: top 20 per puzzle, one row per player (their best finish) ----------
      Uses the shared server when config.js has its address, otherwise this browser's storage. */
-  const API = globalThis.UW_API || "", TOP = 20;
+  const API = TESTING ? "" : globalThis.UW_API || "", TOP = 20;
   // A random id for this browser, so the leaderboard keeps one row (its best time) per player.
   const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   let playerId = readJSON("uw.player");
@@ -709,9 +712,7 @@
   /* ---------- colors ---------- */
   // Every puzzle keeps its own two colors, on its board and its leaderboard. Everywhere else wears the newest puzzle's.
   function setColors(p) {
-    const root = document.documentElement.style, own = UW_PALETTE.palette(p.primary, p.secondary);
-    const first = p.primary === "#d4a24c" && p.secondary === "#2c1308"; // Coffee's are the ones in styles.css
-    for (const k in own) first ? root.removeProperty(k) : root.setProperty(k, own[k]);
+    UW_PALETTE.paint(p);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", view === "play" ? p.secondary : p.primary);
   }
 
@@ -723,7 +724,7 @@
     if (location.hash === "#leaderboard") route(); else location.hash = "leaderboard";
   }
   function route() {
-    const hash = location.hash.slice(1), play = /^play(?:-(.+))?$/.exec(hash); // #play = newest, #play-<id> = that puzzle
+    const hash = TESTING ? "play" : location.hash.slice(1), play = /^play(?:-(.+))?$/.exec(hash); // #play = newest, #play-<id> = that puzzle
     pauseNow();
     view = play ? "play" : hash === "leaderboard" || hash === "unpuzzles" ? hash : "home";
     ["help", "settings", "menu", "win"].forEach((o) => { $(o).hidden = true; });
@@ -732,7 +733,7 @@
       const p = RELEASED.find((t) => t.id === play[1]) || CURRENT;
       setColors(p); requestAnimationFrame(fitName);
       if (p !== theme || won) newGame(savedGame(p) || { theme: p.id });
-      if (moves === 0 && clock() === 0) openHelp(); // only a fresh game starts with the instructions
+      if (moves === 0 && clock() === 0 && !TESTING) openHelp(); // only a fresh game starts with the instructions
       else { resume(); focusBoard(); }
     } else {
       setColors(CURRENT); // the leaderboard then switches to its puzzle's

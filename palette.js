@@ -32,5 +32,10 @@
   const nearest = (code, list = COLORS) => list.slice().sort((a, b) => apart(a.code, code) - apart(b.code, code))[0];
   /** The color closest to `change` that reads well with `keep`. */
   const fix = (keep, change) => nearest(change, COLORS.filter((c) => works(keep, c.code))).code;
-  globalThis.UW_PALETTE = { palette, COLORS, works, nearest, fix };
+  /** Paints the page in a puzzle's colors. Coffee's are the ones already in styles.css. */
+  function paint(p) {
+    const root = document.documentElement.style, own = palette(p.primary, p.secondary), first = p.primary === "#d4a24c" && p.secondary === "#2c1308";
+    for (const k in own) first ? root.removeProperty(k) : root.setProperty(k, own[k]);
+  }
+  globalThis.UW_PALETTE = { palette, paint, COLORS, works, nearest, fix };
 })();

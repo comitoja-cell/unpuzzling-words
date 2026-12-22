@@ -15,13 +15,14 @@
    POSTS_PER_HOUR scores (and FINISHES_PER_HOUR finishes) an hour, so nobody can flood the board
    or the averages with made-up players. A player's first finish of a puzzle counts toward the
    average; playing it again doesn't change it.
-   Visitor counts and the private stats page: stats.js.
+   Visitor counts and the private stats page: stats.js. Drafts and releasing puzzles: workshop.js.
    Allowed websites are listed in ORIGINS; requests from elsewhere get no CORS headers.
    Schema: schema.sql. */
 
 import "../themes.js"; // the same puzzles the game uses (sets globalThis.UW_THEMES)
 import { TOP, checkSubmission, checkFinish } from "./rules.js";
 import { addEvent, login, stats } from "./stats.js";
+import { released, script, workshop } from "./workshop.js";
 
 const ORIGINS = ["https://unpuzzlingwords.com", "https://www.unpuzzlingwords.com", "https://comitoja-cell.github.io"];
 const POSTS_PER_HOUR = 30;
@@ -84,7 +85,7 @@ async function readBody(req, origin) {
 async function addFinish(req, env, origin) {
   const read = await readBody(req, origin);
   if (read instanceof Response) return read;
-  const check = checkFinish(read.body, globalThis.UW_THEMES);
+  const check = checkFinish(read.body, await released(env, read.body?.puzzle));
   if (!check.ok) return reply(origin, { error: check.error }, check.status);
   if (await overLimit(env, req, "finish", FINISHES_PER_HOUR)) return reply(origin, { error: "Too many games from this connection. Try again in an hour." }, 429);
   await recordFinish(env, check.entry, Date.now());
@@ -96,7 +97,7 @@ async function addScore(req, env, origin) {
   if (read instanceof Response) return read;
   const body = read.body;
 
-  const check = checkSubmission(body, globalThis.UW_THEMES);
+  const check = checkSubmission(body, await released(env, body?.puzzle));
   if (!check.ok) return reply(origin, { error: check.error, ...(check.field && { field: check.field }) }, check.status);
   if (await overLimit(env, req, "score", POSTS_PER_HOUR)) return reply(origin, { error: "Too many scores from this connection. Try again in an hour." }, 429);
 
@@ -136,15 +137,30 @@ async function handle(req, env) {
     try { return await addFinish(req, env, origin); }
     catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
   }
+  if (url.pathname === "/puzzles.js" && req.method === "GET") {
+    // Loaded by every page before it shows, so it always answers: on any trouble the page uses its saved copy.
+    let js = "", ok = true;
+    try { js = await script(env); } catch (e) { console.error(e); ok = false; }
+    return new Response(js, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": ok ? "public, max-age=30" : "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "cross-origin" } });
+  }
+  if (url.pathname === "/workshop") {
+    if (!["GET", "POST"].includes(req.method)) return reply(origin, { error: "Not allowed" }, 405);
+    try {
+      const read = req.method === "POST" ? await readBody(req, origin) : {};
+      if (read instanceof Response) return read;
+      const r = await workshop(req, read.body, env);
+      return reply(origin, r.body, r.status);
+    } catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
+  }
   if (["/events", "/stats", "/stats/login"].includes(url.pathname)) {
     if (req.method !== (url.pathname === "/stats" ? "GET" : "POST")) return reply(origin, { error: "Not allowed" }, 405);
     try {
       let r;
-      if (url.pathname === "/stats") r = await stats(url, req, env);
+      if (url.pathname === "/stats") r = await stats(url, req, env, await released(env));
       else {
         const read = await readBody(req, origin);
         if (read instanceof Response) return read;
-        r = url.pathname === "/events" ? await addEvent(read.body, req, env) : await login(read.body, req, env, overLimit);
+        r = url.pathname === "/events" ? await addEvent(read.body, req, env, await released(env, read.body?.puzzle)) : await login(read.body, req, env, overLimit);
       }
       return reply(origin, r.body, r.status);
     } catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
@@ -152,7 +168,7 @@ async function handle(req, env) {
   if (url.pathname !== "/scores") return reply(origin, { error: "Not found" }, 404);
   try {
     if (req.method === "GET") {
-      const p = globalThis.UW_THEMES.find((t) => t.id === url.searchParams.get("puzzle") && t.available);
+      const id = url.searchParams.get("puzzle"), p = (await released(env, id)).find((t) => t.id === id);
       if (!p) return reply(origin, { error: "Unknown puzzle" }, 404);
       const [list, avg] = await Promise.all([top(env, p.id, url.searchParams.get("player")), average(env, p.id)]);
       return reply(origin, { top: list, average: avg });

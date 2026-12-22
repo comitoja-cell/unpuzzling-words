@@ -1,4 +1,4 @@
-/* Unpuzzling Words — visitor counts for the private stats page (stats/index.html).
+/* Unpuzzling Words — visitor counts for the private stats page (admin/index.html).
 
    POST /events { kind, player, device, puzzle?, source?, words?, moves?, ms? } -> 204   sent by the game (track() in game.js)
    POST /stats/login { password }  -> 200 { token }                   good for TOKEN_DAYS
@@ -20,8 +20,8 @@ export const addDays = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n *
 
 // Written to be cheap: the free plan allows 100,000 row writes a day for everything, leaderboard included.
 // One event is two (the row and its index). The per-network limit (wrangler.toml) uses no database at all.
-export async function addEvent(body, req, env, now = Date.now()) {
-  const check = checkEvent(body, globalThis.UW_THEMES);
+export async function addEvent(body, req, env, puzzles, now = Date.now()) {
+  const check = checkEvent(body, puzzles);
   if (!check.ok) return { status: 400, body: { error: "Bad request" } };
   if (BOTS.test(req.headers.get("user-agent") || "")) return { status: 204 };
   if (env.EVENT_LIMIT && !(await env.EVENT_LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "unknown" })).success) return { status: 429, body: { error: "Too many" } };
@@ -64,12 +64,12 @@ const playersFrom = (env, from, device, skip, count) => env.DB.prepare(
    WHERE e.day >= ?1 AND (?2 = '' OR e.device = ?2) AND e.kind IN ('start', 'progress', 'finish')
    GROUP BY e.player, e.puzzle ORDER BY last DESC, ids.number LIMIT ?3 OFFSET ?4`
 ).bind(from, device, count, skip);
-const named = (rows) => ({
+const named = (rows, puzzles) => ({
   entries: rows.length ? rows[0].entries : 0, // how many there are in all
-  players: rows.map(({ puzzle, entries, ...r }) => { const t = globalThis.UW_THEMES.find((x) => x.id === puzzle); return { ...r, puzzle: t ? t.name : puzzle, of: t ? t.words.length : r.words }; })
+  players: rows.map(({ puzzle, entries, ...r }) => { const t = puzzles.find((x) => x.id === puzzle); return { ...r, puzzle: t ? t.name : puzzle, of: t ? t.words.length : r.words }; })
 });
 
-export async function stats(url, req, env, now = Date.now()) {
+export async function stats(url, req, env, out, now = Date.now()) {
   if (!(await signedIn(req, env, now))) return { status: 401, body: { error: "Sign in again." } };
   const days = Number(url.searchParams.get("days") ?? 7), device = url.searchParams.get("device") || "";
   if (!RANGES.includes(days) || (device && !DEVICES.includes(device))) return { status: 400, body: { error: "Bad request" } };
@@ -77,7 +77,7 @@ export async function stats(url, req, env, now = Date.now()) {
   if (url.searchParams.get("view") === "players") {
     const skip = Number(url.searchParams.get("skip") || 0);
     if (!Number.isInteger(skip) || skip < 0) return { status: 400, body: { error: "Bad request" } };
-    return { status: 200, body: { now, ...named((await playersFrom(env, from, device, skip, PAGE).all()).results) } };
+    return { status: 200, body: { now, ...named((await playersFrom(env, from, device, skip, PAGE).all()).results, out) } };
   }
   const count = "COUNT(*) AS total, COUNT(DISTINCT player) AS people";
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args);
@@ -109,14 +109,14 @@ export async function stats(url, req, env, now = Date.now()) {
     now, today, since: first[0].day, days: list, totals: pick(totals), before: days && first[0].day && first[0].day <= addDays(from, -days) ? pick(before) : null, // only against a full earlier stretch
     returning: returning[0].people,
     devices: DEVICES.map((d) => ({ device: d, ...pick(devices.filter((r) => r.device === d)) })),
-    puzzles: globalThis.UW_THEMES.filter((t) => t.available).map((t, i) => {
+    puzzles: out.map((t, i) => {
       const a = averages.find((r) => r.puzzle === t.id);
       const stopped = Array(t.words.length + 1).fill(0);
       stops.forEach((r) => { if (r.puzzle === t.id && r.words <= t.words.length) stopped[r.words] = r.people; });
       const m = effort.find((r) => r.puzzle === t.id);
       return { number: i + 1, name: t.name, stopped, each: m ? { moves: Math.round(m.moves / m.people), ms: Math.round(m.ms / m.people) } : null, level: globalThis.UW_LEVEL(t), ...pick(puzzles.filter((r) => r.puzzle === t.id)), average: a ? { ms: Math.round(a.ms), moves: Math.round(a.moves) } : null };
     }).reverse(),
-    ...named(players),
+    ...named(players, out),
     sources
   } };
 }

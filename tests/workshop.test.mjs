@@ -1,0 +1,129 @@
+// The Workshop: building boards, saving drafts, releasing, and what players see. Run: node --test tests/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import "../themes.js";
+import "../palette.js";
+import "../admin/builder.js";
+import worker from "../server/worker.js";
+import { solved } from "../server/rules.js";
+import { MIN_LETTERS, forget } from "../server/workshop.js";
+
+const B = globalThis.UW_BUILDER, P = globalThis.UW_PALETTE;
+const FARM = "BARN CHICKEN COW DONKEY DUCK FARMER GOAT HAY HORSE PIG SHEEP TRACTOR".split(" ");
+const LISTS = [FARM,
+  "BEAN BREW CUP DRIP FOAM ICE LATTE MILK MOCHA MUG POT ROAST SIP".split(" "),
+  "BEANS BREW COFFEE CREAM ESPRESSO FILTER ICE LATTE MILK MOCHA MUG ROAST SUGAR".split(" "),
+  "BEANS BREW CAFFEINE COFFEE ESPRESSO FILTER ICE LATTE MILK MOCHA MUG ROAST SUGAR".split(" ")];
+
+test("every board has 60 tiles, matches its level, starts with no word spelled, and can be solved", async () => {
+  const levels = [];
+  for (const words of LISTS) {
+    const b = await B.build(words, { seconds: 60 }), puzzle = { size: 8, words, tiles: b.tiles, start: b.start };
+    assert.equal(b.tiles.length, 60); assert.equal(b.start.length, 64);
+    assert.equal(globalThis.UW_LEVEL(puzzle), B.levelOf(words)); levels.push(B.levelOf(words));
+    assert.deepEqual(B.spelled([...b.start], words), []);
+    assert.ok(solved(puzzle, b.solution));
+  }
+  assert.deepEqual(levels, ["Medium", "Easy", "Hard", "Extra hard"]);
+});
+
+test("levels and word rules follow the guide", () => {
+  const level = (n) => B.levelOf(["A".repeat(n)]);
+  assert.deepEqual([44, 45, 50, 51, 59, 60, 64, 65].map(level), ["", "Easy", "Easy", "Medium", "Medium", "Hard", "Hard", "Extra hard"]);
+  assert.equal(MIN_LETTERS, B.MIN_LETTERS);
+  assert.equal(B.levelOf(globalThis.UW_THEMES[0].words), "Medium");
+  assert.equal(B.readWord("tractors", []).word, "TRACTORS"); assert.equal(B.readWord("tractors", []).error, undefined);
+  for (const w of ["pepperoni", "ox", "c4t"]) assert.ok(B.readWord(w, []).error, w);
+  assert.ok(B.readWord("cow", ["COW"]).error);
+});
+
+test("30 colors, each with something it works with, and every suggested fix works", () => {
+  assert.equal(P.COLORS.length, 30); assert.equal(new Set(P.COLORS.map((c) => c.name)).size, 30);
+  for (const a of P.COLORS) { assert.ok(P.COLORS.some((b) => P.works(a.code, b.code)), a.name); for (const b of P.COLORS) assert.ok(P.works(a.code, P.fix(a.code, b.code))); }
+});
+
+function site() {
+  forget();
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../server/schema.sql", import.meta.url), "utf8"));
+  const prepare = (sql, args = []) => ({ bind: (...a) => prepare(sql, a), all: async () => ({ results: db.prepare(sql).all(...args).map((r) => ({ ...r })) }), first: async () => { const r = db.prepare(sql).get(...args); return r ? { ...r } : null; }, run: async () => db.prepare(sql).run(...args) });
+  const env = { STATS_PASSWORD: "test-only", DB: { prepare, batch: (l) => Promise.all(l.map((s) => s.all())) } };
+  const raw = (path, init) => worker.fetch(new Request("https://x" + path, init), env);
+  const call = async (path, init) => { const r = await raw(path, init); return { status: r.status, body: r.status === 204 ? null : await r.json() }; };
+  let auth;
+  const admin = async (body) => {
+    auth ||= "Bearer " + (await call("/stats/login", { method: "POST", body: JSON.stringify({ password: "test-only" }) })).body.token;
+    return call("/workshop", { method: body ? "POST" : "GET", headers: { authorization: auth }, ...(body && { body: JSON.stringify(body) }) });
+  };
+  const latest = async () => JSON.parse((await (await raw("/puzzles.js")).text()).replace(/^globalThis\.UW_LATEST=|;$/g, ""));
+  return { db, env, raw, call, admin, latest, stats: async () => (await call("/stats?days=0", { headers: { authorization: auth } })).body };
+}
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const draft = async (n, more = {}) => ({ id: id(n), name: "Farm Animals", words: FARM, primary: "#f7dc83", secondary: "#1d4428", board: await B.build(FARM, { seconds: 60 }), ...more });
+
+test("nobody gets in without signing in", async () => {
+  const s = site();
+  for (const init of [{}, { headers: { authorization: "Bearer 1.2" } }, { method: "POST", body: JSON.stringify({ action: "release", id: id(1) }) }]) assert.equal((await s.call("/workshop", init)).status, 401);
+});
+
+test("a new Workshop holds only Coffee, drafts save and come back, and drafts stay private", async () => {
+  const s = site(), d = await draft(1);
+  assert.deepEqual((await s.admin()).body.puzzles.map((p) => p.name), ["Coffee"]);
+  assert.equal((await s.admin({ action: "save", puzzle: { ...d, name: "Fa", words: ["COW"], board: null } })).status, 200);
+  assert.equal((await s.admin({ action: "save", puzzle: d })).status, 200);
+  const back = (await s.admin()).body.puzzles.find((p) => p.id === id(1));
+  assert.deepEqual([back.name, back.words, back.primary, back.board.start, back.released], ["Farm Animals", FARM, "#f7dc83", d.board.start, null]);
+  assert.deepEqual(await s.latest(), []);
+  assert.equal((await s.call("/scores?puzzle=farm-animals")).status, 404);
+  assert.equal((await s.admin({ action: "delete", id: id(1) })).status, 200);
+  assert.equal((await s.admin()).body.puzzles.length, 1);
+});
+
+test("bad drafts are refused", async () => {
+  const s = site(), d = await draft(1);
+  for (const more of [{ id: "x" }, { name: 5 }, { name: "x".repeat(25) }, { words: ["PEPPERONI"] }, { words: ["COW", "COW"] }, { words: ["c<w"] }, { primary: "red" }, { board: { start: "ABC", solution: [] } }]) assert.equal((await s.admin({ action: "save", puzzle: { ...d, ...more } })).status, 400, JSON.stringify(more).slice(0, 40));
+});
+
+test("only a finished, solvable draft can be released", async () => {
+  const s = site(), d = await draft(1);
+  for (const [n, more] of [{ name: " " }, { words: FARM.slice(0, 5) }, { secondary: d.primary }, { board: null }, { board: { ...d.board, solution: d.board.solution.slice(1) } }].entries()) {
+    await s.admin({ action: "save", puzzle: { ...d, id: id(n + 10), ...more } });
+    assert.equal((await s.admin({ action: "release", id: id(n + 10) })).status, 422, Object.keys(more)[0]);
+  }
+  assert.equal((await s.admin({ action: "release", id: id(99) })).status, 404);
+  assert.deepEqual(await s.latest(), []);
+});
+
+test("a released puzzle reaches players without its solution, takes scores, and is locked for good", async () => {
+  const s = site(), d = await draft(1);
+  await s.admin({ action: "save", puzzle: d });
+  const out = await s.admin({ action: "release", id: id(1) });
+  assert.equal(out.status, 200); assert.ok(out.body.puzzle.released);
+  const [p] = await s.latest();
+  assert.deepEqual([p.id, p.name, p.primary, p.secondary, p.start, p.tiles.length, p.available], ["farm-animals", "Farm Animals", "#f7dc83", "#1d4428", d.board.start, 60, true]);
+  assert.ok(!JSON.stringify([p, out.body, (await s.admin()).body]).includes("solution"));
+  const game = { puzzle: p.id, player: id(5), name: "Ann", ms: 6e5, moves: d.board.solution };
+  for (const kind of ["visit", "start", "finish"]) assert.equal((await s.call("/events", { method: "POST", body: JSON.stringify({ kind, player: id(5), device: "phone", puzzle: p.id }) })).status, 204);
+  assert.equal((await s.call("/finishes", { method: "POST", body: JSON.stringify(game) })).body.average.count, 1);
+  assert.equal((await s.call("/scores", { method: "POST", body: JSON.stringify(game) })).body.rank, 1);
+  assert.equal((await s.call("/scores?puzzle=farm-animals")).body.top[0].name, "Ann");
+  assert.deepEqual((await s.stats()).puzzles.map((x) => [x.number, x.name, x.start.people]), [[2, "Farm Animals", 1], [1, "Coffee", 0]]);
+  assert.equal((await s.admin({ action: "save", puzzle: { ...d, words: d.words.slice(1) } })).status, 409);
+  assert.equal((await s.admin({ action: "release", id: id(1) })).status, 409);
+  await s.admin({ action: "delete", id: id(1) });
+  assert.equal((await s.latest()).length, 1);
+});
+
+test("two puzzles with the same theme get their own links, in release order", async () => {
+  const s = site();
+  for (const [n, name] of [[1, "Farm Animals"], [2, "Farm animals!"], [3, "Coffee"]]) { await s.admin({ action: "save", puzzle: await draft(n, { name }) }); assert.equal((await s.admin({ action: "release", id: id(n) })).status, 200); }
+  assert.deepEqual(new Set((await s.latest()).map((p) => p.id)), new Set(["farm-animals", "farm-animals-2", "coffee-2"]));
+});
+
+test("if the database is down, the site still opens", async () => {
+  const s = site(); s.env.DB.prepare = () => { throw new Error("down"); };
+  const r = await s.raw("/puzzles.js");
+  assert.equal(r.status, 200); assert.equal(await r.text(), ""); assert.equal(r.headers.get("cache-control"), "no-store");
+});

@@ -8,7 +8,7 @@ export const MAX_NAME = 20;          // characters, counted as the player sees t
 export const MAX_MOVES = 20000;      // far above any real game; caps the work one request can cause
 export const MIN_MS_PER_MOVE = 30;   // faster than any person can play
 export const MAX_MS = 30 * 864e5;    // 30 days on the clock
-const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /* ---------- names ---------- */
 const rot13 = (s) => s.replace(/[a-z]/g, (c) => String.fromCharCode((c.charCodeAt(0) - 84) % 26 + 97));
@@ -42,12 +42,16 @@ export function solved(puzzle, moves) {
     if (step !== 1 || cells[a] === "." || cells[b] !== ".") return false;
     cells[b] = cells[a]; cells[a] = ".";
   }
-  const lines = [];
+  return spelled(puzzle, cells).length === puzzle.words.length;
+}
+/** The puzzle's words that can be read on a board, in any direction along a row or column. */
+export function spelled(puzzle, cells) {
+  const n = puzzle.size, lines = [];
   for (let i = 0; i < n; i++) {
     const row = cells.slice(i * n, i * n + n), col = cells.filter((_, k) => k % n === i);
     for (const l of [row, col]) lines.push(l.join(""), l.slice().reverse().join(""));
   }
-  return puzzle.words.every((w) => lines.some((l) => l.includes(w)));
+  return puzzle.words.filter((w) => lines.some((l) => l.includes(w)));
 }
 
 /**

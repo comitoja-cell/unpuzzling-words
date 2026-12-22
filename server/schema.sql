@@ -45,3 +45,12 @@ CREATE TABLE IF NOT EXISTS events (
   ms      INTEGER NOT NULL DEFAULT 0  -- the same for time on the clock
 );
 CREATE INDEX IF NOT EXISTS events_day ON events (day, kind);
+
+-- Every unpuzzle made in the Workshop, drafts and released. Coffee, the first, is in themes.js instead.
+CREATE TABLE IF NOT EXISTS puzzles (
+  id       TEXT    PRIMARY KEY, -- random, made when the draft is started
+  slug     TEXT    UNIQUE,      -- its public id, from the name, set on release: used in links, scores and stats
+  updated  INTEGER NOT NULL,    -- last saved (ms since 1970)
+  released INTEGER,             -- when it came out; empty for a draft
+  body     TEXT    NOT NULL     -- JSON: name, words, primary, secondary, board
+);

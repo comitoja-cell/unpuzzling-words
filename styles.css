@@ -554,3 +554,7 @@ kbd {
   .tile, .face, .wordlist li, .pill, .btn, .tool { transition: none; }
   .tile.cursor .face, .cell.bump, .logo-slider, .menu, .wordlist li.done, .demo > .d-glow, .demo > .d-tap, .how-list .press, .gap.ask .well { animation: none; }
 }
+
+/* test play from the Workshop: only the game itself */
+.testing .menu-button { visibility: hidden; width: 0; min-width: 0; padding: 0; margin: 0; }
+.testing .footer, .testing .name-form, .testing .win-added, .testing .win-share, .testing #admire-add, .testing #admire-share { display: none !important; }

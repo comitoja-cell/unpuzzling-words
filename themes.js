@@ -1,4 +1,5 @@
-/* Unpuzzling Words — the puzzles, oldest first. Loaded by the game (index.html) and the score
+/* Unpuzzling Words — the first puzzle. Every later one is made in the Workshop (admin/) and kept in the score
+   server's database; latest.js adds those to this list. Loaded by the game (index.html) and the score
    server (server/worker.js), so both always agree. Only puzzles with available: true are shown.
    Each needs: primary and secondary (its two colors), words, tiles (exactly size*size - gaps letters), start (the opening board, row by
    row, "." for empty), and released (the date it came out). Never change a released puzzle's start:
@@ -28,10 +29,7 @@ globalThis.UW_THEMES = [
     start: "MEAURFCOHLWPS.ETGLRALBETACATEI.ERSFSSEFNU.NFMIECKIFEIRSEOMOG.BOA",
     // Share-card emoji
     emoji: "☕"
-  },
-  { id: "farm",  name: "Farm Animals", available: false },
-  { id: "space", name: "Outer Space",  available: false },
-  { id: "jobs",  name: "Jobs",         available: false }
+  }
 ];
 
 // A puzzle's level comes from how many letters it is short: letters the words need, one word at a
