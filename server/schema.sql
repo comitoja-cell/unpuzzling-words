@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS events (
   device  TEXT    NOT NULL,   -- phone, tablet, desktop
   puzzle  TEXT    NOT NULL,   -- theme id; empty for a visit
   source  TEXT    NOT NULL,   -- the website that linked here, host name only; "share" for a shared result; empty if unknown
-  words   INTEGER NOT NULL DEFAULT 0  -- progress only: the most words spelled at once so far in this game
+  words   INTEGER NOT NULL DEFAULT 0, -- progress only: the most words spelled at once so far in this game
+  moves   INTEGER NOT NULL DEFAULT 0, -- progress and finish: moves made since this game's last report, so they add up
+  ms      INTEGER NOT NULL DEFAULT 0  -- the same for time on the clock
 );
 CREATE INDEX IF NOT EXISTS events_day ON events (day, kind);

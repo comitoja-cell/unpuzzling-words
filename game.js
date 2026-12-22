@@ -84,13 +84,13 @@
      Sends the random browser id, the kind of device, the puzzle and the most words spelled so far. No names, nothing typed.
      Never gets in the way: failures are ignored. "Don't count this browser" on the stats page turns it off. */
   const VISIT_GAP = 30 * 60000; // back after this long away counts as a new visit
-  const deviceKind = () => {
+  const device = (() => {
     const ua = navigator.userAgent, side = Math.min(screen.width, screen.height);
     if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "tablet"; // iPads say they're Macs
     if (/iPhone|iPod/.test(ua) || (/Android/.test(ua) && /Mobile/.test(ua))) return "phone";
     if (/Android/.test(ua) || touchScreen.matches) return side >= 600 ? "tablet" : "phone";
     return "desktop";
-  };
+  })();
   // Where this visit came from: a shared result's link (?from=share), or the site that linked here.
   let source = "";
   try { const h = new URL(document.referrer).hostname.toLowerCase(); if (h !== location.hostname) source = h; } catch (e) { /* no referrer */ }
@@ -98,9 +98,9 @@
     source = "share";
     try { window.history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* the tag just stays in the address */ }
   }
-  function track(kind, puzzle, words) {
+  function track(kind, puzzle, { words, moves, ms } = {}) {
     if (!API || navigator.webdriver || readJSON("uw.nocount") === true) return;
-    const url = API + "/events", body = JSON.stringify({ kind, puzzle, words, source, player: playerId, device: deviceKind() });
+    const url = API + "/events", body = JSON.stringify({ kind, puzzle, words, moves, ms, source, player: playerId, device });
     // Progress is often sent as the page closes, when only a beacon is sure to get out.
     if (kind === "progress" && navigator.sendBeacon?.(url, body)) return;
     fetch(url, { method: "POST", keepalive: true, headers: { "content-type": "text/plain" }, body }).catch(() => {}); // text/plain needs no permission check first
@@ -122,7 +122,7 @@
   let theme, N, tiles, gaps, tileAt, gapAt, cursor;
   let moves, history, won, found, foundCells;
   let startLetters; // the board as this puzzle began, for Start over
-  let mostWords = 0, sentWords = 0; // the most words spelled at once in this game, and the last count reported
+  let mostWords = 0, sentWords = 0, sentMoves = 0, sentMs = 0; // the most words spelled at once in this game, and what was last reported
   let counted = false; // this game already counts as started (its first move)
   let pendingRestart = 0, toastTimer = 0;
   // The clock runs only while the letters are showing: since = when it last started (0 = stopped).
@@ -182,7 +182,7 @@
     $("how-words").textContent = theme.words.length;
     $("puzzle-name").textContent = theme.name;
     $("puzzle-count").textContent = `Puzzle ${RELEASED.indexOf(theme) + 1} of ${RELEASED.length}.`;
-    mostWords = 0; update(); sentWords = mostWords; // words already there aren't news
+    mostWords = 0; update(); sentWords = mostWords; sentMoves = moves; sentMs = Math.round(elapsed); // what was already there isn't news
     renderTime();
   }
 
@@ -392,13 +392,18 @@
     if (won || since || view !== "play") return;
     since = lastMoveAt = Date.now(); showPaused();
   }
-  // Reports how far this game got: once when play stops (paused, page left, another game), not on every word.
+  // Reports how far this game got, and the moves and time since the last report. Sent when play stops (a minute without
+  // a move, page left, another game), not as it happens, to keep database writes low.
+  function sinceReport() {
+    const now = Math.round(clock()), r = { moves: Math.max(0, moves - sentMoves), ms: Math.max(0, now - sentMs) };
+    sentMoves = moves; sentMs = now;
+    return r;
+  }
   function reportProgress() {
-    if (!theme || won || !counted || mostWords <= sentWords) return;
-    sentWords = mostWords; track("progress", theme.id, mostWords);
+    if (!theme || won || !counted || (mostWords <= sentWords && moves <= sentMoves)) return;
+    sentWords = mostWords; track("progress", theme.id, { words: mostWords, ...sinceReport() });
   }
   function pauseNow(at = Date.now()) {
-    reportProgress();
     if (!since) return;
     elapsed = clock(at); since = 0;
     renderTime(); showPaused(); saveGame();
@@ -406,7 +411,7 @@
   function noteMove() { resume(); lastMoveAt = Date.now(); }
   function tick() {
     if (!since) return;
-    if (Date.now() - lastMoveAt > IDLE_MS) pauseNow(lastMoveAt + IDLE_MS);
+    if (Date.now() - lastMoveAt > IDLE_MS) { pauseNow(lastMoveAt + IDLE_MS); reportProgress(); }
     else { renderTime(); if (++ticks % 8 === 0) saveGame(); }
   }
   let ticks = 0;
@@ -461,7 +466,7 @@
     sound.win();
     finished = { puzzle: theme.id, name: theme.name, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]), added: null, average: null };
     $("name-input").value = readJSON("uw.name") || "";
-    track("finish", theme.id);
+    track("finish", theme.id, sinceReport());
     showWin(true);
     confetti();
     const f = finished;

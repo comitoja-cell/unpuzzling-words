@@ -51,8 +51,8 @@ button, select, input { font: inherit; color: inherit; }
 .seg button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--dim); cursor: pointer; white-space: nowrap; }
 .seg button[aria-pressed="true"] { background: var(--gold); color: var(--brown); font-weight: 600; }
 
-#numbers { transition: opacity 0.15s; }
-#numbers.loading { opacity: 0.5; }
+#numbers, #everyone { transition: opacity 0.15s; }
+.loading { opacity: 0.5; }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .tile { display: grid; align-content: start; gap: 1px; padding: 14px 16px; border: 2px solid transparent; border-radius: 14px; background: var(--card); text-align: left; cursor: pointer; }
 .tile:hover { border-color: var(--line); }
@@ -89,6 +89,10 @@ td b { font-weight: 600; }
 .stops span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .stops i { width: min(100%, 30px); border-radius: 4px 4px 0 0; background: var(--people); }
 .stops em { padding-top: 4px; border-top: 1px solid var(--line); color: var(--dim); font-style: normal; }
+.tabs { display: flex; gap: 22px; margin-top: 18px; border-bottom: 1px solid var(--line); }
+.tabs button { min-height: 44px; margin-bottom: -1px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--dim); font-size: 20px; cursor: pointer; }
+.tabs button[aria-selected="true"] { border-color: var(--gold); color: var(--text); font-weight: 600; }
+.more { margin-top: 14px; }
 .foot { display: grid; gap: 10px; margin-top: 26px; font-size: 16px; color: var(--dim); max-width: 74ch; }
 .foot label { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 18px; }
 .foot input { width: 20px; height: 20px; accent-color: var(--gold); }
@@ -123,6 +127,8 @@ td b { font-weight: 600; }
             <dt>Total</dt><dd>Every time it happened. Shown when it's different from the number of people.</dd>
             <dt>Visit</dt><dd>One trip to the site. Coming back after 30 minutes away is a new visit.</dd>
             <dt>Game started</dt><dd>Counted on the first move.</dd>
+            <dt>Moves and time</dt><dd>Everything a person played, finished or not. The time leaves out pauses. They come in when someone leaves the page, finishes, or goes a minute without a move.</dd>
+            <dt>Players</dt><dd>Numbered in the order they first visited. There are no names because nobody logs in.</dd>
             <dt>Where people stop</dt><dd>Leaves out anyone who played in the last hour.</dd>
             <dt>Days</dt><dd>Midnight to midnight, New York time.</dd>
           </dl>
@@ -132,11 +138,15 @@ td b { font-weight: 600; }
     </div>
     <p class="recent" id="recent"></p>
     <p class="error" id="page-error" role="alert" hidden></p>
+    <div class="tabs" role="tablist" aria-label="Pages">
+      <button type="button" role="tab" id="tab-overview" aria-controls="numbers">Overview</button>
+      <button type="button" role="tab" id="tab-players" aria-controls="everyone">All players</button>
+    </div>
     <div class="filters">
       <div class="seg" id="ranges" role="group" aria-label="Time range"></div>
       <div class="seg" id="devices" role="group" aria-label="Device"></div>
     </div>
-    <div id="numbers">
+    <div id="numbers" role="tabpanel" aria-labelledby="tab-overview">
       <div class="tiles" id="tiles" role="group" aria-label="Choose what the chart shows"></div>
       <div class="card">
         <div class="head"><h2 id="chart-title"></h2><p class="legend"><span style="--c:var(--people)">People</span><span style="--c:var(--total)">Total</span></p></div>
@@ -144,6 +154,7 @@ td b { font-weight: 600; }
         <details><summary>Show every day as a table</summary><div class="scroll"><table id="t-days"></table></div></details>
       </div>
       <div class="card"><h2>Puzzles</h2><div class="scroll"><table id="t-puzzles"></table></div></div>
+      <div class="card"><div class="head"><h2>Latest players</h2><button class="link" id="see-all" type="button"></button></div><div class="scroll"><table id="t-players"></table></div></div>
       <div class="card">
         <div class="head"><h2>Where people stop</h2><select class="pick" id="stop-pick" aria-label="Puzzle"></select></div>
         <p id="stop-note"></p>
@@ -153,6 +164,13 @@ td b { font-weight: 600; }
       <div class="two">
         <div class="card"><h2>Devices</h2><p class="dim" id="devices-note"></p><div class="scroll"><table id="t-devices"></table></div></div>
         <div class="card"><h2>Where visitors come from</h2><div class="scroll"><table id="t-sources"></table></div></div>
+      </div>
+    </div>
+    <div id="everyone" role="tabpanel" aria-labelledby="tab-players" hidden>
+      <div class="card">
+        <div class="head"><h2>All players</h2><p class="dim" id="all-note"></p></div>
+        <div class="scroll"><table id="t-all"></table></div>
+        <button class="pill more" id="all-more" type="button" hidden>Show more</button>
       </div>
     </div>
     <div class="foot">
@@ -169,11 +187,12 @@ td b { font-weight: 600; }
   const METRICS = [["visit", "Visits"], ["start", "Games started"], ["finish", "Games completed"], ["share", "Shares"]];
   const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
   let token = store.get("uw.stats"), days = 0, device = "", metric = "visit", stopAt = null, data = null, call = 0;
+  let view = location.hash === "#players" ? "players" : "overview", everyone = null; // everyone = { entries, players } so far
 
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const num = (n) => n.toLocaleString("en-US"), many = (n, one, more = one + "s") => `${num(n)} ${n === 1 ? one : more}`;
   const pct = (a, b) => (b ? `${Math.min(100, Math.round((a / b) * 100))}%` : null);
-  const clock = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   const day = (d, opts = { month: "short", day: "numeric" }) => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
 
   async function ask(path, init = {}) {
@@ -204,19 +223,24 @@ td b { font-weight: 600; }
   $("nocount").checked = store.get("uw.nocount") === true;
   $("nocount").addEventListener("change", (e) => store.set("uw.nocount", e.target.checked ? true : null));
 
-  async function load() {
+  let loadedAt = 0;
+  async function load(more = false) {
     if (!token) return gate();
-    const mine = ++call; $("numbers").classList.add("loading");
+    const mine = ++call, all = view === "players", box = $(all ? "everyone" : "numbers"); box.classList.add("loading");
     try {
-      const d = await ask(`/stats?days=${days}&device=${device}`, { headers: { authorization: "Bearer " + token } });
+      const skip = all && more && everyone ? everyone.players.length : 0;
+      const d = await ask(`/stats?days=${days}&device=${device}${all ? `&view=players&skip=${skip}` : ""}`, { headers: { authorization: "Bearer " + token } });
       if (mine !== call) return;
-      data = d; $("gate").hidden = true; $("page").hidden = false; $("page-error").hidden = true; render();
+      $("gate").hidden = true; $("page").hidden = false; $("page-error").hidden = true;
+      if (all) { everyone = skip ? { ...d, players: everyone.players.concat(d.players) } : d; renderEveryone(); }
+      else { data = d; render(); }
+      loadedAt = Date.now();
     } catch (err) {
       if (mine !== call) return;
-      if (err.status === 401) { token = null; store.set("uw.stats", null); return gate(data ? err.message : ""); }
-      if (!data) return gate(err.message);
+      if (err.status === 401) { token = null; store.set("uw.stats", null); return gate(loadedAt ? err.message : ""); }
+      if (!loadedAt) return gate(err.message);
       $("page-error").textContent = err.message; $("page-error").hidden = false;
-    } finally { if (mine === call) $("numbers").classList.remove("loading"); }
+    } finally { box.classList.remove("loading"); }
   }
 
   function segments(box, options, value, choose) {
@@ -226,6 +250,36 @@ td b { font-weight: 600; }
     segments($("ranges"), RANGES, () => days, (v) => { days = v; controls(); load(); });
     segments($("devices"), DEVICES, () => device, (v) => { device = v; controls(); load(); });
   }
+
+  // The total only when it says something the number of people doesn't.
+  const cell = (d) => el("td", {}, el("b", { textContent: num(d.people) }), ...(d.total !== d.people ? [el("small", { textContent: `${num(d.total)} total` })] : []));
+  const table = (id, heads, rows, none) => $(id).replaceChildren(el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { scope: "col", textContent: h })))),
+    el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
+  const text = (s) => el("td", { textContent: s });
+  // One row per person and puzzle: the latest on the overview, every one on the All players tab.
+  const playersTable = (id, rows) => table(id, ["Player", "Puzzle", "Moves", "Time", "Words", "Device", "Last played"], rows.map((r) => [
+    text(`Player ${num(r.number)}`), text(r.puzzle),
+    el("td", {}, el("b", { textContent: r.moves ? num(r.moves) : "Not in yet" }), ...(r.games > 1 ? [el("small", { textContent: `over ${num(r.games)} games` })] : [])),
+    text(r.moves ? clock(r.ms) : "Not in yet"),
+    text(r.finished ? `Finished all ${r.of}` : `Got to ${r.words} of ${r.of}`), text(DEVICES.find((x) => x[0] === r.device)[1]),
+    text(new Date(r.last).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))
+  ]), "Nobody has played in this range.");
+  function renderEveryone() {
+    const { entries, players } = everyone, left = entries - players.length;
+    playersTable("t-all", players);
+    $("all-note").textContent = !entries ? "" : left > 0 ? `Showing ${num(players.length)} of ${num(entries)}` : many(entries, "entry", "entries");
+    $("all-more").hidden = left <= 0;
+  }
+  function show(v) {
+    view = v; window.history.replaceState(null, "", v === "players" ? "#players" : location.pathname);
+    for (const [name, box] of [["overview", "numbers"], ["players", "everyone"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
+    $("recent").hidden = v !== "overview";
+    load();
+  }
+  $("tab-overview").addEventListener("click", () => show("overview"));
+  $("tab-players").addEventListener("click", () => show("players"));
+  $("see-all").addEventListener("click", () => { show("players"); $("tab-players").focus(); });
+  $("all-more").addEventListener("click", () => load(true));
 
   // "All time: 42 people visited, 18 started a game, 6 completed one and 2 shared." Follows the chosen range.
   function sentence(when, d) {
@@ -249,16 +303,14 @@ td b { font-weight: 600; }
     }));
     $("chart-title").textContent = `${METRICS.find((m) => m[0] === metric)[1]} by day`;
     chart();
-    // The total only when it says something the number of people doesn't.
-    const cell = (d) => el("td", {}, el("b", { textContent: num(d.people) }), ...(d.total !== d.people ? [el("small", { textContent: `${num(d.total)} total` })] : []));
-    const table = (id, heads, rows, none) => $(id).replaceChildren(el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { scope: "col", textContent: h })))),
-      el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
-    const text = (s) => el("td", { textContent: s }), names = METRICS.map((m) => m[1]);
+    const names = METRICS.map((m) => m[1]);
     table("t-days", ["Day", ...names], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), ...METRICS.map(([k]) => cell(d[k]))]));
-    table("t-puzzles", ["Puzzle", "Plays", "Completed", "Completion rate", "Shares", "Average first finish"], data.puzzles.map((p) => {
+    table("t-puzzles", ["Puzzle", "Plays", "Completed", "Completion rate", "Moves per person", "Time per person", "Shares", "Average first finish"], data.puzzles.map((p) => {
       const name = el("td", {}, `${p.number}: ${p.name}`), level = el("span", { className: "level", textContent: p.level }); level.dataset.level = p.level; name.append(level);
-      return [name, cell(p.start), cell(p.finish), text(pct(p.finish.people, p.start.people) || "No plays yet"), cell(p.share), p.average ? el("td", {}, clock(p.average.ms), el("small", { textContent: `${many(p.average.moves, "move")}, all time` })) : text("None yet")];
+      return [name, cell(p.start), cell(p.finish), text(pct(p.finish.people, p.start.people) || "No plays yet"), text(p.each ? num(p.each.moves) : "None yet"), text(p.each ? clock(p.each.ms) : "None yet"), cell(p.share), p.average ? el("td", {}, clock(p.average.ms), el("small", { textContent: `${many(p.average.moves, "move")}, all time` })) : text("None yet")];
     }));
+    playersTable("t-players", data.players);
+    $("see-all").textContent = `See all ${num(data.entries)}`; $("see-all").hidden = !data.entries;
     stops();
     const seen = data.devices.reduce((n, d) => n + d.visit.people, 0);
     $("devices-note").textContent = device ? "Always shows every device." : "";
@@ -320,8 +372,8 @@ td b { font-weight: 600; }
   let width = 0;
   new ResizeObserver(() => { const w = $("plot").clientWidth; if (data && w && w !== width) { width = w; chart(); } }).observe($("plot"));
   // Left open overnight, it catches up when you look at it again.
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && data && Date.now() - data.now > 5 * 60000) load(); });
-  controls(); load();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && loadedAt && Date.now() - loadedAt > 5 * 60000) load(); });
+  controls(); show(view);
 })();
 </script>
 </body>

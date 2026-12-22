@@ -48,7 +48,7 @@ function site() {
   const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const send = (kind, who, device, more = {}) => call("/events", { method: "POST", body: JSON.stringify({ kind, player: id(who), device, ...(kind === "visit" ? {} : { puzzle: "coffee" }), ...more }) });
   // An event as it would have been saved some days ago.
-  const past = (daysAgo, kind, who, device, words = 0) => { const at = Date.now() - daysAgo * 864e5; db.prepare("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(at, dayOf(at), kind, id(who), device, kind === "visit" ? "" : "coffee", "", words); };
+  const past = (daysAgo, kind, who, device, words = 0) => { const at = Date.now() - daysAgo * 864e5; db.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(at, dayOf(at), kind, id(who), device, kind === "visit" ? "" : "coffee", "", words); };
   const read = async (query = "days=0") => {
     const { token } = (await call("/stats/login", { method: "POST", body: JSON.stringify({ password: "test-only" }) })).body;
     return (await call("/stats?" + query, { headers: { authorization: "Bearer " + token } })).body;
@@ -109,4 +109,32 @@ test("the stats stay private, and junk or bots aren't counted", async () => {
   assert.equal((await s.send("start", 1, "toaster")).status, 400);
   await s.call("/events", { method: "POST", headers: { "user-agent": "Googlebot/2.1" }, body: JSON.stringify({ kind: "visit", player: "00000000-0000-4000-8000-000000000001", device: "desktop" }) });
   assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM events").get().n, 0);
+});
+
+test("moves and time add up per person, finished or not", async () => {
+  const s = site();
+  await s.send("visit", 1, "phone"); await s.send("visit", 2, "desktop"); await s.send("visit", 3, "phone"); // person 3 only looks
+  await s.send("start", 1, "phone"); await s.send("progress", 1, "phone", { words: 2, moves: 120, ms: 60000 }); await s.send("progress", 1, "phone", { words: 5, moves: 80, ms: 40000 }); // quits after 200
+  await s.send("start", 2, "desktop"); await s.send("progress", 2, "desktop", { words: 8, moves: 300, ms: 200000 }); await s.send("finish", 2, "desktop", { moves: 100, ms: 50000 }); // wins in 400
+  await s.send("start", 2, "desktop"); await s.send("progress", 2, "desktop", { words: 0, moves: 10, ms: 5000 }); // and plays again
+  const d = await s.read(), who = (n) => { const { last, ...r } = d.players.find((p) => p.number === n); return r; };
+  assert.equal(d.players.length, 2);
+  assert.deepEqual(who(1), { number: 1, puzzle: "Coffee", device: "phone", games: 1, moves: 200, ms: 100000, words: 5, finished: 0, of: 11 });
+  assert.deepEqual(who(2), { number: 2, puzzle: "Coffee", device: "desktop", games: 2, moves: 410, ms: 255000, words: 8, finished: 1, of: 11 });
+  assert.deepEqual(d.puzzles.find((p) => p.name === "Coffee").each, { moves: 305, ms: 177500 }); // (200 + 410) / 2 and (100 + 255) / 2 seconds
+  assert.ok(!JSON.stringify(d).includes("00000000-0000-4000")); // browser ids never leave the server
+  assert.deepEqual((await s.read("days=7&device=phone")).players.map((p) => p.number), [1]);
+});
+
+test("the full list pages through every player exactly once", async () => {
+  const s = site();
+  for (let i = 1; i <= 130; i++) s.past(i % 5, "start", i, i % 2 ? "phone" : "desktop");
+  const overview = await s.read(), one = await s.read("days=0&view=players"), two = await s.read("days=0&view=players&skip=100");
+  assert.deepEqual([overview.players.length, overview.entries], [50, 130]);
+  assert.deepEqual([one.players.length, two.players.length, two.entries], [100, 30, 130]);
+  assert.equal(new Set([...one.players, ...two.players].map((p) => p.number)).size, 130);
+  assert.deepEqual(one.players.slice(0, 50), overview.players);
+  assert.equal((await s.read("days=0&view=players&device=phone")).entries, 65);
+  assert.deepEqual((await site().read("days=0&view=players")).players, []);
+  assert.equal((await s.read("days=0&view=players&skip=-1")).error, "Bad request");
 });

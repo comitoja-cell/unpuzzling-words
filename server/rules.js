@@ -86,9 +86,12 @@ export function checkEvent(body, puzzles) {
   if (!EVENTS.includes(kind) || !DEVICES.includes(device) || typeof player !== "string" || !ID_RE.test(player)) return { ok: false };
   const p = puzzles.find((t) => t.id === body.puzzle && t.available);
   if (kind !== "visit" && !p) return { ok: false };
-  if (kind === "progress" && !(Number.isInteger(body.words) && body.words > 0 && body.words <= p.words.length)) return { ok: false };
+  if (kind === "progress" && !(Number.isInteger(body.words) && body.words >= 0 && body.words <= p.words.length)) return { ok: false };
+  // Moves and time since the last report. Games opened before these were counted don't send them.
+  const played = kind === "progress" || kind === "finish", moves = played ? body.moves ?? 0 : 0, ms = played ? body.ms ?? 0 : 0;
+  if (!Number.isInteger(moves) || moves < 0 || moves > MAX_MOVES || !Number.isInteger(ms) || ms < 0 || ms > MAX_MS) return { ok: false };
   const source = kind === "visit" && typeof body.source === "string" && /^[a-z0-9.-]{1,60}$/.test(body.source) ? body.source : "";
-  return { ok: true, entry: { kind, player, device, puzzle: kind === "visit" ? "" : p.id, source, words: kind === "progress" ? body.words : 0 } };
+  return { ok: true, entry: { kind, player, device, puzzle: kind === "visit" ? "" : p.id, source, words: kind === "progress" ? body.words : 0, moves, ms } };
 }
 
 // The player id, the clock and a full replay of the moves.

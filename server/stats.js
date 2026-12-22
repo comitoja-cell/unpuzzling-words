@@ -1,8 +1,9 @@
 /* Unpuzzling Words — visitor counts for the private stats page (stats/index.html).
 
-   POST /events { kind, player, device, puzzle?, source?, words? } -> 204   sent by the game (track() in game.js)
+   POST /events { kind, player, device, puzzle?, source?, words?, moves?, ms? } -> 204   sent by the game (track() in game.js)
    POST /stats/login { password }  -> 200 { token }                   good for TOKEN_DAYS
    GET  /stats?days=7|30|90|0[&device=phone|tablet|desktop]           needs Authorization: Bearer <token>; 0 = all time
+        &view=players[&skip=100]                                   every player, PAGE at a time
 
    "People" are distinct random browser ids: one person on a phone and a laptop counts as two.
    The password is the Worker secret STATS_PASSWORD. Until it's set, nobody can sign in. */
@@ -11,7 +12,7 @@ import { DEVICES, checkEvent } from "./rules.js";
 
 const ZONE = "America/New_York", DAY = 864e5, TOKEN_DAYS = 30, RANGES = [7, 30, 90, 0];
 const COUNTED = ["visit", "start", "finish", "share"]; // the four headline numbers
-const LOGINS_PER_HOUR = 10;
+const LOGINS_PER_HOUR = 10, RECENT = 50, PAGE = 100; // rows on the overview; rows at a time in the full list
 const BOTS = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit/i;
 
 export const dayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
@@ -25,8 +26,8 @@ export async function addEvent(body, req, env, now = Date.now()) {
   if (BOTS.test(req.headers.get("user-agent") || "")) return { status: 204 };
   if (env.EVENT_LIMIT && !(await env.EVENT_LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "unknown" })).success) return { status: 429, body: { error: "Too many" } };
   const e = check.entry;
-  await env.DB.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
-    .bind(now, dayOf(now), e.kind, e.player, e.device, e.puzzle, e.source, e.words).run();
+  await env.DB.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)")
+    .bind(now, dayOf(now), e.kind, e.player, e.device, e.puzzle, e.source, e.words, e.moves, e.ms).run();
   return { status: 204 };
 }
 
@@ -54,15 +55,34 @@ export async function signedIn(req, env, now = Date.now()) {
 }
 
 /* ---------- the numbers ---------- */
+// One row per person and puzzle, latest first. People are numbered in the order they first came; their browser ids stay here.
+const playersFrom = (env, from, device, skip, count) => env.DB.prepare(
+  `WITH ids AS (SELECT player, ROW_NUMBER() OVER (ORDER BY MIN(at), player) AS number FROM events GROUP BY player)
+   SELECT ids.number, e.puzzle, MAX(e.device) AS device, SUM(e.kind = 'start') AS games, SUM(e.moves) AS moves, SUM(e.ms) AS ms,
+     MAX(e.words) AS words, SUM(e.kind = 'finish') AS finished, MAX(e.at) AS last, COUNT(*) OVER () AS entries
+   FROM events e JOIN ids ON ids.player = e.player
+   WHERE e.day >= ?1 AND (?2 = '' OR e.device = ?2) AND e.kind IN ('start', 'progress', 'finish')
+   GROUP BY e.player, e.puzzle ORDER BY last DESC, ids.number LIMIT ?3 OFFSET ?4`
+).bind(from, device, count, skip);
+const named = (rows) => ({
+  entries: rows.length ? rows[0].entries : 0, // how many there are in all
+  players: rows.map(({ puzzle, entries, ...r }) => { const t = globalThis.UW_THEMES.find((x) => x.id === puzzle); return { ...r, puzzle: t ? t.name : puzzle, of: t ? t.words.length : r.words }; })
+});
+
 export async function stats(url, req, env, now = Date.now()) {
   if (!(await signedIn(req, env, now))) return { status: 401, body: { error: "Sign in again." } };
   const days = Number(url.searchParams.get("days") ?? 7), device = url.searchParams.get("device") || "";
   if (!RANGES.includes(days) || (device && !DEVICES.includes(device))) return { status: 400, body: { error: "Bad request" } };
   const today = dayOf(now), from = days ? addDays(today, 1 - days) : "0000-00-00";
+  if (url.searchParams.get("view") === "players") {
+    const skip = Number(url.searchParams.get("skip") || 0);
+    if (!Number.isInteger(skip) || skip < 0) return { status: 400, body: { error: "Bad request" } };
+    return { status: 200, body: { now, ...named((await playersFrom(env, from, device, skip, PAGE).all()).results) } };
+  }
   const count = "COUNT(*) AS total, COUNT(DISTINCT player) AS people";
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args);
   const only = "(?2 = '' OR device = ?2)";
-  const [totals, before, daily, devices, puzzles, sources, returning, first, averages, stops] = (await env.DB.batch([
+  const [totals, before, daily, devices, puzzles, sources, returning, first, averages, stops, effort, players] = (await env.DB.batch([
     q(`SELECT kind, ${count} FROM events WHERE day >= ?1 AND ${only} GROUP BY kind`, from, device),
     // The same stretch one range earlier, up to the same time of day, so a morning isn't compared with a full day.
     q(`SELECT kind, ${count} FROM events WHERE day >= ?1 AND ${only} AND at < ?3 GROUP BY kind`, days ? addDays(from, -days) : "9999", device, now - days * DAY),
@@ -76,7 +96,9 @@ export async function stats(url, req, env, now = Date.now()) {
     // People who played but haven't finished, by the most words they've had at once. Skips anyone active in the last hour.
     q(`SELECT puzzle, words, COUNT(*) AS people FROM (SELECT puzzle, player, MAX(words) AS words FROM events
          WHERE day >= ?1 AND ${only} AND kind IN ('start', 'progress', 'finish')
-         GROUP BY puzzle, player HAVING SUM(kind = 'finish') = 0 AND MAX(at) < ?3) GROUP BY puzzle, words`, from, device, now - 36e5)
+         GROUP BY puzzle, player HAVING SUM(kind = 'finish') = 0 AND MAX(at) < ?3) GROUP BY puzzle, words`, from, device, now - 36e5),
+    q(`SELECT puzzle, SUM(moves) AS moves, SUM(ms) AS ms, COUNT(DISTINCT player) AS people FROM events WHERE day >= ?1 AND ${only} AND moves > 0 GROUP BY puzzle`, from, device),
+    playersFrom(env, from, device, 0, RECENT)
   ])).map((r) => r.results);
   const pick = (rows) => Object.fromEntries(COUNTED.map((k) => {
     const r = rows.find((x) => x.kind === k); return [k, { total: r ? r.total : 0, people: r ? r.people : 0 }];
@@ -91,8 +113,10 @@ export async function stats(url, req, env, now = Date.now()) {
       const a = averages.find((r) => r.puzzle === t.id);
       const stopped = Array(t.words.length + 1).fill(0);
       stops.forEach((r) => { if (r.puzzle === t.id && r.words <= t.words.length) stopped[r.words] = r.people; });
-      return { number: i + 1, name: t.name, stopped, level: globalThis.UW_LEVEL(t), ...pick(puzzles.filter((r) => r.puzzle === t.id)), average: a ? { ms: Math.round(a.ms), moves: Math.round(a.moves) } : null };
+      const m = effort.find((r) => r.puzzle === t.id);
+      return { number: i + 1, name: t.name, stopped, each: m ? { moves: Math.round(m.moves / m.people), ms: Math.round(m.ms / m.people) } : null, level: globalThis.UW_LEVEL(t), ...pick(puzzles.filter((r) => r.puzzle === t.id)), average: a ? { ms: Math.round(a.ms), moves: Math.round(a.moves) } : null };
     }).reverse(),
+    ...named(players),
     sources
   } };
 }

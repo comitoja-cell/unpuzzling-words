@@ -81,10 +81,14 @@ test("a finish needs no name but must be a real, verified game", () => {
 
 test("only known events are counted, and only what's needed is kept", () => {
   const ev = (over = {}) => checkEvent({ kind: "start", player: PLAYER, device: "phone", puzzle: "tiny", ...over }, PUZZLES);
-  assert.deepEqual(ev({ name: "Jake", extra: 1 }).entry, { kind: "start", player: PLAYER, device: "phone", puzzle: "tiny", source: "", words: 0 });
-  assert.deepEqual(ev({ kind: "visit", source: "www.reddit.com" }).entry, { kind: "visit", player: PLAYER, device: "phone", puzzle: "", source: "www.reddit.com", words: 0 });
+  assert.deepEqual(ev({ name: "Jake", extra: 1 }).entry, { kind: "start", player: PLAYER, device: "phone", puzzle: "tiny", source: "", words: 0, moves: 0, ms: 0 });
+  assert.deepEqual(ev({ kind: "visit", source: "www.reddit.com" }).entry, { kind: "visit", player: PLAYER, device: "phone", puzzle: "", source: "www.reddit.com", words: 0, moves: 0, ms: 0 });
   assert.equal(ev({ kind: "progress", words: 1 }).entry.words, 1);
-  for (const words of [0, 99, 1.5, "1", undefined]) assert.equal(ev({ kind: "progress", words }).ok, false);
+  assert.equal(ev({ kind: "progress", words: 0, moves: 40 }).entry.moves, 40);
+  assert.equal(ev({ kind: "start", moves: 40 }).entry.moves, 0);
+  for (const moves of [-1, 1.5, "9", 1e6]) assert.equal(ev({ kind: "finish", moves }).ok, false);
+  for (const ms of [-1, 1.5, "9", 1e12]) assert.equal(ev({ kind: "finish", ms }).ok, false);
+  for (const words of [-1, 99, 1.5, "1", undefined]) assert.equal(ev({ kind: "progress", words }).ok, false);
   assert.equal(ev({ kind: "visit", source: "<script>" }).entry.source, "");
   for (const bad of [{ kind: "nope" }, { device: "toaster" }, { player: "x" }, { puzzle: "nope" }, { puzzle: undefined }]) assert.equal(ev(bad).ok, false);
   for (const body of [null, [], "x", 5]) assert.equal(checkEvent(body, PUZZLES).ok, false);
