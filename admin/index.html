@@ -369,7 +369,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     text(`Player ${num(r.number)}`), text(r.puzzle),
     el("td", {}, el("b", { textContent: r.moves ? num(r.moves) : "Not in yet" })),
     text(r.moves ? clock(r.ms) : "Not in yet"),
-    text(r.finished ? `Finished all ${r.of}` : `Got to ${r.words} of ${r.of}`), text(DEVICES.find((x) => x[0] === r.device)[1]), text(r.place || "Not recorded"),
+    text(`${r.finished ? r.of : r.words} of ${r.of}`), text(DEVICES.find((x) => x[0] === r.device)[1]), text(r.place || "Not recorded"),
     text(new Date(r.last).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))
   ]), "Nobody has played in this range.");
   function renderEveryone() {
