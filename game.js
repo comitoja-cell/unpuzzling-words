@@ -496,7 +496,7 @@
 
   // "3:17 faster than average" and the average itself, once a few people have finished this puzzle.
   const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
-  const averageLine = (a) => `Average ${fmt(a.ms)} and ${plural(a.moves, "move")}, from ${plural(a.count, "solve")}`;
+  const averageLine = (a) => `Average time: ${fmt(a.ms)}\nAverage move count: ${plural(a.moves, "move")}`;
   function renderAverage() {
     const a = finished && finished.average, el = $("win-avg");
     el.hidden = !(a && a.count >= 2);

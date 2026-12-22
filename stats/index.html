@@ -44,8 +44,6 @@ button, select, input { font: inherit; color: inherit; }
 .info dl { margin: 10px 0 0; }
 .info dt { margin-top: 10px; font-weight: 600; }
 .info dd { margin: 0; color: var(--dim); font-size: 17px; line-height: 1.35; }
-.recent { margin-top: 10px; font-size: 20px; text-wrap: pretty; }
-.recent b { color: var(--gold); font-weight: 600; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 16px; }
 .seg { display: inline-flex; padding: 2px; border: 2px solid var(--line); border-radius: 999px; }
 .seg button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--dim); cursor: pointer; white-space: nowrap; }
@@ -136,7 +134,6 @@ td b { font-weight: 600; }
       </div>
       <button class="link" id="signout" type="button">Sign out</button>
     </div>
-    <p class="recent" id="recent"></p>
     <p class="error" id="page-error" role="alert" hidden></p>
     <div class="tabs" role="tablist" aria-label="Pages">
       <button type="button" role="tab" id="tab-overview" aria-controls="numbers">Overview</button>
@@ -273,7 +270,6 @@ td b { font-weight: 600; }
   function show(v) {
     view = v; window.history.replaceState(null, "", v === "players" ? "#players" : location.pathname);
     for (const [name, box] of [["overview", "numbers"], ["players", "everyone"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
-    $("recent").hidden = v !== "overview";
     load();
   }
   $("tab-overview").addEventListener("click", () => show("overview"));
@@ -281,13 +277,7 @@ td b { font-weight: 600; }
   $("see-all").addEventListener("click", () => { show("players"); $("tab-players").focus(); });
   $("all-more").addEventListener("click", () => load(true));
 
-  // "All time: 42 people visited, 18 started a game, 6 completed one and 2 shared." Follows the chosen range.
-  function sentence(when, d) {
-    if (!d.visit.people && !d.start.people) return [el("b", { textContent: when }), ": no visitors yet."];
-    return [el("b", { textContent: when }), `: ${many(d.visit.people, "person", "people")} visited, ${num(d.start.people)} started a game, ${num(d.finish.people)} completed one and ${num(d.share.people)} shared.`];
-  }
   function render() {
-    $("recent").replaceChildren(...sentence(days ? `Last ${days} days` : "All time", data.totals));
     const t = data.totals, b = data.before;
     const rate = { visit: t.visit.people ? `${pct(data.returning, t.visit.people)} have come back on another day` : "", start: pct(t.start.people, t.visit.people) && `${pct(t.start.people, t.visit.people)} of visitors`, finish: pct(t.finish.people, t.start.people) && `${pct(t.finish.people, t.start.people)} of people who started`, share: pct(t.share.people, t.finish.people) && `${pct(t.share.people, t.finish.people)} of people who completed` };
     const change = (k) => {
@@ -298,8 +288,7 @@ td b { font-weight: 600; }
     $("tiles").replaceChildren(...METRICS.map(([k, label]) => {
       const e = el("button", { type: "button", className: "tile", onclick: () => { metric = k; render(); $("tiles").children[METRICS.findIndex((m) => m[0] === k)].focus(); } },
         el("span", { className: "name", textContent: label }), el("span", { className: "big" }, num(t[k].people), el("small", { textContent: `${k === "visit" ? " unique" : ""} ${t[k].people === 1 ? "person" : "people"}` })),
-        ...(k === "visit" ? [el("span", { className: "big" }, num(t[k].total), el("small", { textContent: ` total ${t[k].total === 1 ? "visit" : "visits"}` }))] : []),
-        ...[k !== "visit" && t[k].total !== t[k].people && `${num(t[k].total)} in total`, rate[k], change(k)].filter(Boolean).map((x) => el("span", { className: "note", textContent: x })));
+        ...[k === "visit" ? many(t[k].total, "total visit") : t[k].total !== t[k].people && `${num(t[k].total)} in total`, rate[k], change(k)].filter(Boolean).map((x) => el("span", { className: "note", textContent: x })));
       e.setAttribute("aria-pressed", k === metric); return e;
     }));
     $("chart-title").textContent = `${METRICS.find((m) => m[0] === metric)[1]} by day`;

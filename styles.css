@@ -106,7 +106,7 @@ kbd {
 .scores-pick option { background: var(--brown); color: var(--text); font-size: 17px; }
 .scores-pick .icon { position: absolute; right: 12px; top: 12px; pointer-events: none; }
 .scores-nav :focus-visible { outline-color: var(--brown); }
-.scores-avg { margin: 14px 0 0; color: var(--brown); font-size: 18px; font-variant-numeric: lining-nums; }
+.scores-avg { margin: 14px 0 0; color: var(--brown); font-size: 18px; line-height: 1.4; white-space: pre-line; font-variant-numeric: lining-nums; }
 .scores-note { margin: 16px 0 0; font-size: 20px; line-height: 1.35; font-variant-numeric: lining-nums; }
 .scores-table { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 19px; text-align: left; font-variant-numeric: lining-nums tabular-nums; }
 .scores-table.loading { opacity: 0.4; }
@@ -355,7 +355,7 @@ kbd {
 .win-stats span + span::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 14px 0 0; border-radius: 50%; background: var(--line); vertical-align: 0.25em; }
 .win-avg { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-variant-numeric: lining-nums tabular-nums; }
 .win-avg strong { display: block; color: var(--gold); font-size: 19px; font-weight: 600; }
-.win-avg span { display: block; margin-top: 2px; color: var(--text-dim); font-size: 16px; }
+.win-avg span { display: block; margin-top: 2px; color: var(--text-dim); font-size: 16px; line-height: 1.4; white-space: pre-line; }
 .name-form { margin-top: 26px; }
 .name-row { display: flex; padding: 4px; border: 2px solid var(--gold); border-radius: 999px; background: var(--tile); }
 .name-row:focus-within { box-shadow: 0 0 0 3px rgba(212, 162, 76, 0.35); }
