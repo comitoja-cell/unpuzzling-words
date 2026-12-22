@@ -78,7 +78,9 @@ row from the `scores` table (and from `finishes`, to take it out of the averages
 `stats/index.html`, at https://unpuzzlingwords.com/stats/, is Jake's private dashboard: visits, games started,
 completed and shared, by day, device, puzzle and source, as people (distinct browsers) and totals. It also shows
 how many words people reached in puzzles they didn't finish, and visits from shared results (`?from=share`). The game sends
-one small event for each (`track()` in `game.js`); `server/stats.js` stores and adds them up. The page itself holds
+one small event for each (`track()` in `game.js`); `server/stats.js` stores and adds them up. Progress is sent
+once when play stops, not per word, because the free plan caps database writes at 100,000 a day for the whole
+account; past that the leaderboard stops too. A full play is about 15 writes. The page itself holds
 no numbers. It asks for the password in the Worker secret `STATS_PASSWORD`; changing that secret signs everyone out.
 When uploading the Worker through the API instead of wrangler, send `keep_bindings: ["secret_text"]` or the secret is lost.
 To test locally, put `STATS_PASSWORD=anything` in `server/.dev.vars` (never committed) and run `npx wrangler dev`.

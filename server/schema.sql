@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS finishes (
   PRIMARY KEY (puzzle, player)
 );
 
--- What visitors do, for the private stats page. One row per visit, start, new word, finish or share.
+-- What visitors do, for the private stats page. One row per visit, start, progress report, finish or share.
+-- One index only: each one is another write per event, and the free plan caps writes per day.
 CREATE TABLE IF NOT EXISTS events (
   at      INTEGER NOT NULL,   -- ms since 1970
   day     TEXT    NOT NULL,   -- YYYY-MM-DD in New York
@@ -42,4 +43,3 @@ CREATE TABLE IF NOT EXISTS events (
   words   INTEGER NOT NULL DEFAULT 0  -- progress only: the most words spelled at once so far in this game
 );
 CREATE INDEX IF NOT EXISTS events_day ON events (day, kind);
-CREATE INDEX IF NOT EXISTS events_player ON events (player, kind, day);

@@ -27,3 +27,86 @@ test("only the right password signs in, and only until the token runs out", asyn
   assert.equal(await signedIn(ask(token.replace(/^./, "2")), env, now), false);
   assert.equal(await signedIn(ask(), env, now), false);
 });
+
+/* ---------- the numbers, checked by hand against the real SQL ----------
+   A tiny stand-in for D1 on Node's own SQLite, loaded with server/schema.sql. */
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import worker from "../server/worker.js";
+
+function site() {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../server/schema.sql", import.meta.url), "utf8"));
+  const prepare = (sql, args = []) => ({
+    bind: (...a) => prepare(sql, a),
+    all: async () => ({ results: db.prepare(sql).all(...args).map((r) => ({ ...r })) }),
+    first: async () => { const r = db.prepare(sql).get(...args); return r ? { ...r } : null; },
+    run: async () => db.prepare(sql).run(...args)
+  });
+  const env = { STATS_PASSWORD: "test-only", DB: { prepare, batch: (list) => Promise.all(list.map((s) => s.all())) } };
+  const call = async (path, init = {}) => { const res = await worker.fetch(new Request("https://x" + path, init), env); return { status: res.status, body: res.status === 204 ? null : await res.json() }; };
+  const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const send = (kind, who, device, more = {}) => call("/events", { method: "POST", body: JSON.stringify({ kind, player: id(who), device, ...(kind === "visit" ? {} : { puzzle: "coffee" }), ...more }) });
+  // An event as it would have been saved some days ago.
+  const past = (daysAgo, kind, who, device, words = 0) => { const at = Date.now() - daysAgo * 864e5; db.prepare("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(at, dayOf(at), kind, id(who), device, kind === "visit" ? "" : "coffee", "", words); };
+  const read = async (query = "days=0") => {
+    const { token } = (await call("/stats/login", { method: "POST", body: JSON.stringify({ password: "test-only" }) })).body;
+    return (await call("/stats?" + query, { headers: { authorization: "Bearer " + token } })).body;
+  };
+  return { db, call, send, past, read };
+}
+const n = (people, total) => ({ people, total });
+
+test("an empty site reads as zeros, not errors", async () => {
+  const d = await site().read();
+  assert.deepEqual(d.totals, { visit: n(0, 0), start: n(0, 0), finish: n(0, 0), share: n(0, 0) });
+  assert.equal(d.days.length, 1);
+  assert.equal(d.puzzles[0].average, null);
+});
+
+test("people and totals add up, by device, puzzle and source", async () => {
+  const s = site();
+  // Ann (phone) visits twice, plays twice, finishes once, shares twice. Bo (desktop) comes from a shared link and stops. Cy (tablet) only looks.
+  for (const [kind, who, device, more] of [["visit", 1, "phone"], ["visit", 1, "phone"], ["start", 1, "phone"], ["start", 1, "phone"], ["finish", 1, "phone"], ["share", 1, "phone"], ["share", 1, "phone"],
+    ["visit", 2, "desktop", { source: "share" }], ["start", 2, "desktop"], ["progress", 2, "desktop", { words: 4 }], ["visit", 3, "tablet", { source: "www.reddit.com" }]]) assert.equal((await s.send(kind, who, device, more)).status, 204);
+  const d = await s.read();
+  assert.deepEqual(d.totals, { visit: n(3, 4), start: n(2, 3), finish: n(1, 1), share: n(1, 2) });
+  assert.deepEqual(d.days.at(-1).start, n(2, 3));
+  assert.deepEqual(d.devices.map((x) => [x.device, x.visit, x.start]), [["phone", n(1, 2), n(1, 2)], ["tablet", n(1, 1), n(0, 0)], ["desktop", n(1, 1), n(1, 1)]]);
+  assert.deepEqual(d.puzzles.find((p) => p.name === "Coffee").start, n(2, 3));
+  assert.deepEqual(d.sources.map((x) => [x.source, x.people, x.total]).sort(), [["", 1, 2], ["share", 1, 1], ["www.reddit.com", 1, 1]]);
+  assert.deepEqual((await s.read("days=7&device=phone")).totals, { visit: n(1, 2), start: n(1, 2), finish: n(1, 1), share: n(1, 2) });
+});
+
+test("ranges, comparisons and returning visitors", async () => {
+  const s = site();
+  s.past(20, "visit", 1, "phone"); s.past(9, "visit", 2, "phone"); s.past(2, "visit", 1, "phone"); s.past(1, "visit", 3, "phone"); s.past(1, "visit", 3, "phone");
+  const week = await s.read("days=7");
+  assert.deepEqual(week.totals.visit, n(2, 3));
+  assert.deepEqual(week.before.visit, n(1, 1));
+  assert.equal(week.returning, 1); // only person 1 has come on two different days
+  assert.equal(week.days.length, 7);
+  assert.equal((await s.read("days=30")).before, null); // tracking is younger than the 30 days before
+  assert.deepEqual((await s.read("days=0")).totals.visit, n(3, 5));
+});
+
+test("where people stop: the furthest they got, only if they never finished and aren't still playing", async () => {
+  const s = site();
+  s.past(2, "start", 1, "phone"); s.past(2, "progress", 1, "phone", 3); s.past(1, "progress", 1, "phone", 7); // got to 7
+  s.past(1, "start", 2, "phone"); // never spelled a word
+  s.past(1, "start", 3, "phone"); s.past(1, "progress", 3, "phone", 9); s.past(1, "finish", 3, "phone"); // finished
+  await s.send("start", 4, "phone"); await s.send("progress", 4, "phone", { words: 5 }); // playing right now
+  const { stopped } = (await s.read()).puzzles.find((p) => p.name === "Coffee");
+  assert.deepEqual(stopped, [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
+});
+
+test("the stats stay private, and junk or bots aren't counted", async () => {
+  const s = site();
+  assert.equal((await s.call("/stats?days=0")).status, 401);
+  assert.equal((await s.call("/stats?days=0", { headers: { authorization: "Bearer 1999999999999." + "0".repeat(64) } })).status, 401);
+  assert.equal((await s.call("/events")).status, 405);
+  assert.equal((await s.call("/events", { method: "POST", body: "not json" })).status, 400);
+  assert.equal((await s.send("start", 1, "toaster")).status, 400);
+  await s.call("/events", { method: "POST", headers: { "user-agent": "Googlebot/2.1" }, body: JSON.stringify({ kind: "visit", player: "00000000-0000-4000-8000-000000000001", device: "desktop" }) });
+  assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM events").get().n, 0);
+});

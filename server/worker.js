@@ -120,40 +120,47 @@ async function addScore(req, env, origin) {
 }
 
 export default {
-  async fetch(req, env) {
-    const origin = req.headers.get("origin") || "", url = new URL(req.url);
-    if (req.method === "OPTIONS") return reply(origin, null, 204);
-    if (url.pathname === "/finishes") {
-      if (req.method !== "POST") return reply(origin, { error: "Not allowed" }, 405);
-      try { return await addFinish(req, env, origin); }
-      catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
-    }
-    if (["/events", "/stats", "/stats/login"].includes(url.pathname)) {
-      if (req.method !== (url.pathname === "/stats" ? "GET" : "POST")) return reply(origin, { error: "Not allowed" }, 405);
-      try {
-        let r;
-        if (url.pathname === "/stats") r = await stats(url, req, env);
-        else {
-          const read = await readBody(req, origin);
-          if (read instanceof Response) return read;
-          r = await (url.pathname === "/events" ? addEvent : login)(read.body, req, env, overLimit);
-        }
-        return reply(origin, r.body, r.status);
-      } catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
-    }
-    if (url.pathname !== "/scores") return reply(origin, { error: "Not found" }, 404);
-    try {
-      if (req.method === "GET") {
-        const p = globalThis.UW_THEMES.find((t) => t.id === url.searchParams.get("puzzle") && t.available);
-        if (!p) return reply(origin, { error: "Unknown puzzle" }, 404);
-        const [list, avg] = await Promise.all([top(env, p.id, url.searchParams.get("player")), average(env, p.id)]);
-        return reply(origin, { top: list, average: avg });
-      }
-      if (req.method === "POST") return await addScore(req, env, origin);
-      return reply(origin, { error: "Not allowed" }, 405);
-    } catch (e) {
-      console.error(e);
-      return reply(origin, { error: "Something went wrong. Try again." }, 500);
-    }
+  // Finish what was asked even if the visitor leaves first: closing the page would otherwise cancel the write.
+  fetch(req, env, ctx) {
+    const done = handle(req, env);
+    ctx?.waitUntil(done);
+    return done;
   }
 };
+
+async function handle(req, env) {
+  const origin = req.headers.get("origin") || "", url = new URL(req.url);
+  if (req.method === "OPTIONS") return reply(origin, null, 204);
+  if (url.pathname === "/finishes") {
+    if (req.method !== "POST") return reply(origin, { error: "Not allowed" }, 405);
+    try { return await addFinish(req, env, origin); }
+    catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
+  }
+  if (["/events", "/stats", "/stats/login"].includes(url.pathname)) {
+    if (req.method !== (url.pathname === "/stats" ? "GET" : "POST")) return reply(origin, { error: "Not allowed" }, 405);
+    try {
+      let r;
+      if (url.pathname === "/stats") r = await stats(url, req, env);
+      else {
+        const read = await readBody(req, origin);
+        if (read instanceof Response) return read;
+        r = url.pathname === "/events" ? await addEvent(read.body, req, env) : await login(read.body, req, env, overLimit);
+      }
+      return reply(origin, r.body, r.status);
+    } catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
+  }
+  if (url.pathname !== "/scores") return reply(origin, { error: "Not found" }, 404);
+  try {
+    if (req.method === "GET") {
+      const p = globalThis.UW_THEMES.find((t) => t.id === url.searchParams.get("puzzle") && t.available);
+      if (!p) return reply(origin, { error: "Unknown puzzle" }, 404);
+      const [list, avg] = await Promise.all([top(env, p.id, url.searchParams.get("player")), average(env, p.id)]);
+      return reply(origin, { top: list, average: avg });
+    }
+    if (req.method === "POST") return await addScore(req, env, origin);
+    return reply(origin, { error: "Not allowed" }, 405);
+  } catch (e) {
+    console.error(e);
+    return reply(origin, { error: "Something went wrong. Try again." }, 500);
+  }
+}

@@ -100,8 +100,10 @@
   }
   function track(kind, puzzle, words) {
     if (!API || navigator.webdriver || readJSON("uw.nocount") === true) return;
-    // text/plain needs no permission check first; keepalive lets it finish if the page closes.
-    fetch(API + "/events", { method: "POST", keepalive: true, headers: { "content-type": "text/plain" }, body: JSON.stringify({ kind, puzzle, words, source, player: playerId, device: deviceKind() }) }).catch(() => {});
+    const url = API + "/events", body = JSON.stringify({ kind, puzzle, words, source, player: playerId, device: deviceKind() });
+    // Progress is often sent as the page closes, when only a beacon is sure to get out.
+    if (kind === "progress" && navigator.sendBeacon?.(url, body)) return;
+    fetch(url, { method: "POST", keepalive: true, headers: { "content-type": "text/plain" }, body }).catch(() => {}); // text/plain needs no permission check first
   }
   function noteVisit() {
     if (document.visibilityState === "hidden") return;
@@ -111,13 +113,16 @@
     writeJSON("uw.seen", now);
   }
   noteVisit();
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") writeJSON("uw.seen", Date.now()); else noteVisit(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return noteVisit();
+    writeJSON("uw.seen", Date.now()); reportProgress(); // the last chance to hear from a phone
+  });
 
   /* ---------- state ---------- */
   let theme, N, tiles, gaps, tileAt, gapAt, cursor;
   let moves, history, won, found, foundCells;
   let startLetters; // the board as this puzzle began, for Start over
-  let mostWords = 0; // the most words spelled at once in this game
+  let mostWords = 0, sentWords = 0; // the most words spelled at once in this game, and the last count reported
   let counted = false; // this game already counts as started (its first move)
   let pendingRestart = 0, toastTimer = 0;
   // The clock runs only while the letters are showing: since = when it last started (0 = stopped).
@@ -132,6 +137,7 @@
   /* ---------- setup ---------- */
   function newGame(opts) {
     const restore = opts && opts.letters ? opts : null;
+    reportProgress(); // of the game being replaced
     theme = (opts && RELEASED.find((t) => t.id === opts.theme)) || CURRENT;
     N = theme.size;
     const total = N * N;
@@ -176,7 +182,7 @@
     $("how-words").textContent = theme.words.length;
     $("puzzle-name").textContent = theme.name;
     $("puzzle-count").textContent = `Puzzle ${RELEASED.indexOf(theme) + 1} of ${RELEASED.length}.`;
-    mostWords = Infinity; update(); mostWords = found.size; // words already there aren't news
+    mostWords = 0; update(); sentWords = mostWords; // words already there aren't news
     renderTime();
   }
 
@@ -376,7 +382,7 @@
 
     if (!won && found.size === theme.words.length) win();
     else if (moves) saveGame();
-    if (!won && found.size > mostWords) { mostWords = found.size; track("progress", theme.id, mostWords); }
+    mostWords = Math.max(mostWords, found.size);
   }
 
   /* Timer: runs whenever the letters are visible. It stops, and the letters hide, after IDLE_MS
@@ -386,7 +392,13 @@
     if (won || since || view !== "play") return;
     since = lastMoveAt = Date.now(); showPaused();
   }
+  // Reports how far this game got: once when play stops (paused, page left, another game), not on every word.
+  function reportProgress() {
+    if (!theme || won || !counted || mostWords <= sentWords) return;
+    sentWords = mostWords; track("progress", theme.id, mostWords);
+  }
   function pauseNow(at = Date.now()) {
+    reportProgress();
     if (!since) return;
     elapsed = clock(at); since = 0;
     renderTime(); showPaused(); saveGame();
@@ -821,7 +833,7 @@
   $("set-sound").addEventListener("change", (e) => { settings.sound = e.target.checked; saveSettings(); applySound(); if (settings.sound) sound.confirm(); });
   [$("help"), $("settings"), $("menu"), $("win")].forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) (ov.id === "win" ? admire() : closeOverlays()); }));
   $("board-wrap").addEventListener("click", (e) => { if (!since && !won) { e.stopPropagation(); resume(); focusBoard(); } }, true);
-  window.addEventListener("pagehide", () => { if (since) saveGame(); });
+  window.addEventListener("pagehide", () => { reportProgress(); if (since) saveGame(); });
   boardEl.addEventListener("focus", () => boardEl.classList.add("focused"));
   boardEl.addEventListener("blur", () => boardEl.classList.remove("focused"));
 

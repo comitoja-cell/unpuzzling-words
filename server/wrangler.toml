@@ -11,3 +11,12 @@ enabled = true
 binding = "DB"
 database_name = "unpuzzling-words"
 database_id = "77a02f24-3962-4da5-a7af-fc125911acfc"
+
+# Visitor counts: at most this many events a minute from one network. Approximate, and costs no database writes.
+[[ratelimits]]
+name = "EVENT_LIMIT"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 120
+  period = 60

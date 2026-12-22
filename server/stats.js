@@ -11,17 +11,19 @@ import { DEVICES, checkEvent } from "./rules.js";
 
 const ZONE = "America/New_York", DAY = 864e5, TOKEN_DAYS = 30, RANGES = [7, 30, 90, 0];
 const COUNTED = ["visit", "start", "finish", "share"]; // the four headline numbers
-const EVENTS_PER_HOUR = 300, LOGINS_PER_HOUR = 10;
+const LOGINS_PER_HOUR = 10;
 const BOTS = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit/i;
 
 export const dayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
 export const addDays = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n * DAY).toISOString().slice(0, 10);
 
-export async function addEvent(body, req, env, overLimit, now = Date.now()) {
+// Written to be cheap: the free plan allows 100,000 row writes a day for everything, leaderboard included.
+// One event is two (the row and its index). The per-network limit (wrangler.toml) uses no database at all.
+export async function addEvent(body, req, env, now = Date.now()) {
   const check = checkEvent(body, globalThis.UW_THEMES);
   if (!check.ok) return { status: 400, body: { error: "Bad request" } };
   if (BOTS.test(req.headers.get("user-agent") || "")) return { status: 204 };
-  if (await overLimit(env, req, "event", EVENTS_PER_HOUR)) return { status: 429, body: { error: "Too many" } };
+  if (env.EVENT_LIMIT && !(await env.EVENT_LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "unknown" })).success) return { status: 429, body: { error: "Too many" } };
   const e = check.entry;
   await env.DB.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
     .bind(now, dayOf(now), e.kind, e.player, e.device, e.puzzle, e.source, e.words).run();
@@ -60,7 +62,7 @@ export async function stats(url, req, env, now = Date.now()) {
   const count = "COUNT(*) AS total, COUNT(DISTINCT player) AS people";
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args);
   const only = "(?2 = '' OR device = ?2)";
-  const [totals, before, daily, devices, puzzles, sources, returning, recent, first, averages, stops] = (await env.DB.batch([
+  const [totals, before, daily, devices, puzzles, sources, returning, first, averages, stops] = (await env.DB.batch([
     q(`SELECT kind, ${count} FROM events WHERE day >= ?1 AND ${only} GROUP BY kind`, from, device),
     // The same stretch one range earlier, up to the same time of day, so a morning isn't compared with a full day.
     q(`SELECT kind, ${count} FROM events WHERE day >= ?1 AND ${only} AND at < ?3 GROUP BY kind`, days ? addDays(from, -days) : "9999", device, now - days * DAY),
@@ -69,7 +71,6 @@ export async function stats(url, req, env, now = Date.now()) {
     q(`SELECT puzzle, kind, ${count} FROM events WHERE day >= ?1 AND ${only} AND kind <> 'visit' GROUP BY puzzle, kind`, from, device),
     q(`SELECT source, ${count} FROM events WHERE day >= ?1 AND ${only} AND kind = 'visit' GROUP BY source ORDER BY people DESC, total DESC LIMIT 8`, from, device),
     q(`SELECT COUNT(*) AS people FROM (SELECT player FROM events WHERE kind = 'visit' AND ${only} GROUP BY player HAVING MAX(day) >= ?1 AND COUNT(DISTINCT day) > 1)`, from, device),
-    q(`SELECT day, kind, ${count} FROM events WHERE day >= ?1 AND ${only} GROUP BY day, kind`, addDays(today, -1), device),
     q("SELECT MIN(day) AS day FROM events"),
     q("SELECT puzzle, COUNT(*) AS count, AVG(ms) AS ms, AVG(moves) AS moves FROM finishes GROUP BY puzzle"),
     // People who played but haven't finished, by the most words they've had at once. Skips anyone active in the last hour.
@@ -85,7 +86,6 @@ export async function stats(url, req, env, now = Date.now()) {
   return { status: 200, body: {
     now, today, since: first[0].day, days: list, totals: pick(totals), before: days && first[0].day && first[0].day <= addDays(from, -days) ? pick(before) : null, // only against a full earlier stretch
     returning: returning[0].people,
-    recent: { today: pick(recent.filter((r) => r.day === today)), yesterday: pick(recent.filter((r) => r.day !== today)) },
     devices: DEVICES.map((d) => ({ device: d, ...pick(devices.filter((r) => r.device === d)) })),
     puzzles: globalThis.UW_THEMES.filter((t) => t.available).map((t, i) => {
       const a = averages.find((r) => r.puzzle === t.id);
