@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS events (
   source  TEXT    NOT NULL,   -- the website that linked here, host name only; "share" for a shared result; empty if unknown
   words   INTEGER NOT NULL DEFAULT 0, -- progress only: the most words spelled at once so far in this game
   moves   INTEGER NOT NULL DEFAULT 0, -- progress and finish: moves made since this game's last report, so they add up
-  ms      INTEGER NOT NULL DEFAULT 0  -- the same for time on the clock
+  ms      INTEGER NOT NULL DEFAULT 0, -- the same for time on the clock
+  place   TEXT    NOT NULL DEFAULT '' -- city and state or country, from Cloudflare; empty before Dec 22 2026 or if unknown
 );
 CREATE INDEX IF NOT EXISTS events_day ON events (day, kind);
 

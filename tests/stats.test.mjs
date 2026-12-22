@@ -53,7 +53,7 @@ function site() {
     const { token } = (await call("/stats/login", { method: "POST", body: JSON.stringify({ password: "test-only" }) })).body;
     return (await call("/stats?" + query, { headers: { authorization: "Bearer " + token } })).body;
   };
-  return { db, call, send, past, read };
+  return { db, env, call, send, past, read };
 }
 const n = (people, total) => ({ people, total });
 
@@ -123,8 +123,8 @@ test("every game is its own row, with its own moves and time, finished or not", 
   await s.send("start", 2, "desktop"); await s.send("progress", 2, "desktop", { words: 0, moves: 10, ms: 5000 }); // and plays again
   const d = await s.read(), who = (n) => d.players.filter((p) => p.number === n).map(({ last, ...r }) => r);
   assert.deepEqual([d.players.length, d.entries], [3, 3]);
-  assert.deepEqual(who(1), [{ number: 1, puzzle: "Coffee", device: "phone", moves: 200, ms: 100000, words: 5, finished: 0, of: 11 }]);
-  const two = { number: 2, puzzle: "Coffee", device: "desktop", of: 11 };
+  assert.deepEqual(who(1), [{ number: 1, puzzle: "Coffee", place: "", device: "phone", moves: 200, ms: 100000, words: 5, finished: 0, of: 11 }]);
+  const two = { number: 2, puzzle: "Coffee", place: "", device: "desktop", of: 11 };
   assert.deepEqual(who(2), [{ ...two, moves: 10, ms: 5000, words: 0, finished: 0 }, { ...two, moves: 400, ms: 250000, words: 8, finished: 1 }]); // newest first
   assert.deepEqual(d.puzzles.find((p) => p.name === "Coffee").each, { moves: 305, ms: 177500 }); // (200 + 410) / 2 and (100 + 255) / 2 seconds
   assert.ok(!JSON.stringify(d).includes("00000000-0000-4000")); // browser ids never leave the server
@@ -152,4 +152,18 @@ test("the full list pages through every player exactly once", async () => {
   assert.equal((await s.read("days=0&view=players&device=phone")).entries, 65);
   assert.deepEqual((await site().read("days=0&view=players")).players, []);
   assert.equal((await s.read("days=0&view=players&skip=-1")).error, "Bad request");
+});
+
+test("each play shows the latest place it was played from, and nothing finer than a city", async () => {
+  const s = site();
+  const from = async (who, kind, cf) => { const r = new Request("https://x/events", { method: "POST", headers: { "cf-connecting-ip": "203.0.113.9" }, body: JSON.stringify({ kind, player: `00000000-0000-4000-8000-00000000000${who}`, device: "phone", puzzle: "coffee", moves: 5, ms: 5000 }) }); Object.defineProperty(r, "cf", { value: cf }); assert.equal((await worker.fetch(r, s.env)).status, 204); await new Promise((ok) => setTimeout(ok, 3)); };
+  const JC = { city: "Jersey City", region: "New Jersey", regionCode: "NJ", country: "US", latitude: "40.7", postalCode: "07302" };
+  await from(1, "start", JC); await from(1, "progress", { ...JC, city: "Boston", regionCode: "MA" }); await from(1, "progress", undefined); // moved, then unknown: keeps the last known
+  await from(2, "start", { city: "Paris", region: "Ile-de-France", regionCode: "IDF", country: "FR" });
+  await from(3, "start", { region: "Texas", regionCode: "TX", country: "US" }); // no city
+  await from(4, "start", { country: "T1" }); // hidden by Tor
+  await from(5, "start", { country: "JP" });
+  const d = await s.read();
+  assert.deepEqual(d.players.map((p) => [p.number, p.place]).sort(), [[1, "Boston, MA"], [2, "Paris, France"], [3, "Texas"], [4, ""], [5, "Japan"]]);
+  assert.ok(!/40\.7|07302|203\.0/.test(JSON.stringify([d, s.db.prepare("SELECT * FROM events").all()])));
 });

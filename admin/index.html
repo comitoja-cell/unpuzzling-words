@@ -188,6 +188,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <dt>Game started</dt><dd>Counted on the first move.</dd>
             <dt>Moves and time</dt><dd>Everything a person played, finished or not. The time leaves out pauses. They come in when someone leaves the page, finishes, or goes a minute without a move.</dd>
             <dt>Individual plays</dt><dd>One row for each game. Starting over makes a new row on the next move, and someone who comes back to an unfinished game stays on the same one.</dd>
+            <dt>Location</dt><dd>The city their internet connection appears to be in, so it's a rough guide. Phones off Wi-Fi often show a nearby bigger city, and a VPN can show anywhere. Recorded since this column was added.</dd>
             <dt>Players</dt><dd>Numbered in the order they first visited. There are no names because nobody logs in.</dd>
             <dt>Words spelled</dt><dd>Every play, the same ones as in Individual plays, by the most words spelled at one time, or Finished.</dd>
             <dt>Days</dt><dd>Midnight to midnight, New York time.</dd>
@@ -364,11 +365,11 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
   const text = (s) => el("td", { textContent: s });
   // One row per game: the latest in Summary statistics, every one in Individual plays.
-  const playersTable = (id, rows) => table(id, ["Player", "Puzzle", "Moves", "Time", "Words", "Device", "Last played"], rows.map((r) => [
+  const playersTable = (id, rows) => table(id, ["Player", "Puzzle", "Moves", "Time", "Words", "Device", "Location", "Last played"], rows.map((r) => [
     text(`Player ${num(r.number)}`), text(r.puzzle),
     el("td", {}, el("b", { textContent: r.moves ? num(r.moves) : "Not in yet" })),
     text(r.moves ? clock(r.ms) : "Not in yet"),
-    text(r.finished ? `Finished all ${r.of}` : `Got to ${r.words} of ${r.of}`), text(DEVICES.find((x) => x[0] === r.device)[1]),
+    text(r.finished ? `Finished all ${r.of}` : `Got to ${r.words} of ${r.of}`), text(DEVICES.find((x) => x[0] === r.device)[1]), text(r.place || "Not recorded"),
     text(new Date(r.last).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))
   ]), "Nobody has played in this range.");
   function renderEveryone() {

@@ -20,14 +20,21 @@ export const addDays = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n *
 
 // Written to be cheap: the free plan allows 100,000 row writes a day for everything, leaderboard included.
 // One event is two (the row and its index). The per-network limit (wrangler.toml) uses no database at all.
+// Roughly where a request came from, as Cloudflare reads it from the network: "Jersey City, NJ" or "Paris, France".
+// Only this text is saved, never the address.
+function placeOf({ city, region, regionCode, country } = {}) {
+  let last = country === "US" ? (city ? regionCode : region) : country;
+  try { if (country && country !== "US") last = new Intl.DisplayNames(["en"], { type: "region" }).of(country); } catch (e) { /* keep the code */ }
+  return [city, last].filter((x) => typeof x === "string" && x && x !== "XX" && x !== "T1").join(", ").slice(0, 80);
+}
 export async function addEvent(body, req, env, puzzles, now = Date.now()) {
   const check = checkEvent(body, puzzles);
   if (!check.ok) return { status: 400, body: { error: "Bad request" } };
   if (BOTS.test(req.headers.get("user-agent") || "")) return { status: 204 };
   if (env.EVENT_LIMIT && !(await env.EVENT_LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "unknown" })).success) return { status: 429, body: { error: "Too many" } };
   const e = check.entry;
-  await env.DB.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)")
-    .bind(now, dayOf(now), e.kind, e.player, e.device, e.puzzle, e.source, e.words, e.moves, e.ms).run();
+  await env.DB.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms, place) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")
+    .bind(now, dayOf(now), e.kind, e.player, e.device, e.puzzle, e.source, e.words, e.moves, e.ms, placeOf(req.cf)).run();
   return { status: 204 };
 }
 
@@ -58,12 +65,12 @@ export async function signedIn(req, env, now = Date.now()) {
 // A person's game on a puzzle runs from one 'start' to the next, so starting over is a new game.
 const PLAYED = `played AS (SELECT *, SUM(kind = 'start') OVER (PARTITION BY player, puzzle ORDER BY at, rowid) AS game
      FROM events WHERE kind IN ('start', 'progress', 'finish'))`;
-// One row per game, latest first. A person's game on a puzzle runs from one 'start' to the next, however many days or
+// One row per game, latest first, with the latest place it was played from (the time in front only picks the latest). A person's game on a puzzle runs from one 'start' to the next, however many days or
 // sittings it takes, and its row always covers the whole game. People are numbered in the order they first came; their browser ids stay here.
 const playersFrom = (env, from, device, skip, count) => env.DB.prepare(
   `WITH ids AS (SELECT player, ROW_NUMBER() OVER (ORDER BY MIN(at), player) AS number FROM events GROUP BY player)
    , ${PLAYED}
-   SELECT ids.number, e.puzzle, MAX(e.device) AS device, SUM(e.moves) AS moves, SUM(e.ms) AS ms,
+   SELECT ids.number, e.puzzle, MAX(e.device) AS device, MAX(CASE WHEN e.place <> '' THEN printf('%015d', e.at) || e.place END) AS place, SUM(e.moves) AS moves, SUM(e.ms) AS ms,
      MAX(e.words) AS words, SUM(e.kind = 'finish') AS finished, MAX(e.at) AS last, COUNT(*) OVER () AS entries
    FROM played e JOIN ids ON ids.player = e.player
    GROUP BY e.player, e.puzzle, e.game HAVING MAX(e.day) >= ?1 AND (?2 = '' OR MAX(e.device) = ?2)
@@ -71,7 +78,7 @@ const playersFrom = (env, from, device, skip, count) => env.DB.prepare(
 ).bind(from, device, count, skip);
 const named = (rows, puzzles) => ({
   entries: rows.length ? rows[0].entries : 0, // how many there are in all
-  players: rows.map(({ puzzle, entries, ...r }) => { const t = puzzles.find((x) => x.id === puzzle); return { ...r, puzzle: t ? t.name : puzzle, of: t ? t.words.length : r.words }; })
+  players: rows.map(({ puzzle, entries, place, ...r }) => { const t = puzzles.find((x) => x.id === puzzle); return { ...r, place: place ? place.slice(15) : "", puzzle: t ? t.name : puzzle, of: t ? t.words.length : r.words }; })
 });
 
 export async function stats(url, req, env, out, now = Date.now()) {
