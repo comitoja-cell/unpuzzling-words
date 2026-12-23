@@ -69,3 +69,9 @@ CREATE TABLE IF NOT EXISTS puzzles (
   released INTEGER,             -- when it came out; empty for a draft
   body     TEXT    NOT NULL     -- JSON: name, words, primary, secondary, board
 );
+
+-- Everyone who has made a move, numbered in the order they first played: "No name 7" until they add a name.
+CREATE TABLE IF NOT EXISTS players (
+  number INTEGER PRIMARY KEY,
+  player TEXT NOT NULL UNIQUE
+);

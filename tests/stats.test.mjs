@@ -48,7 +48,7 @@ function site() {
   const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const send = (kind, who, device, more = {}) => call("/events", { method: "POST", body: JSON.stringify({ kind, player: id(who), device, ...(kind === "visit" ? {} : { puzzle: "coffee" }), ...more }) });
   // An event as it would have been saved some days ago.
-  const past = (daysAgo, kind, who, device, words = 0) => { const at = Date.now() - daysAgo * 864e5; db.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(at, dayOf(at), kind, id(who), device, kind === "visit" ? "" : "coffee", "", words); };
+  const past = (daysAgo, kind, who, device, words = 0) => { if (kind !== "visit") db.prepare("INSERT OR IGNORE INTO players (player) VALUES (?)").run(id(who)); const at = Date.now() - daysAgo * 864e5; db.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(at, dayOf(at), kind, id(who), device, kind === "visit" ? "" : "coffee", "", words); };
   const read = async (query = "days=0") => {
     const { token } = (await call("/stats/login", { method: "POST", body: JSON.stringify({ password: "test-only" }) })).body;
     return (await call("/stats?" + query, { headers: { authorization: "Bearer " + token } })).body;
@@ -136,8 +136,8 @@ test("every game is its own row, with its own moves and time, finished or not", 
   await s.send("start", 2, "desktop"); await s.send("progress", 2, "desktop", { words: 0, moves: 10, ms: 5000 }); // and plays again
   const d = await s.read(), who = (n) => d.players.filter((p) => p.number === n).map(({ last, ...r }) => r);
   assert.deepEqual([d.players.length, d.entries], [3, 3]);
-  assert.deepEqual(who(1), [{ number: 1, name: null, puzzle: "Coffee", place: "", device: "phone", moves: 200, ms: 100000, words: 5, finished: 0, of: 11 }]);
-  const two = { number: 2, name: null, puzzle: "Coffee", place: "", device: "desktop", of: 11 };
+  assert.deepEqual(who(1), [{ number: 1, name: "No name 1", puzzle: "Coffee", place: "", device: "phone", moves: 200, ms: 100000, words: 5, finished: 0, of: 11 }]);
+  const two = { number: 2, name: "No name 2", puzzle: "Coffee", place: "", device: "desktop", of: 11 };
   assert.deepEqual(who(2), [{ ...two, moves: 10, ms: 5000, words: 0, finished: 0 }, { ...two, moves: 400, ms: 250000, words: 8, finished: 1 }]); // newest first
   const { plays, completed, moves, ms, doneMs } = d.puzzles.find((p) => p.name === "Coffee");
   assert.deepEqual(d.time, { ms: 355000, people: 2 }); // 100 + 250 + 5 seconds, by two people
@@ -151,7 +151,7 @@ test("every game is its own row, with its own moves and time, finished or not", 
 });
 
 test("a game played over several days is one whole row, and one from before counting began still shows", async () => {
-  const s = site(), add = (daysAgo, kind, who, moves, words) => { const at = Date.now() - daysAgo * 864e5; s.db.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms) VALUES (?, ?, ?, ?, 'phone', 'coffee', '', ?, ?, ?)").run(at, dayOf(at), kind, `00000000-0000-4000-8000-${String(who).padStart(12, "0")}`, words, moves, moves * 1000); };
+  const s = site(), add = (daysAgo, kind, who, moves, words) => { s.db.prepare("INSERT OR IGNORE INTO players (player) VALUES (?)").run(`00000000-0000-4000-8000-${String(who).padStart(12, "0")}`); const at = Date.now() - daysAgo * 864e5; s.db.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms) VALUES (?, ?, ?, ?, 'phone', 'coffee', '', ?, ?, ?)").run(at, dayOf(at), kind, `00000000-0000-4000-8000-${String(who).padStart(12, "0")}`, words, moves, moves * 1000); };
   add(20, "start", 1, 0, 0); add(20, "progress", 1, 50, 3); add(1, "progress", 1, 30, 6); // began before this week, still going
   add(20, "start", 2, 0, 0); add(19, "finish", 2, 90, 0); add(1, "start", 2, 0, 0); add(1, "progress", 2, 7, 1); // an old game and a new one
   add(1, "progress", 3, 12, 2); // no start on record

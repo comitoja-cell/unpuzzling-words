@@ -205,7 +205,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <dt>Averages</dt><dd>Average moves and time per play include unfinished plays. Average time per finish only counts finishes.</dd>
             <dt>Top players</dt><dd>The 5 players with the most plays. Ties go to whoever has more finishes.</dd>
             <dt>Location</dt><dd>The city their internet connection appears to be in, so it's a rough guide. Phones off Wi-Fi often show a nearby bigger city, and a VPN can show anywhere. Recorded since this column was added.</dd>
-            <dt>Player names</dt><dd>The name someone added on the leaderboard. Anyone who finished without adding one is “No name 1” and so on, the same as on the leaderboard. Anyone who hasn’t finished is “Player 1” and so on, in the order they first visited.</dd>
+            <dt>Player names</dt><dd>Everyone is “No name 1,” “No name 2” and so on from their first move, in the order they started playing. If they add a name after a finish, it shows here and on the leaderboard, and their number isn’t reused.</dd>
             <dt>Words spelled</dt><dd>Every play, by the most words spelled at one time, or as a finish.</dd>
             <dt>Days</dt><dd>Midnight to midnight, New York time.</dd>
           </dl>
@@ -400,8 +400,8 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
   const text = (s) => el("td", { textContent: s });
   // One row per game: the latest in Summary statistics, every one in Individual plays.
-  // The same name as on the leaderboard; until someone finishes, their number.
-  const who = (p) => el("td", { textContent: p.name || `Player ${num(p.number)}`, title: `Player ${num(p.number)}` });
+  // The same name as on the leaderboard. The tooltip tells apart two people who picked the same one.
+  const who = (p) => el("td", { textContent: p.name, title: p.number ? `Joined as No name ${p.number}` : "" });
   const playersTable = (id, rows) => { table(id, ["Player", "Puzzle", "Moves", "Time played", "Words", "Device", "Location", "Last played"], rows.map((r) => [
     who(r), text(r.puzzle),
     el("td", {}, el("b", { textContent: r.moves ? num(r.moves) : "Not in yet" })),

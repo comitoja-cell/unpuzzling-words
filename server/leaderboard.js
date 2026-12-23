@@ -1,8 +1,8 @@
 /* Unpuzzling Words — the leaderboard: every finish of every puzzle, by anyone, as many times as they like.
 
    A name belongs to a player (one browser), so adding or changing it renames all of their finishes, and their
-   next ones start out under it. Until then they're "No name 1", "No name 2" and so on: each unnamed player gets a
-   number with their first finish and keeps it. The stats page shows the same names. Player ids never leave the server. */
+   next ones start out under it. Until then they're "No name 1", "No name 2" and so on: everyone gets a number
+   with their first play (the players table) and keeps it. The stats page shows the same names. Player ids never leave the server. */
 
 export const PAGE = 100, NO_NAME = "No name";
 const shown = (name) => (/^No name( \d+)?$/.test(name) ? null : name); // null: not named yet
@@ -22,12 +22,16 @@ export async function board(env, puzzle, player, skip = 0) {
   };
 }
 
+/** Gives a player the next "No name" number, once. */
+export const numbered = (env, player) => env.DB.prepare("INSERT OR IGNORE INTO players (player) VALUES (?1)").bind(player);
+
 /** Adds a verified finish and says where it stands. The same finish sent twice counts once. */
 export async function finish(env, { puzzle, player, ms, moves }, name, now = Date.now()) {
+  await numbered(env, player).run();
   await env.DB.prepare(
     `INSERT OR IGNORE INTO wins (puzzle, player, name, ms, moves, at) VALUES (?1, ?2,
        COALESCE((SELECT name FROM wins WHERE player = ?2 ORDER BY id DESC LIMIT 1),
-         '${NO_NAME} ' || (SELECT COALESCE(MAX(CAST(SUBSTR(name, 9) AS INTEGER)), 0) + 1 FROM wins WHERE name LIKE '${NO_NAME} %')), ?3, ?4, ?5)`
+         '${NO_NAME} ' || (SELECT number FROM players WHERE player = ?2)), ?3, ?4, ?5)`
   ).bind(puzzle, player, ms, moves, now).run();
   if (name) await rename(env, player, name);
   const mine = await env.DB.prepare("SELECT id, name, at FROM wins WHERE puzzle = ?1 AND player = ?2 AND ms = ?3 AND moves = ?4").bind(puzzle, player, ms, moves).first();

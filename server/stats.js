@@ -33,8 +33,10 @@ export async function addEvent(body, req, env, puzzles, now = Date.now()) {
   if (BOTS.test(req.headers.get("user-agent") || "")) return { status: 204 };
   if (env.EVENT_LIMIT && !(await env.EVENT_LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "unknown" })).success) return { status: 429, body: { error: "Too many" } };
   const e = check.entry;
-  await env.DB.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms, place) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")
-    .bind(now, dayOf(now), e.kind, e.player, e.device, e.puzzle, e.source, e.words, e.moves, e.ms, placeOf(req.cf)).run();
+  const save = env.DB.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms, place) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")
+    .bind(now, dayOf(now), e.kind, e.player, e.device, e.puzzle, e.source, e.words, e.moves, e.ms, placeOf(req.cf));
+  // Anyone who plays gets a "No name" number the first time.
+  await env.DB.batch(e.kind === "visit" ? [save] : [env.DB.prepare("INSERT OR IGNORE INTO players (player) VALUES (?1)").bind(e.player), save]);
   return { status: 204 };
 }
 
@@ -69,13 +71,12 @@ const PLAYED = `played AS (SELECT *, SUM(kind = 'start') OVER (PARTITION BY play
 const SEEN = `WITH ${PLAYED}, seen AS (SELECT kind, player, device, puzzle, day, at FROM events
      UNION ALL SELECT 'start', player, MAX(device), puzzle, MIN(day), MIN(at) FROM played WHERE game = 0 GROUP BY player, puzzle)`;
 // One row per game, latest first, with the latest place it was played from (the time in front only picks the latest). A person's game on a puzzle runs from one 'start' to the next, however many days or
-// sittings it takes, and its row always covers the whole game. People go by their name on the leaderboard, or by a number in the order they first came; their browser ids stay here.
+// sittings it takes, and its row always covers the whole game. People go by the name they'd have on the leaderboard; their browser ids stay here.
 const playersFrom = (env, from, device, skip, count) => env.DB.prepare(
-  `WITH ids AS (SELECT player, ROW_NUMBER() OVER (ORDER BY MIN(at), player) AS number FROM events GROUP BY player)
-   , ${PLAYED}
-   SELECT ids.number, (SELECT name FROM wins WHERE player = e.player ORDER BY id DESC LIMIT 1) AS name, e.puzzle, MAX(e.device) AS device, MAX(CASE WHEN e.place <> '' THEN printf('%015d', e.at) || e.place END) AS place, SUM(e.moves) AS moves, SUM(e.ms) AS ms,
+  `WITH ${PLAYED}
+   SELECT ids.number, COALESCE((SELECT name FROM wins WHERE player = e.player ORDER BY id DESC LIMIT 1), 'No name ' || ids.number, 'No name') AS name, e.puzzle, MAX(e.device) AS device, MAX(CASE WHEN e.place <> '' THEN printf('%015d', e.at) || e.place END) AS place, SUM(e.moves) AS moves, SUM(e.ms) AS ms,
      MAX(e.words) AS words, SUM(e.kind = 'finish') AS finished, MAX(e.at) AS last, COUNT(*) OVER () AS entries
-   FROM played e JOIN ids ON ids.player = e.player
+   FROM played e LEFT JOIN players ids ON ids.player = e.player
    GROUP BY e.player, e.puzzle, e.game HAVING MAX(e.day) >= ?1 AND (?2 = '' OR MAX(e.device) = ?2)
    ORDER BY last DESC, ids.number, e.game DESC LIMIT ?3 OFFSET ?4`
 ).bind(from, device, count, skip);
@@ -119,9 +120,9 @@ export async function stats(url, req, env, out, now = Date.now()) {
        SELECT puzzle, words, COUNT(*) AS plays FROM (SELECT puzzle, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words
          FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY puzzle, words`, from, device),
     q(sumOf("puzzle"), from, device), q(sumOf("device"), from, ""), q(sumOf("'all'"), from, device),
-    q(`SELECT s.*, ids.number, (SELECT name FROM wins WHERE player = s.id ORDER BY id DESC LIMIT 1) AS name, (SELECT COUNT(*) FROM events WHERE player = s.id AND kind = 'share' AND day >= ?1 AND ${only}) AS shares,
+    q(`SELECT s.*, ids.number, COALESCE((SELECT name FROM wins WHERE player = s.id ORDER BY id DESC LIMIT 1), 'No name ' || ids.number, 'No name') AS name, (SELECT COUNT(*) FROM events WHERE player = s.id AND kind = 'share' AND day >= ?1 AND ${only}) AS shares,
          (SELECT COUNT(DISTINCT puzzle) FROM events WHERE player = s.id AND kind = 'share' AND day >= ?1 AND ${only}) AS shared
-       FROM (${sumOf("player", "puzzle")}) s JOIN (SELECT player, ROW_NUMBER() OVER (ORDER BY MIN(at), player) AS number FROM events GROUP BY player) ids ON ids.player = s.id
+       FROM (${sumOf("player", "puzzle")}) s LEFT JOIN players ids ON ids.player = s.id
        ORDER BY s.total DESC, s.doneTotal DESC, s.moves DESC, ids.number LIMIT ${TOP}`, from, device),
     playersFrom(env, from, device, 0, RECENT)
   ])).map((r) => r.results);

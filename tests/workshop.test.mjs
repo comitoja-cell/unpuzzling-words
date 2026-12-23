@@ -178,9 +178,9 @@ test("unnamed players keep their own number, and the stats page shows the same n
   await post("/name", 1, 0, { name: "Ann" });
   assert.deepEqual(await names(), ["Ann", "No name 2", "No name 3"]); // nobody else's number moved
   assert.equal((await post("/finishes", 2, 900000)).listed, "No name 2"); // the same person again
-  await s.admin(); const d = await s.stats(), label = (x) => x.name || `Player ${x.number}`;
-  assert.deepEqual(d.players.map(label).sort(), ["Ann", "No name 2", "No name 3", "Player 4"]);
-  assert.deepEqual(d.top.map(label).sort(), ["Ann", "No name 2", "No name 3", "Player 4"]);
+  await s.admin(); const d = await s.stats(), label = (x) => x.name;
+  assert.deepEqual(d.players.map(label).sort(), ["Ann", "No name 2", "No name 3", "No name 4"]); // 4 has played but not finished
+  assert.deepEqual(d.top.map(label).sort(), ["Ann", "No name 2", "No name 3", "No name 4"]);
 });
 test("a long leaderboard comes 100 at a time, each finish once", async () => {
   const { s, list } = await withFarm();
