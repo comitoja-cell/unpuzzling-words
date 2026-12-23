@@ -15,6 +15,7 @@
    POSTS_PER_HOUR scores (and FINISHES_PER_HOUR finishes) an hour, so nobody can flood the board
    with made-up players.
    Visitor counts and the private stats page: stats.js. Drafts and releasing puzzles: workshop.js.
+   The picture in link previews, GET /og.png: preview.js.
    Allowed websites are listed in ORIGINS; requests from elsewhere get no CORS headers.
    Schema: schema.sql. */
 
@@ -22,6 +23,7 @@ import "../themes.js"; // the same puzzles the game uses (sets globalThis.UW_THE
 import { ID_RE, checkSubmission, checkFinish, checkName } from "./rules.js";
 import { board, finish, rename } from "./leaderboard.js";
 import { addEvent, login, stats } from "./stats.js";
+import { preview } from "./preview.js";
 import { released, script, workshop } from "./workshop.js";
 
 const ORIGINS = ["https://unpuzzlingwords.com", "https://www.unpuzzlingwords.com", "https://comitoja-cell.github.io"];
@@ -126,6 +128,13 @@ async function handle(req, env) {
     let js = "", ok = true;
     try { js = await script(env); } catch (e) { console.error(e); ok = false; }
     return new Response(js, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": ok ? "public, max-age=30" : "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "cross-origin" } });
+  }
+  if (url.pathname === "/og.png" && ["GET", "HEAD"].includes(req.method)) {
+    // The picture in link previews, in the newest puzzle's colors. On any trouble it falls back to Coffee's.
+    let p = globalThis.UW_THEMES[0], ok = true;
+    try { p = (await released(env)).at(-1); } catch (e) { console.error(e); ok = false; }
+    const png = preview(p.primary, p.secondary);
+    return new Response(req.method === "HEAD" ? null : png, { headers: { "content-type": "image/png", "content-length": String(png.length), "cache-control": ok ? "public, max-age=60" : "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "cross-origin" } });
   }
   if (url.pathname === "/workshop") {
     if (!["GET", "POST"].includes(req.method)) return reply(origin, { error: "Not allowed" }, 405);

@@ -18,7 +18,7 @@ leaderboard is a small Cloudflare Worker with a D1 (SQLite) database.
 | `latest.js` | Adds the puzzles released from the Workshop, and paints the page in the newest one's colors |
 | `admin/` | The private admin page: stats and the Workshop; `builder.js` makes the boards |
 | `config.js` | The score server's address. Empty = scores stay in the browser (handy offline) |
-| `logo.svg`, `apple-touch-icon.png`, `og.png` | Tab icon, phone home-screen icon, link-preview image |
+| `logo.svg`, `apple-touch-icon.png`, `og.png` | Tab icon, phone home-screen icon, and the original link-preview image (the live one is painted in the newest puzzle's colors by `server/preview.js`) |
 | `server/` | Score server: `worker.js` (HTTP), `rules.js` (what a valid score is), `workshop.js` (drafts and releasing), `stats.js`, `schema.sql`, `names.js` (name filter) |
 | `tests/` | `node --test tests/*.test.mjs`: score rules, stats, the Workshop and puzzle data |
 | `.github/workflows/pages.yml` | On every push to `main`: run the tests, then publish the site files only |
