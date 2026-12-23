@@ -43,8 +43,8 @@ open, it stops and the letters hide, so nobody can plan off the clock. Start ove
 
 **Leaderboard.** Every finish goes on it by itself, by anyone, as many times as they like, fastest first with fewer
 moves breaking ties, 100 at a time. The browser sends the full list of moves; the server replays them from the
-puzzle's opening board and accepts only a real solve (`server/rules.js`). A finish is "No name" until the player adds
-one, on the win screen or on the leaderboard page. A name belongs to the browser (a random id), so it goes on all of
+puzzle's opening board and accepts only a real solve (`server/rules.js`). An unnamed player's finishes are
+"No name 1", "No name 2" and so on (a number they keep) until they add one, on the win screen or on the leaderboard page. A name belongs to the browser (a random id), so it goes on all of
 that player's finishes and on their next ones (`server/leaderboard.js`). Limits: names 1 to 20 characters with a
 rude-word filter; times faster than 30 ms per move are refused; each network may send 60 finishes and 30 names an
 hour. The time itself is reported by the browser and can't be proven.

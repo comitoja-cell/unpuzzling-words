@@ -151,24 +151,36 @@ test("every finish is on the leaderboard, also by the same person, and the avera
   assert.deepEqual(brief(await post("/finishes", 2, 800000)), [2, null, 2, 700000]);
   assert.deepEqual(brief(await post("/finishes", 1, 700000)), [2, null, 3, 700000]); // the same person again, slower: another row
   assert.deepEqual(brief(await post("/finishes", 1, 700000)), [2, null, 3, 700000]); // the same finish sent twice: still one
-  assert.deepEqual(await rows(), [[1, "No name", 600000], [2, "No name", 700000], [3, "No name", 800000]]);
+  assert.deepEqual(await rows(), [[1, "No name 1", 600000], [2, "No name 1", 700000], [3, "No name 2", 800000]]);
   const { top, average, count } = await list();
   assert.equal(count, 3); assert.equal(average.ms, top.reduce((n, x) => n + x.ms, 0) / 3);
 });
 test("a name goes on all of a player's finishes, on every puzzle, and on the next ones", async () => {
   const { s, post, list, rows } = await withFarm();
   await post("/finishes", 1, 600000); await post("/finishes", 1, 700000); await post("/finishes", 2, 800000);
-  s.db.prepare("INSERT INTO wins (puzzle, player, name, ms, moves, at) VALUES ('coffee', ?, 'No name', 5, 5, 5)").run(id(1));
-  assert.deepEqual((await list("&player=" + id(1))).me, { name: null }); assert.equal((await list("&player=" + id(9))).me, null); assert.equal((await list()).me, null);
+  s.db.prepare("INSERT INTO wins (puzzle, player, name, ms, moves, at) VALUES ('coffee', ?, 'No name 1', 5, 5, 5)").run(id(1));
+  assert.deepEqual((await list("&player=" + id(1))).me, { name: null, listed: "No name 1" }); assert.equal((await list("&player=" + id(9))).me, null); assert.equal((await list()).me, null);
   assert.deepEqual(await post("/name", 1, 0, { name: "  Ann " }), { name: "Ann" });
-  assert.deepEqual(await rows(), [[1, "Ann", 600000], [2, "Ann", 700000], [3, "No name", 800000]]);
+  assert.deepEqual(await rows(), [[1, "Ann", 600000], [2, "Ann", 700000], [3, "No name 2", 800000]]);
   assert.equal((await s.call("/scores?puzzle=coffee")).body.top[0].name, "Ann");
   assert.equal((await post("/finishes", 1, 500000)).name, "Ann"); // already known
   assert.equal((await post("/scores", 2, 800000, { name: "Bo" })).name, "Bo"); // how pages opened before this update add a name
   assert.deepEqual((await rows()).map((r) => r[1]), ["Ann", "Ann", "Ann", "Bo"]);
-  for (const name of ["", "x".repeat(21), "sh1t"]) await post("/name", 1, 0, { name }, 422);
+  for (const name of ["", "x".repeat(21), "sh1t", "No name 7", "no name", "Player 2"]) await post("/name", 1, 0, { name }, 422);
   await post("/name", 1, 0, { name: "Al", player: "x" }, 400);
   assert.ok(!JSON.stringify(await list("&player=" + id(1))).includes(id(1))); // player ids stay on the server
+});
+test("unnamed players keep their own number, and the stats page shows the same names as the leaderboard", async () => {
+  const { s, post, rows } = await withFarm(), names = async () => (await rows()).map((r) => r[1]);
+  for (const who of [1, 2, 3, 4]) await s.call("/events", { method: "POST", body: JSON.stringify({ kind: "start", player: id(who), device: "phone", puzzle: "farm-animals" }) });
+  assert.equal((await post("/finishes", 1, 600000)).listed, "No name 1");
+  await post("/finishes", 2, 700000); await post("/finishes", 3, 800000);
+  await post("/name", 1, 0, { name: "Ann" });
+  assert.deepEqual(await names(), ["Ann", "No name 2", "No name 3"]); // nobody else's number moved
+  assert.equal((await post("/finishes", 2, 900000)).listed, "No name 2"); // the same person again
+  await s.admin(); const d = await s.stats(), label = (x) => x.name || `Player ${x.number}`;
+  assert.deepEqual(d.players.map(label).sort(), ["Ann", "No name 2", "No name 3", "Player 4"]);
+  assert.deepEqual(d.top.map(label).sort(), ["Ann", "No name 2", "No name 3", "Player 4"]);
 });
 test("a long leaderboard comes 100 at a time, each finish once", async () => {
   const { s, list } = await withFarm();

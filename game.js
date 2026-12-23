@@ -45,7 +45,7 @@
 
   /* ---------- leaderboard: every finish of every puzzle, by anyone ----------
      Kept on the score server (server/), which replays each game's moves before accepting it. A name belongs
-     to the player (this browser), so it goes on all of their finishes; until then they're "No name". */
+     to the player (this browser), so it goes on all of their finishes; until then they're "No name 1" and so on. */
   const API = TESTING ? "" : globalThis.UW_API || "";
   // A random id for this browser, so the leaderboard keeps one row (its best time) per player.
   const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -517,7 +517,7 @@
       line.append(`Woohoo! You're number ${p.rank.toLocaleString("en-US")} on this puzzle's leaderboard. `, a, ".");
     } else line.textContent = finished.failed ? "We couldn't reach the leaderboard. Add your name to try again." : "Adding you to the leaderboard…";
     $("win-listed").hidden = !p;
-    $("win-listed-as").textContent = p && p.name ? `Good looks, ${p.name}.` : "You're listed as \u201cNo name\u201d for now.";
+    $("win-listed-as").textContent = p && p.name ? `Good looks, ${p.name}.` : `You're listed as \u201c${(p && p.listed) || "No name"}\u201d for now.`;
     $("btn-rename").hidden = !(p && p.name) || renaming;
     $("name-form").hidden = !!(p && p.name) && !renaming;
     $("name-submit").textContent = renaming ? "Save name" : "Add my name";
@@ -847,7 +847,7 @@
   function renderMe(me, editing = false) {
     $("scores-me").hidden = !me || editing; $("scores-form").hidden = !me || !editing;
     if (!me) return;
-    $("scores-me-as").textContent = me.name ? `You're on here as ${me.name}.` : "You're on here as \u201cNo name.\u201d";
+    $("scores-me-as").textContent = me.name ? `You're on here as ${me.name}.` : `You're on here as \u201c${me.listed || "No name"}.\u201d`;
     $("scores-rename").textContent = me.name ? "Change name" : "Add my name";
     $("scores-rename").onclick = () => { renderMe(me, true); $("scores-name").value = me.name || ""; $("scores-name").focus(); $("scores-name").select(); };
   }

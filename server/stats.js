@@ -69,11 +69,11 @@ const PLAYED = `played AS (SELECT *, SUM(kind = 'start') OVER (PARTITION BY play
 const SEEN = `WITH ${PLAYED}, seen AS (SELECT kind, player, device, puzzle, day, at FROM events
      UNION ALL SELECT 'start', player, MAX(device), puzzle, MIN(day), MIN(at) FROM played WHERE game = 0 GROUP BY player, puzzle)`;
 // One row per game, latest first, with the latest place it was played from (the time in front only picks the latest). A person's game on a puzzle runs from one 'start' to the next, however many days or
-// sittings it takes, and its row always covers the whole game. People are numbered in the order they first came; their browser ids stay here.
+// sittings it takes, and its row always covers the whole game. People go by their name on the leaderboard, or by a number in the order they first came; their browser ids stay here.
 const playersFrom = (env, from, device, skip, count) => env.DB.prepare(
   `WITH ids AS (SELECT player, ROW_NUMBER() OVER (ORDER BY MIN(at), player) AS number FROM events GROUP BY player)
    , ${PLAYED}
-   SELECT ids.number, e.puzzle, MAX(e.device) AS device, MAX(CASE WHEN e.place <> '' THEN printf('%015d', e.at) || e.place END) AS place, SUM(e.moves) AS moves, SUM(e.ms) AS ms,
+   SELECT ids.number, (SELECT name FROM wins WHERE player = e.player ORDER BY id DESC LIMIT 1) AS name, e.puzzle, MAX(e.device) AS device, MAX(CASE WHEN e.place <> '' THEN printf('%015d', e.at) || e.place END) AS place, SUM(e.moves) AS moves, SUM(e.ms) AS ms,
      MAX(e.words) AS words, SUM(e.kind = 'finish') AS finished, MAX(e.at) AS last, COUNT(*) OVER () AS entries
    FROM played e JOIN ids ON ids.player = e.player
    GROUP BY e.player, e.puzzle, e.game HAVING MAX(e.day) >= ?1 AND (?2 = '' OR MAX(e.device) = ?2)
@@ -119,7 +119,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
        SELECT puzzle, words, COUNT(*) AS plays FROM (SELECT puzzle, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words
          FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY puzzle, words`, from, device),
     q(sumOf("puzzle"), from, device), q(sumOf("device"), from, ""), q(sumOf("'all'"), from, device),
-    q(`SELECT s.*, ids.number, (SELECT COUNT(*) FROM events WHERE player = s.id AND kind = 'share' AND day >= ?1 AND ${only}) AS shares,
+    q(`SELECT s.*, ids.number, (SELECT name FROM wins WHERE player = s.id ORDER BY id DESC LIMIT 1) AS name, (SELECT COUNT(*) FROM events WHERE player = s.id AND kind = 'share' AND day >= ?1 AND ${only}) AS shares,
          (SELECT COUNT(DISTINCT puzzle) FROM events WHERE player = s.id AND kind = 'share' AND day >= ?1 AND ${only}) AS shared
        FROM (${sumOf("player", "puzzle")}) s JOIN (SELECT player, ROW_NUMBER() OVER (ORDER BY MIN(at), player) AS number FROM events GROUP BY player) ids ON ids.player = s.id
        ORDER BY s.total DESC, s.doneTotal DESC, s.moves DESC, ids.number LIMIT ${TOP}`, from, device),
@@ -147,7 +147,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
     devices: DEVICES.map((d) => ({ device: d, ...pick(devices.filter((r) => r.device === d)), ...summed(devicePlays, d) })),
     stopped: reached("", Math.max(...out.map((t) => t.words.length))),
     puzzles: out.map((t, i) => ({ number: i + 1, name: t.name, level: globalThis.UW_LEVEL(t), stopped: reached(t.id, t.words.length), ...pick(puzzles.filter((r) => r.puzzle === t.id)), ...summed(plays, t.id) })).reverse(),
-    top: top.map((r) => ({ number: r.number, ...summed(top, r.id), share: { people: r.shared, total: r.shares } })),
+    top: top.map((r) => ({ number: r.number, name: r.name, ...summed(top, r.id), share: { people: r.shared, total: r.shares } })),
     ...named(players, out),
     sources
   } };

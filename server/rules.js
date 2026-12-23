@@ -53,11 +53,13 @@ export function spelled(puzzle, cells) {
   return puzzle.words.filter((w) => lines.some((l) => l.includes(w)));
 }
 
+const TAKEN = /^(no ?name|player) ?\d*$/i;
 /** Checks a name for the leaderboard. Returns { ok: true, name } or { ok: false, status, error, field }. */
 export function checkName(raw) {
   const name = cleanName(raw);
   if (!name || [...name].length > MAX_NAME) return { ok: false, status: 422, error: `Enter a name of 1 to ${MAX_NAME} characters.`, field: "name" };
-  if (rude(name)) return { ok: false, status: 422, error: "Pick a different name.", field: "name" };
+  // "No name 3" and "Player 7" are what the site calls people who haven't picked a name.
+  if (rude(name) || TAKEN.test(name)) return { ok: false, status: 422, error: "Pick a different name.", field: "name" };
   return { ok: true, name };
 }
 

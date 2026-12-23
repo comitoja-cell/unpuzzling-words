@@ -136,8 +136,8 @@ test("every game is its own row, with its own moves and time, finished or not", 
   await s.send("start", 2, "desktop"); await s.send("progress", 2, "desktop", { words: 0, moves: 10, ms: 5000 }); // and plays again
   const d = await s.read(), who = (n) => d.players.filter((p) => p.number === n).map(({ last, ...r }) => r);
   assert.deepEqual([d.players.length, d.entries], [3, 3]);
-  assert.deepEqual(who(1), [{ number: 1, puzzle: "Coffee", place: "", device: "phone", moves: 200, ms: 100000, words: 5, finished: 0, of: 11 }]);
-  const two = { number: 2, puzzle: "Coffee", place: "", device: "desktop", of: 11 };
+  assert.deepEqual(who(1), [{ number: 1, name: null, puzzle: "Coffee", place: "", device: "phone", moves: 200, ms: 100000, words: 5, finished: 0, of: 11 }]);
+  const two = { number: 2, name: null, puzzle: "Coffee", place: "", device: "desktop", of: 11 };
   assert.deepEqual(who(2), [{ ...two, moves: 10, ms: 5000, words: 0, finished: 0 }, { ...two, moves: 400, ms: 250000, words: 8, finished: 1 }]); // newest first
   const { plays, completed, moves, ms, doneMs } = d.puzzles.find((p) => p.name === "Coffee");
   assert.deepEqual(d.time, { ms: 355000, people: 2 }); // 100 + 250 + 5 seconds, by two people
