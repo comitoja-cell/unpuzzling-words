@@ -140,6 +140,7 @@ test("every game is its own row, with its own moves and time, finished or not", 
   const two = { number: 2, name: "No name 2", puzzle: "Coffee", place: "", device: "desktop", of: 11 };
   assert.deepEqual(who(2), [{ ...two, moves: 10, ms: 5000, words: 0, finished: 0 }, { ...two, moves: 400, ms: 250000, words: 8, finished: 1 }]); // newest first
   const { plays, completed, moves, ms, doneMs } = d.puzzles.find((p) => p.name === "Coffee");
+  assert.equal(d.days.at(-1).ms, 355000); // time played by day
   assert.deepEqual(d.time, { ms: 355000, people: 2 }); // 100 + 250 + 5 seconds, by two people
   assert.deepEqual((await s.read("days=0&device=tablet")).time, { ms: 0, people: 0 });
   assert.deepEqual({ plays, completed, moves, ms, doneMs }, { plays: n(2, 3), completed: n(1, 1), moves: 203, ms: 118333, doneMs: 250000 }); // (200 + 400 + 10) / 3 and (100 + 250 + 5) / 3 seconds
@@ -184,5 +185,6 @@ test("each play shows the latest place it was played from, and nothing finer tha
   await from(5, "start", { country: "JP" });
   const d = await s.read();
   assert.deepEqual(d.players.map((p) => [p.number, p.place]).sort(), [[1, "Boston, MA"], [2, "Paris, France"], [3, "Texas"], [4, ""], [5, "Japan"]]);
+  assert.deepEqual(d.places, [{ place: "", total: 1 }, { place: "Boston, MA", total: 1 }, { place: "Japan", total: 1 }, { place: "Paris, France", total: 1 }, { place: "Texas", total: 1 }]); // for the pie
   assert.ok(!/40\.7|07302|203\.0/.test(JSON.stringify([d, s.db.prepare("SELECT * FROM events").all()])));
 });
