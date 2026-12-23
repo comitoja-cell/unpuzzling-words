@@ -336,7 +336,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const SLICES = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#9085e9"], PIES = [["place", "Location"], ["device", "Device"], ["puzzle", "Puzzle"]];
   const METRICS = [["visit", "Visits"], ["start", "Plays"], ["finish", "Finishes"], ["share", "Shares"]], CHARTS = [...METRICS, ["time", "Time played"]];
   const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
-  let token = store.get("uw.stats"), days = 0, device = "", metric = "visit", split = "place", stopAt = null, data = null, call = 0;
+  let token = store.get("uw.stats"), days = 0, device = "", metric = "time", split = "place", stopAt = null, data = null, call = 0;
   let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : "overview", everyone = null; // everyone = { entries, players } so far
 
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
