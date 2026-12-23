@@ -40,6 +40,8 @@ button, select, input { font: inherit; color: inherit; }
 .info-btn { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--gold); cursor: pointer; }
 .info-btn:hover, .info-btn[aria-expanded="true"] { background: var(--card); }
 .info-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.key dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 24px; margin: 10px 0 0; }
+.key dt { font-weight: 600; } .key dd { margin: 0; color: var(--dim); font-size: 16px; line-height: 1.3; }
 .info { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: min(440px, calc(100vw - 28px)); padding: 18px 20px; border: 2px solid var(--gold); border-radius: 14px; background: var(--brown); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
 .info dl { margin: 10px 0 0; }
 .info dt { margin-top: 10px; font-weight: 600; }
@@ -168,7 +170,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
 .ask-row { display: flex; justify-content: flex-end; align-items: center; gap: 22px; margin-top: 22px; }
 @media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); gap: 36px; } .views { position: static; } }
 @media (max-width: 520px) { .tabs { gap: 16px; } .tabs button { font-size: 18px; white-space: nowrap; } .theme { font-size: 27px; } .paints { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 0; } .scale { grid-template-columns: repeat(4, minmax(0, 1fr)); } .scale li { font-size: 14px; } .scale small { font-size: 13px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
-@media (max-width: 980px) { .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } .tile { grid-column: span 2; } .tile:nth-child(n + 4) { grid-column: span 3; } }
+@media (max-width: 980px) { .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } .tile { grid-column: span 2; } .tile:nth-child(n + 4) { grid-column: span 3; } .key dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .tiles .tile { grid-column: span 3; } .tiles .tile:last-child { grid-column: 1 / -1; } }
 @media (max-width: 520px) { .wrap { padding-left: 14px; padding-right: 14px; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 4px; font-size: 17px; } .tile { padding: 12px; } .tile .big { font-size: 30px; } .tile .big small { font-size: 16px; } .card { padding: 14px; } }
 </style>
@@ -192,16 +194,11 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     <div class="head">
       <div class="title">
         <h1>Unpuzzling Words, Admin</h1>
-        <button class="info-btn" id="info-btn" type="button" aria-label="How these numbers are counted" aria-expanded="false" aria-controls="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.2v.1"/></svg></button>
-        <div class="info" id="info" role="region" aria-label="How these numbers are counted" hidden>
-          <h2>How these are counted</h2>
+        <button class="info-btn" id="info-btn" type="button" aria-label="The finer details" aria-expanded="false" aria-controls="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.2v.1"/></svg></button>
+        <div class="info" id="info" role="region" aria-label="The finer details" hidden>
+          <h2>The finer details</h2>
           <dl>
-            <dt>People</dt><dd>Counted by browser, so one person on a phone and a laptop counts as two.</dd>
-            <dt>Total</dt><dd>Every time it happened. Visits always show it. The other boxes show it when it's different from the number of people.</dd>
-            <dt>Visit</dt><dd>One trip to the site. Coming back after 30 minutes away is a new visit.</dd>
-            <dt>Game started</dt><dd>Counted on the first move.</dd>
             <dt>Moves and time</dt><dd>Everything a person played, finished or not. The time leaves out pauses. They come in when someone leaves the page, finishes, or goes a minute without a move.</dd>
-            <dt>Time played</dt><dd>All the time spent on puzzles by every player, finished or not, without pauses.</dd>
             <dt>Individual plays</dt><dd>One row for each game. Starting over makes a new row on the next move, and someone who comes back to an unfinished game stays on the same one.</dd>
             <dt>Puzzles and Devices tables</dt><dd>Unique counts people and total counts every play, the same ones as in Individual plays. Average moves and time include unfinished plays. Completed time only counts finished ones.</dd>
             <dt>Top players</dt><dd>The 5 people with the most plays; ties go to whoever finished more. Here, unique means different puzzles. Numbers match Individual plays.</dd>
@@ -226,6 +223,18 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     </div>
     <div id="numbers" role="tabpanel" aria-labelledby="tab-overview">
       <div class="tiles" id="tiles" role="group" aria-label="Choose what the chart shows"></div>
+      <div class="card key"><h2>Key</h2>
+        <dl>
+          <div><dt>Visit</dt><dd>One trip to the site, whether or not they play. Coming back after 30 minutes counts again.</dd></div>
+          <div><dt>Play</dt><dd>One game, counted from the first move. Starting over makes a new one. Same as a game started.</dd></div>
+          <div><dt>Completed game</dt><dd>A play where every word was spelled.</dd></div>
+          <div><dt>Share</dt><dd>Someone shared their result after finishing.</dd></div>
+          <div><dt>Unique</dt><dd>How many different people. Someone who uses a phone and a laptop counts as two.</dd></div>
+          <div><dt>Total</dt><dd>Every time it happened, repeats included.</dd></div>
+          <div><dt>Completion rate</dt><dd>Completed games out of all plays.</dd></div>
+          <div><dt>Time played</dt><dd>Everyone’s playing time added up, finished or not, without pauses.</dd></div>
+        </dl>
+      </div>
       <div class="card">
         <div class="head"><h2 id="chart-title"></h2><p class="legend"><span style="--c:var(--people)">People</span><span style="--c:var(--total)">Total</span></p></div>
         <div class="plot" id="plot"></div>
