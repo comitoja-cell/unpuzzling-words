@@ -242,7 +242,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       <div class="card">
         <div class="head"><h2 id="chart-title"></h2><p class="legend"><span style="--c:var(--people)">Unique</span><span style="--c:var(--total)">Total</span></p></div>
         <div class="plot" id="plot"></div>
-        <details><summary>Show every day as a table</summary><div class="scroll"><table id="t-days"></table></div></details>
+        <details><summary>Show every day as a table</summary><div class="scroll"><table class="sums" id="t-days"></table></div></details>
       </div>
       <div class="card"><h2>Puzzles</h2><div class="scroll"><table class="sums" id="t-puzzles"></table></div></div>
       <div class="card"><h2>Devices</h2><p class="dim" id="devices-note"></p><div class="scroll"><table class="sums" id="t-devices"></table></div></div>
@@ -253,7 +253,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <p id="stop-note"></p>
         <div class="stops" id="stops"></div>
       </div>
-      <div class="card"><h2>Where visits come from</h2><div class="scroll"><table id="t-sources"></table></div></div>
+      <div class="card"><h2>Where visits come from</h2><div class="scroll"><table class="sums" id="t-sources"></table></div></div>
     </div>
     <div id="everyone" role="tabpanel" aria-labelledby="tab-players" hidden>
       <div class="card">
@@ -395,7 +395,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     segments($("devices"), DEVICES, () => device, (v) => { device = v; controls(); load(); });
   }
 
-  const cell = (d) => el("td", {}, el("b", { textContent: num(d.people) }), " unique", el("small", { textContent: `${num(d.total)} total` }));
+  const both = (d) => [num(d.people), num(d.total)].map(text); // unique, then total, each in its own column
   const table = (id, heads, rows, none) => $(id).replaceChildren(el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { scope: "col", textContent: h })))),
     el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
   const text = (s) => el("td", { textContent: s });
@@ -430,23 +430,17 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   $("all-more").addEventListener("click", () => load(true));
 
   function render() {
-    const t = data.totals, b = data.before;
-    const rate = { visit: t.visit.people ? `${pct(data.returning, t.visit.people)} came back another day` : "", start: pct(t.start.people, t.visit.people) && `${pct(t.start.people, t.visit.people)} of visitors played`, finish: pct(t.finish.total, t.start.total) && `${pct(t.finish.total, t.start.total)} finish rate`, share: pct(t.share.people, t.finish.people) && `${pct(t.share.people, t.finish.people)} of finishers shared` };
-    const change = (k) => {
-      if (!b || !b[k].people) return "";
-      const c = Math.round((t[k].people / b[k].people - 1) * 100);
-      return c === 0 ? `Same as the ${days} days before` : `${c > 0 ? "▲ Up" : "▼ Down"} ${Math.abs(c)}% from the ${days} days before`;
-    };
+    const t = data.totals;
     $("tiles").replaceChildren(...METRICS.map(([k, label]) => {
       const e = el("button", { type: "button", className: "tile", onclick: () => { metric = k; render(); $("tiles").children[METRICS.findIndex((m) => m[0] === k)].focus(); } },
         el("span", { className: "name", textContent: label }), el("span", { className: "big" }, num(t[k].people), el("small", { textContent: " unique" })),
-        ...[`${num(t[k].total)} total`, rate[k], change(k)].filter(Boolean).map((x) => el("span", { className: "note", textContent: x })));
+        el("span", { className: "note", textContent: `${num(t[k].total)} total` }));
       e.setAttribute("aria-pressed", k === metric); return e;
     }), playTime(data.time));
     $("chart-title").textContent = `${METRICS.find((m) => m[0] === metric)[1]} by day`;
     chart();
     const names = METRICS.map((m) => m[1]);
-    table("t-days", ["Day", ...names], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), ...METRICS.map(([k]) => cell(d[k]))]));
+    table("t-days", ["Day", ...METRICS.flatMap(([, name]) => [`Unique ${name.toLowerCase()}`, `Total ${name.toLowerCase()}`])], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), ...METRICS.flatMap(([k]) => both(d[k]))]));
     // Puzzles and Devices share their columns: one row each, added up the same way.
     const SUMS = ["Unique plays", "Total plays", "Unique finishes", "Total finishes", "Finish rate", "Average moves per play", "Average time per play", "Average time per finish", "Unique shares", "Total shares", "Plays per player"];
     const sums = (p) => { const time = (ms) => (ms == null ? "–" : clock(ms)); return [num(p.plays.people), num(p.plays.total), num(p.completed.people), num(p.completed.total), pct(p.completed.total, p.plays.total) || "–", p.moves == null ? "–" : num(p.moves), time(p.ms), time(p.doneMs),
@@ -463,7 +457,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     table("t-devices", ["Device", ...SUMS], data.devices.map((d) => [text(DEVICES.find((x) => x[0] === d.device)[1]), ...sums(d)]));
     // One player is one browser, so in place of "unique" this counts the different puzzles.
     table("t-top", ["Player", ...SUMS.map((x) => ({ "Unique plays": "Puzzles played", "Unique finishes": "Puzzles finished", "Unique shares": "Puzzles shared", "Plays per player": "Plays per puzzle" })[x] || x)], data.top.map((p) => [who(p), ...sums(p)]), "Nobody has played in this range.");
-    table("t-sources", ["Source", "Visits"], data.sources.map((s) => [text(s.source === "share" ? "Shared result" : s.source || "Typed in, texted or unknown"), cell(s)]), "No visits in this range.");
+    table("t-sources", ["Source", "Unique visits", "Total visits"], data.sources.map((s) => [text(s.source === "share" ? "Shared result" : s.source || "Typed in, texted or unknown"), ...both(s)]), "No visits in this range.");
   }
 
   // Every play by the most words spelled at once, with finishes at the end.
