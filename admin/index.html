@@ -79,6 +79,11 @@ th { padding: 6px 14px 6px 0; color: var(--dim); font-weight: 400; font-size: 16
 td { padding: 9px 14px 9px 0; border-top: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
 td small { display: block; font-size: 15px; line-height: 1.25; color: var(--dim); }
 td b { font-weight: 600; }
+/* Twelve columns: the headings wrap, and the puzzle's name stays put when the rest scrolls sideways. */
+#t-puzzles th { min-width: 66px; padding-right: 12px; font-size: 15px; line-height: 1.2; white-space: normal; }
+#t-puzzles td { padding-right: 12px; font-variant-numeric: lining-nums; }
+#t-puzzles :is(th, td):first-child { position: sticky; left: 0; min-width: 96px; background: var(--card); }
+#t-puzzles .level { display: block; width: fit-content; margin: 3px 0 0; }
 .level { display: inline-block; margin-left: 8px; padding: 0 9px; border-radius: 999px; color: #fff7e6; font-size: 14px; font-weight: 600; line-height: 20px; vertical-align: 1px; }
 .level[data-level="Easy"] { background: #3a7a3c; } .level[data-level="Medium"] { background: #b55400; } .level[data-level="Hard"] { background: #cb2c20; } .level[data-level="Extra hard"] { background: #86121a; }
 .pick { appearance: none; -webkit-appearance: none; min-height: 36px; max-width: 100%; padding: 0 36px 1px 16px; border: 1px solid var(--line); border-radius: 999px; font-size: 17px; line-height: 1.2; text-overflow: ellipsis; cursor: pointer;
@@ -188,6 +193,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <dt>Game started</dt><dd>Counted on the first move.</dd>
             <dt>Moves and time</dt><dd>Everything a person played, finished or not. The time leaves out pauses. They come in when someone leaves the page, finishes, or goes a minute without a move.</dd>
             <dt>Individual plays</dt><dd>One row for each game. Starting over makes a new row on the next move, and someone who comes back to an unfinished game stays on the same one.</dd>
+            <dt>Puzzles table</dt><dd>Unique counts people and total counts every play, the same ones as in Individual plays. Average moves and time include unfinished plays. Completed time only counts finished ones.</dd>
             <dt>Location</dt><dd>The city their internet connection appears to be in, so it's a rough guide. Phones off Wi-Fi often show a nearby bigger city, and a VPN can show anywhere. Recorded since this column was added.</dd>
             <dt>Players</dt><dd>Numbered in the order they first visited. There are no names because nobody logs in.</dd>
             <dt>Words spelled</dt><dd>Every play, the same ones as in Individual plays, by the most words spelled at one time, or Finished.</dd>
@@ -410,9 +416,11 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     chart();
     const names = METRICS.map((m) => m[1]);
     table("t-days", ["Day", ...names], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), ...METRICS.map(([k]) => cell(d[k]))]));
-    table("t-puzzles", ["Puzzle", "Plays", "Completed", "Completion rate", "Moves per person", "Time per person", "Shares", "Average finish"], data.puzzles.map((p) => {
+    table("t-puzzles", ["Puzzle", "Unique plays", "Total plays", "Unique completed plays", "Total completed plays", "Total completion rate", "Average moves per play", "Average time per play", "Average completed time per play", "Unique shares", "Total shares", "Plays per person"], data.puzzles.map((p) => {
       const name = el("td", {}, `${p.number}: ${p.name}`), level = el("span", { className: "level", textContent: p.level }); level.dataset.level = p.level; name.append(level);
-      return [name, el("td", {}, el("b", { textContent: num(p.start.total) }), ...(p.start.total ? [el("small", { textContent: `by ${many(p.start.people, "person", "people")}` })] : [])), cell(p.finish), text(pct(p.finish.people, p.start.people) || "No plays yet"), text(p.each ? num(p.each.moves) : "None yet"), text(p.each ? clock(p.each.ms) : "None yet"), cell(p.share), p.average ? el("td", {}, clock(p.average.ms), el("small", { textContent: `${many(p.average.moves, "move")}, all time` })) : text("None yet")];
+      const time = (ms) => (ms == null ? "–" : clock(ms));
+      return [name, ...[num(p.plays.people), num(p.plays.total), num(p.completed.people), num(p.completed.total), pct(p.completed.total, p.plays.total) || "–", p.moves == null ? "–" : num(p.moves), time(p.ms), time(p.doneMs),
+        num(p.share.people), num(p.share.total), p.plays.people ? (p.plays.total / p.plays.people).toFixed(1) : "–"].map(text)];
     }));
     playersTable("t-players", data.players);
     $("see-all").textContent = `See all ${num(data.entries)}`; $("see-all").hidden = !data.entries;

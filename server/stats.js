@@ -94,7 +94,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
   const count = "COUNT(*) AS total, COUNT(DISTINCT player) AS people";
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args);
   const only = "(?2 = '' OR device = ?2)";
-  const [totals, before, daily, devices, puzzles, sources, returning, first, averages, stops, effort, players] = (await env.DB.batch([
+  const [totals, before, daily, devices, puzzles, sources, returning, first, stops, plays, players] = (await env.DB.batch([
     q(`SELECT kind, ${count} FROM events WHERE day >= ?1 AND ${only} GROUP BY kind`, from, device),
     // The same stretch one range earlier, up to the same time of day, so a morning isn't compared with a full day.
     q(`SELECT kind, ${count} FROM events WHERE day >= ?1 AND ${only} AND at < ?3 GROUP BY kind`, days ? addDays(from, -days) : "9999", device, now - days * DAY),
@@ -104,12 +104,16 @@ export async function stats(url, req, env, out, now = Date.now()) {
     q(`SELECT source, ${count} FROM events WHERE day >= ?1 AND ${only} AND kind = 'visit' GROUP BY source ORDER BY people DESC, total DESC LIMIT 8`, from, device),
     q(`SELECT COUNT(*) AS people FROM (SELECT player FROM events WHERE kind = 'visit' AND ${only} GROUP BY player HAVING MAX(day) >= ?1 AND COUNT(DISTINCT day) > 1)`, from, device),
     q("SELECT MIN(day) AS day FROM events"),
-    q("SELECT puzzle, COUNT(*) AS count, AVG(ms) AS ms, AVG(moves) AS moves FROM wins GROUP BY puzzle"),
     // Every game, at its furthest: finished (-1), or the most words spelled at once.
     q(`WITH ${PLAYED}
        SELECT puzzle, words, COUNT(*) AS plays FROM (SELECT puzzle, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words
          FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY puzzle, words`, from, device),
-    q(`SELECT puzzle, SUM(moves) AS moves, SUM(ms) AS ms, COUNT(DISTINCT player) AS people FROM events WHERE day >= ?1 AND ${only} AND moves > 0 GROUP BY puzzle`, from, device),
+    // The same games, added up for each puzzle. A game whose moves haven't come in yet stays out of the averages.
+    q(`WITH ${PLAYED}
+       SELECT puzzle, COUNT(*) AS total, COUNT(DISTINCT player) AS people, SUM(done) AS doneTotal, COUNT(DISTINCT CASE WHEN done THEN player END) AS donePeople,
+         AVG(CASE WHEN moves > 0 THEN moves END) AS moves, AVG(CASE WHEN moves > 0 THEN ms END) AS ms, AVG(CASE WHEN done AND moves > 0 THEN ms END) AS doneMs
+       FROM (SELECT puzzle, player, SUM(moves) AS moves, SUM(ms) AS ms, SUM(kind = 'finish') > 0 AS done
+         FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY puzzle`, from, device),
     playersFrom(env, from, device, 0, RECENT)
   ])).map((r) => r.results);
   // How many games got to 0 words, 1 word and so on; the last one is finished games. No id means every puzzle together.
@@ -129,9 +133,9 @@ export async function stats(url, req, env, out, now = Date.now()) {
     devices: DEVICES.map((d) => ({ device: d, ...pick(devices.filter((r) => r.device === d)) })),
     stopped: reached("", Math.max(...out.map((t) => t.words.length))),
     puzzles: out.map((t, i) => {
-      const a = averages.find((r) => r.puzzle === t.id);
-      const m = effort.find((r) => r.puzzle === t.id);
-      return { number: i + 1, name: t.name, stopped: reached(t.id, t.words.length), each: m ? { moves: Math.round(m.moves / m.people), ms: Math.round(m.ms / m.people) } : null, level: globalThis.UW_LEVEL(t), ...pick(puzzles.filter((r) => r.puzzle === t.id)), average: a ? { ms: Math.round(a.ms), moves: Math.round(a.moves) } : null };
+      const p = plays.find((r) => r.puzzle === t.id) || {}, round = (n) => (n == null ? null : Math.round(n));
+      return { number: i + 1, name: t.name, level: globalThis.UW_LEVEL(t), stopped: reached(t.id, t.words.length), ...pick(puzzles.filter((r) => r.puzzle === t.id)),
+        plays: { people: p.people || 0, total: p.total || 0 }, completed: { people: p.donePeople || 0, total: p.doneTotal || 0 }, moves: round(p.moves), ms: round(p.ms), doneMs: round(p.doneMs) };
     }).reverse(),
     ...named(players, out),
     sources
