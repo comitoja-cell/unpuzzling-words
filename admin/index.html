@@ -79,6 +79,12 @@ th { padding: 6px 14px 6px 0; color: var(--dim); font-weight: 400; font-size: 16
 td { padding: 9px 14px 9px 0; border-top: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
 td small { display: block; font-size: 15px; line-height: 1.25; color: var(--dim); }
 td b { font-weight: 600; }
+/* A finished game turns solid gold, like a spelled word in the game. */
+.scroll:has(> .plays) { margin: 0 -12px; }
+.plays { border-collapse: separate; border-spacing: 0; }
+.plays :is(th, td):first-child { padding-left: 12px; } .plays td { background-clip: padding-box; }
+.plays .won td { background-color: var(--gold); color: var(--brown); }
+.plays .won td:first-child { border-radius: 8px 0 0 8px; } .plays .won td:last-child { border-radius: 0 8px 8px 0; }
 /* Twelve columns: the headings wrap, and the puzzle's name stays put when the rest scrolls sideways. */
 #t-puzzles th { min-width: 66px; padding-right: 12px; font-size: 15px; line-height: 1.2; white-space: normal; }
 #t-puzzles td { padding-right: 12px; font-variant-numeric: lining-nums; }
@@ -221,7 +227,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <details><summary>Show every day as a table</summary><div class="scroll"><table id="t-days"></table></div></details>
       </div>
       <div class="card"><h2>Puzzles</h2><div class="scroll"><table id="t-puzzles"></table></div></div>
-      <div class="card"><div class="head"><h2>Latest plays</h2><button class="link" id="see-all" type="button"></button></div><div class="scroll"><table id="t-players"></table></div></div>
+      <div class="card"><div class="head"><h2>Latest plays</h2><button class="link" id="see-all" type="button"></button></div><div class="scroll"><table class="plays" id="t-players"></table></div></div>
       <div class="card">
         <div class="head"><h2>Words spelled</h2><select class="pick" id="stop-pick" aria-label="Puzzle"></select></div>
         <p id="stop-note"></p>
@@ -235,7 +241,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     <div id="everyone" role="tabpanel" aria-labelledby="tab-players" hidden>
       <div class="card">
         <div class="head"><h2>Individual plays</h2><p class="dim" id="all-note"></p></div>
-        <div class="scroll"><table id="t-all"></table></div>
+        <div class="scroll"><table class="plays" id="t-all"></table></div>
         <button class="pill more" id="all-more" type="button" hidden>Show more</button>
       </div>
     </div>
@@ -371,13 +377,13 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
   const text = (s) => el("td", { textContent: s });
   // One row per game: the latest in Summary statistics, every one in Individual plays.
-  const playersTable = (id, rows) => table(id, ["Player", "Puzzle", "Moves", "Time", "Words", "Device", "Location", "Last played"], rows.map((r) => [
+  const playersTable = (id, rows) => { table(id, ["Player", "Puzzle", "Moves", "Time", "Words", "Device", "Location", "Last played"], rows.map((r) => [
     text(`Player ${num(r.number)}`), text(r.puzzle),
     el("td", {}, el("b", { textContent: r.moves ? num(r.moves) : "Not in yet" })),
     text(r.moves ? clock(r.ms) : "Not in yet"),
     text(`${r.finished ? r.of : r.words} of ${r.of}`), text(DEVICES.find((x) => x[0] === r.device)[1]), text(r.place || "Not recorded"),
     text(new Date(r.last).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))
-  ]), "Nobody has played in this range.");
+  ]), "Nobody has played in this range."); rows.forEach((r, i) => $(id).tBodies[0].rows[i].classList.toggle("won", r.finished > 0)); };
   function renderEveryone() {
     const { entries, players } = everyone, left = entries - players.length;
     playersTable("t-all", players);
