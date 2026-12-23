@@ -65,6 +65,9 @@ export async function signedIn(req, env, now = Date.now()) {
 // A person's game on a puzzle runs from one 'start' to the next, so starting over is a new game.
 const PLAYED = `played AS (SELECT *, SUM(kind = 'start') OVER (PARTITION BY player, puzzle ORDER BY at, rowid) AS game
      FROM events WHERE kind IN ('start', 'progress', 'finish'))`;
+// Everything that happened, plus a start for any game whose own start never reached us, so a play means the same thing everywhere.
+const SEEN = `WITH ${PLAYED}, seen AS (SELECT kind, player, device, puzzle, day, at FROM events
+     UNION ALL SELECT 'start', player, MAX(device), puzzle, MIN(day), MIN(at) FROM played WHERE game = 0 GROUP BY player, puzzle)`;
 // One row per game, latest first, with the latest place it was played from (the time in front only picks the latest). A person's game on a puzzle runs from one 'start' to the next, however many days or
 // sittings it takes, and its row always covers the whole game. People are numbered in the order they first came; their browser ids stay here.
 const playersFrom = (env, from, device, skip, count) => env.DB.prepare(
@@ -100,13 +103,13 @@ export async function stats(url, req, env, out, now = Date.now()) {
          AVG(CASE WHEN moves > 0 THEN moves END) AS moves, AVG(CASE WHEN moves > 0 THEN ms END) AS ms, AVG(CASE WHEN done AND moves > 0 THEN ms END) AS doneMs
        FROM (SELECT puzzle, player, MAX(device) AS device, SUM(moves) AS moves, SUM(ms) AS ms, SUM(kind = 'finish') > 0 AS done
          FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY id`;
-  const [totals, before, daily, devices, puzzles, sources, returning, first, stops, plays, devicePlays, top, players] = (await env.DB.batch([
-    q(`SELECT kind, ${count} FROM events WHERE day >= ?1 AND ${only} GROUP BY kind`, from, device),
+  const [totals, before, daily, devices, puzzles, sources, returning, first, stops, plays, devicePlays, overall, top, players] = (await env.DB.batch([
+    q(`${SEEN} SELECT kind, ${count} FROM seen WHERE day >= ?1 AND ${only} GROUP BY kind`, from, device),
     // The same stretch one range earlier, up to the same time of day, so a morning isn't compared with a full day.
-    q(`SELECT kind, ${count} FROM events WHERE day >= ?1 AND ${only} AND at < ?3 GROUP BY kind`, days ? addDays(from, -days) : "9999", device, now - days * DAY),
-    q(`SELECT day, kind, ${count} FROM events WHERE day >= ?1 AND ${only} GROUP BY day, kind`, from, device),
-    q(`SELECT device, kind, ${count} FROM events WHERE day >= ?1 GROUP BY device, kind`, from),
-    q(`SELECT puzzle, kind, ${count} FROM events WHERE day >= ?1 AND ${only} AND kind <> 'visit' GROUP BY puzzle, kind`, from, device),
+    q(`${SEEN} SELECT kind, ${count} FROM seen WHERE day >= ?1 AND ${only} AND at < ?3 GROUP BY kind`, days ? addDays(from, -days) : "9999", device, now - days * DAY),
+    q(`${SEEN} SELECT day, kind, ${count} FROM seen WHERE day >= ?1 AND ${only} GROUP BY day, kind`, from, device),
+    q(`${SEEN} SELECT device, kind, ${count} FROM seen WHERE day >= ?1 GROUP BY device, kind`, from),
+    q(`${SEEN} SELECT puzzle, kind, ${count} FROM seen WHERE day >= ?1 AND ${only} AND kind <> 'visit' GROUP BY puzzle, kind`, from, device),
     q(`SELECT source, ${count} FROM events WHERE day >= ?1 AND ${only} AND kind = 'visit' GROUP BY source ORDER BY people DESC, total DESC LIMIT 8`, from, device),
     q(`SELECT COUNT(*) AS people, (SELECT SUM(ms) FROM events WHERE day >= ?1 AND ${only}) AS ms, (SELECT COUNT(DISTINCT player) FROM events WHERE day >= ?1 AND ${only} AND ms > 0) AS players
        FROM (SELECT player FROM events WHERE kind = 'visit' AND ${only} GROUP BY player HAVING MAX(day) >= ?1 AND COUNT(DISTINCT day) > 1)`, from, device),
@@ -115,7 +118,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
     q(`WITH ${PLAYED}
        SELECT puzzle, words, COUNT(*) AS plays FROM (SELECT puzzle, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words
          FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY puzzle, words`, from, device),
-    q(sumOf("puzzle"), from, device), q(sumOf("device"), from, ""),
+    q(sumOf("puzzle"), from, device), q(sumOf("device"), from, ""), q(sumOf("'all'"), from, device),
     q(`SELECT s.*, ids.number, (SELECT COUNT(*) FROM events WHERE player = s.id AND kind = 'share' AND day >= ?1 AND ${only}) AS shares,
          (SELECT COUNT(DISTINCT puzzle) FROM events WHERE player = s.id AND kind = 'share' AND day >= ?1 AND ${only}) AS shared
        FROM (${sumOf("player", "puzzle")}) s JOIN (SELECT player, ROW_NUMBER() OVER (ORDER BY MIN(at), player) AS number FROM events GROUP BY player) ids ON ids.player = s.id
@@ -138,7 +141,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
   const start = [from, first[0].day || today].sort().at(-1), list = [];
   for (let d = start; d <= today; d = addDays(d, 1)) list.push({ day: d, ...pick(daily.filter((r) => r.day === d)) });
   return { status: 200, body: {
-    now, today, since: first[0].day, days: list, totals: pick(totals), before: days && first[0].day && first[0].day <= addDays(from, -days) ? pick(before) : null, // only against a full earlier stretch
+    now, today, since: first[0].day, days: list, totals: { ...pick(totals), start: summed(overall, "all").plays, finish: summed(overall, "all").completed }, before: days && first[0].day && first[0].day <= addDays(from, -days) ? pick(before) : null, // only against a full earlier stretch
     returning: returning[0].people,
     time: { ms: returning[0].ms || 0, people: returning[0].players },
     devices: DEVICES.map((d) => ({ device: d, ...pick(devices.filter((r) => r.device === d)), ...summed(devicePlays, d) })),

@@ -83,6 +83,14 @@ test("people and totals add up, by device, puzzle and source", async () => {
   assert.deepEqual((await s.read("days=7&device=phone")).totals, { visit: n(1, 2), start: n(1, 2), finish: n(1, 1), share: n(1, 2) });
 });
 
+test("a play whose start never arrived still counts, the same everywhere", async () => {
+  const s = site();
+  await s.send("start", 1, "phone"); await s.send("progress", 2, "phone", { words: 5 }); await s.send("start", 2, "phone");
+  const d = await s.read(), c = d.puzzles.find((p) => p.name === "Coffee");
+  for (const x of [d.totals.start, d.days.at(-1).start, c.start, c.plays, d.devices[0].start, d.devices[0].plays]) assert.deepEqual(x, n(2, 3));
+  assert.equal(d.entries, 3);
+});
+
 test("ranges, comparisons and returning visitors", async () => {
   const s = site();
   s.past(20, "visit", 1, "phone"); s.past(9, "visit", 2, "phone"); s.past(2, "visit", 1, "phone"); s.past(1, "visit", 3, "phone"); s.past(1, "visit", 3, "phone");

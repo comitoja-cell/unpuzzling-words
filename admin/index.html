@@ -40,7 +40,8 @@ button, select, input { font: inherit; color: inherit; }
 .info-btn { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--gold); cursor: pointer; }
 .info-btn:hover, .info-btn[aria-expanded="true"] { background: var(--card); }
 .info-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.key dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 24px; margin: 10px 0 0; }
+.key { padding-top: 10px; padding-bottom: 10px; font-size: inherit; } .key summary { width: fit-content; font-weight: 600; }
+.key dl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 22px; margin: 10px 0 8px; }
 .key dt { font-weight: 600; } .key dd { margin: 0; color: var(--dim); font-size: 16px; line-height: 1.3; }
 .info { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: min(440px, calc(100vw - 28px)); padding: 18px 20px; border: 2px solid var(--gold); border-radius: 14px; background: var(--brown); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
 .info dl { margin: 10px 0 0; }
@@ -85,6 +86,7 @@ td b { font-weight: 600; }
 .plays { border-collapse: separate; border-spacing: 0; }
 .plays :is(th, td):first-child { padding-left: 12px; } .plays td { background-clip: padding-box; }
 .plays .won td { background-color: var(--gold); color: var(--brown); }
+.plays .won td:not(:last-child) { box-shadow: 1px 0 0 var(--gold); } /* no hairlines between cells when zoomed */
 .plays .won td:first-child { border-radius: 8px 0 0 8px; } .plays .won td:last-child { border-radius: 0 8px 8px 0; }
 /* Twelve columns: the headings wrap, and the puzzle's name stays put when the rest scrolls sideways. */
 .sums th { min-width: 66px; padding-right: 12px; font-size: 15px; line-height: 1.2; white-space: normal; }
@@ -170,8 +172,8 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
 .ask-row { display: flex; justify-content: flex-end; align-items: center; gap: 22px; margin-top: 22px; }
 @media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); gap: 36px; } .views { position: static; } }
 @media (max-width: 520px) { .tabs { gap: 16px; } .tabs button { font-size: 18px; white-space: nowrap; } .theme { font-size: 27px; } .paints { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 0; } .scale { grid-template-columns: repeat(4, minmax(0, 1fr)); } .scale li { font-size: 14px; } .scale small { font-size: 13px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
-@media (max-width: 980px) { .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } .tile { grid-column: span 2; } .tile:nth-child(n + 4) { grid-column: span 3; } .key dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .tiles .tile { grid-column: span 3; } .tiles .tile:last-child { grid-column: 1 / -1; } }
+@media (max-width: 980px) { .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } .tile { grid-column: span 2; } .tile:nth-child(n + 4) { grid-column: span 3; } .key dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .tiles .tile { grid-column: span 3; } .tiles .tile:last-child { grid-column: 1 / -1; } .key dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .wrap { padding-left: 14px; padding-right: 14px; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 4px; font-size: 17px; } .tile { padding: 12px; } .tile .big { font-size: 30px; } .tile .big small { font-size: 16px; } .card { padding: 14px; } }
 </style>
 </head>
@@ -198,13 +200,13 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <div class="info" id="info" role="region" aria-label="The finer details" hidden>
           <h2>The finer details</h2>
           <dl>
-            <dt>Moves and time</dt><dd>Everything a person played, finished or not. The time leaves out pauses. They come in when someone leaves the page, finishes, or goes a minute without a move.</dd>
-            <dt>Individual plays</dt><dd>One row for each game. Starting over makes a new row on the next move, and someone who comes back to an unfinished game stays on the same one.</dd>
-            <dt>Puzzles and Devices tables</dt><dd>Unique counts people and total counts every play, the same ones as in Individual plays. Average moves and time include unfinished plays. Completed time only counts finished ones.</dd>
-            <dt>Top players</dt><dd>The 5 people with the most plays; ties go to whoever finished more. Here, unique means different puzzles. Numbers match Individual plays.</dd>
+            <dt>Moves and time played</dt><dd>They arrive when someone leaves the page, finishes, or goes a minute without a move. Until then a play says “Not in yet.”</dd>
+            <dt>Individual plays</dt><dd>One row for each play. Someone who comes back to an unfinished play stays on the same row.</dd>
+            <dt>Averages</dt><dd>Average moves and time per play include unfinished plays. Average time per finish only counts finishes.</dd>
+            <dt>Top players</dt><dd>The 5 players with the most plays. Ties go to whoever has more finishes.</dd>
             <dt>Location</dt><dd>The city their internet connection appears to be in, so it's a rough guide. Phones off Wi-Fi often show a nearby bigger city, and a VPN can show anywhere. Recorded since this column was added.</dd>
-            <dt>Players</dt><dd>Numbered in the order they first visited. There are no names because nobody logs in.</dd>
-            <dt>Words spelled</dt><dd>Every play, the same ones as in Individual plays, by the most words spelled at one time, or Finished.</dd>
+            <dt>Player numbers</dt><dd>Given in the order browsers first visited. There are no names because nobody logs in.</dd>
+            <dt>Words spelled</dt><dd>Every play, by the most words spelled at one time, or as a finish.</dd>
             <dt>Days</dt><dd>Midnight to midnight, New York time.</dd>
           </dl>
         </div>
@@ -223,20 +225,22 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     </div>
     <div id="numbers" role="tabpanel" aria-labelledby="tab-overview">
       <div class="tiles" id="tiles" role="group" aria-label="Choose what the chart shows"></div>
-      <div class="card key"><h2>Key</h2>
+      <details class="card key"><summary>Key</summary>
         <dl>
-          <div><dt>Visit</dt><dd>One trip to the site, whether or not they play. Coming back after 30 minutes counts again.</dd></div>
-          <div><dt>Play</dt><dd>One game, counted from the first move. Starting over makes a new one. Same as a game started.</dd></div>
-          <div><dt>Completed game</dt><dd>A play where every word was spelled.</dd></div>
-          <div><dt>Share</dt><dd>Someone shared their result after finishing.</dd></div>
-          <div><dt>Unique</dt><dd>How many different people. Someone who uses a phone and a laptop counts as two.</dd></div>
-          <div><dt>Total</dt><dd>Every time it happened, repeats included.</dd></div>
-          <div><dt>Completion rate</dt><dd>Completed games out of all plays.</dd></div>
-          <div><dt>Time played</dt><dd>Everyone’s playing time added up, finished or not, without pauses.</dd></div>
+          <div><dt>Visit</dt><dd>One trip to the site. Coming back after 30 minutes away counts as a new visit.</dd></div>
+          <div><dt>Move</dt><dd>A letter slid into an open space.</dd></div>
+          <div><dt>Play</dt><dd>A game with at least one move. Starting over makes a new play.</dd></div>
+          <div><dt>Finish</dt><dd>A play where every word was spelled.</dd></div>
+          <div><dt>Share</dt><dd>The Share button was clicked.</dd></div>
+          <div><dt>Time played</dt><dd>How long people spent playing. Pauses don’t count.</dd></div>
+          <div><dt>Unique</dt><dd>How many different browsers did something. Two plays in one browser count as one.</dd></div>
+          <div><dt>Total</dt><dd>How many times something happened. Two plays in one browser count as two.</dd></div>
+          <div><dt>Finish rate</dt><dd>Total finishes out of total plays.</dd></div>
+          <div><dt>Player</dt><dd>A browser with at least one play. One person on a phone and a laptop is two players.</dd></div>
         </dl>
-      </div>
+      </details>
       <div class="card">
-        <div class="head"><h2 id="chart-title"></h2><p class="legend"><span style="--c:var(--people)">People</span><span style="--c:var(--total)">Total</span></p></div>
+        <div class="head"><h2 id="chart-title"></h2><p class="legend"><span style="--c:var(--people)">Unique</span><span style="--c:var(--total)">Total</span></p></div>
         <div class="plot" id="plot"></div>
         <details><summary>Show every day as a table</summary><div class="scroll"><table id="t-days"></table></div></details>
       </div>
@@ -249,7 +253,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <p id="stop-note"></p>
         <div class="stops" id="stops"></div>
       </div>
-      <div class="card"><h2>Where visitors come from</h2><div class="scroll"><table id="t-sources"></table></div></div>
+      <div class="card"><h2>Where visits come from</h2><div class="scroll"><table id="t-sources"></table></div></div>
     </div>
     <div id="everyone" role="tabpanel" aria-labelledby="tab-players" hidden>
       <div class="card">
@@ -316,7 +320,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   "use strict";
   const $ = (id) => document.getElementById(id), API = globalThis.UW_API || "";
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } } };
-  const METRICS = [["visit", "Visits"], ["start", "Games started"], ["finish", "Games completed"], ["share", "Shares"]];
+  const METRICS = [["visit", "Visits"], ["start", "Plays"], ["finish", "Finishes"], ["share", "Shares"]];
   const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
   let token = store.get("uw.stats"), days = 0, device = "", metric = "visit", stopAt = null, data = null, call = 0;
   let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : "overview", everyone = null; // everyone = { entries, players } so far
@@ -391,13 +395,12 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     segments($("devices"), DEVICES, () => device, (v) => { device = v; controls(); load(); });
   }
 
-  // The total only when it says something the number of people doesn't.
-  const cell = (d) => el("td", {}, el("b", { textContent: num(d.people) }), ...(d.total !== d.people ? [el("small", { textContent: `${num(d.total)} total` })] : []));
+  const cell = (d) => el("td", {}, el("b", { textContent: num(d.people) }), " unique", el("small", { textContent: `${num(d.total)} total` }));
   const table = (id, heads, rows, none) => $(id).replaceChildren(el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { scope: "col", textContent: h })))),
     el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
   const text = (s) => el("td", { textContent: s });
   // One row per game: the latest in Summary statistics, every one in Individual plays.
-  const playersTable = (id, rows) => { table(id, ["Player", "Puzzle", "Moves", "Time", "Words", "Device", "Location", "Last played"], rows.map((r) => [
+  const playersTable = (id, rows) => { table(id, ["Player", "Puzzle", "Moves", "Time played", "Words", "Device", "Location", "Last played"], rows.map((r) => [
     text(`Player ${num(r.number)}`), text(r.puzzle),
     el("td", {}, el("b", { textContent: r.moves ? num(r.moves) : "Not in yet" })),
     text(r.moves ? clock(r.ms) : "Not in yet"),
@@ -407,7 +410,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   function renderEveryone() {
     const { entries, players } = everyone, left = entries - players.length;
     playersTable("t-all", players);
-    $("all-note").textContent = !entries ? "" : left > 0 ? `Showing ${num(players.length)} of ${num(entries)}` : many(entries, "entry", "entries");
+    $("all-note").textContent = !entries ? "" : left > 0 ? `Showing ${num(players.length)} of ${num(entries)} plays` : many(entries, "play");
     $("all-more").hidden = left <= 0;
   }
   const hash = (h) => { try { window.history.replaceState(null, "", h || location.pathname + location.search); } catch (e) { /* not allowed in a preview */ } };
@@ -426,7 +429,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
 
   function render() {
     const t = data.totals, b = data.before;
-    const rate = { visit: t.visit.people ? `${pct(data.returning, t.visit.people)} have come back on another day` : "", start: pct(t.start.people, t.visit.people) && `${pct(t.start.people, t.visit.people)} of visitors`, finish: pct(t.finish.people, t.start.people) && `${pct(t.finish.people, t.start.people)} of people who started`, share: pct(t.share.people, t.finish.people) && `${pct(t.share.people, t.finish.people)} of people who completed` };
+    const rate = { visit: t.visit.people ? `${pct(data.returning, t.visit.people)} came back another day` : "", start: pct(t.start.people, t.visit.people) && `${pct(t.start.people, t.visit.people)} of visitors played`, finish: pct(t.finish.total, t.start.total) && `${pct(t.finish.total, t.start.total)} finish rate`, share: pct(t.share.people, t.finish.people) && `${pct(t.share.people, t.finish.people)} of finishers shared` };
     const change = (k) => {
       if (!b || !b[k].people) return "";
       const c = Math.round((t[k].people / b[k].people - 1) * 100);
@@ -434,8 +437,8 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     };
     $("tiles").replaceChildren(...METRICS.map(([k, label]) => {
       const e = el("button", { type: "button", className: "tile", onclick: () => { metric = k; render(); $("tiles").children[METRICS.findIndex((m) => m[0] === k)].focus(); } },
-        el("span", { className: "name", textContent: label }), el("span", { className: "big" }, num(t[k].people), el("small", { textContent: `${k === "visit" ? " unique" : ""} ${t[k].people === 1 ? "person" : "people"}` })),
-        ...[k === "visit" ? many(t[k].total, "total visit") : t[k].total !== t[k].people && `${num(t[k].total)} in total`, rate[k], change(k)].filter(Boolean).map((x) => el("span", { className: "note", textContent: x })));
+        el("span", { className: "name", textContent: label }), el("span", { className: "big" }, num(t[k].people), el("small", { textContent: " unique" })),
+        ...[`${num(t[k].total)} total`, rate[k], change(k)].filter(Boolean).map((x) => el("span", { className: "note", textContent: x })));
       e.setAttribute("aria-pressed", k === metric); return e;
     }), playTime(data.time));
     $("chart-title").textContent = `${METRICS.find((m) => m[0] === metric)[1]} by day`;
@@ -443,7 +446,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     const names = METRICS.map((m) => m[1]);
     table("t-days", ["Day", ...names], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), ...METRICS.map(([k]) => cell(d[k]))]));
     // Puzzles and Devices share their columns: one row each, added up the same way.
-    const SUMS = ["Unique plays", "Total plays", "Unique completed plays", "Total completed plays", "Total completion rate", "Average moves per play", "Average time per play", "Average completed time per play", "Unique shares", "Total shares", "Plays per person"];
+    const SUMS = ["Unique plays", "Total plays", "Unique finishes", "Total finishes", "Finish rate", "Average moves per play", "Average time per play", "Average time per finish", "Unique shares", "Total shares", "Plays per player"];
     const sums = (p) => { const time = (ms) => (ms == null ? "–" : clock(ms)); return [num(p.plays.people), num(p.plays.total), num(p.completed.people), num(p.completed.total), pct(p.completed.total, p.plays.total) || "–", p.moves == null ? "–" : num(p.moves), time(p.ms), time(p.doneMs),
       num(p.share.people), num(p.share.total), p.plays.people ? (p.plays.total / p.plays.people).toFixed(1) : "–"].map(text); };
     table("t-puzzles", ["Puzzle", ...SUMS], data.puzzles.map((p) => {
@@ -456,24 +459,24 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     $("devices-note").textContent = device ? "Always shows every device." : "";
     $("devices-note").hidden = !device;
     table("t-devices", ["Device", ...SUMS], data.devices.map((d) => [text(DEVICES.find((x) => x[0] === d.device)[1]), ...sums(d)]));
-    // For one player, "unique" is how many different puzzles, and the last column is plays per puzzle.
-    table("t-top", ["Player", ...SUMS.slice(0, -1), "Plays per puzzle"], data.top.map((p) => [text(`Player ${p.number}`), ...sums(p)]), "Nobody has played in this range.");
-    table("t-sources", ["Source", "Visitors"], data.sources.map((s) => [text(s.source === "share" ? "Shared result" : s.source || "Typed in, texted or unknown"), cell(s)]), "No visits in this range.");
+    // One player is one browser, so in place of "unique" this counts the different puzzles.
+    table("t-top", ["Player", ...SUMS.map((x) => ({ "Unique plays": "Puzzles played", "Unique finishes": "Puzzles finished", "Unique shares": "Puzzles shared", "Plays per player": "Plays per puzzle" })[x] || x)], data.top.map((p) => [text(`Player ${p.number}`), ...sums(p)]), "Nobody has played in this range.");
+    table("t-sources", ["Source", "Visits"], data.sources.map((s) => [text(s.source === "share" ? "Shared result" : s.source || "Typed in, texted or unknown"), cell(s)]), "No visits in this range.");
   }
 
-  // People who played a puzzle but haven't finished it, by the most words they had at once.
+  // Every play by the most words spelled at once, with finishes at the end.
   function stops() {
     const pick = $("stop-pick"), one = data.puzzles.find((p) => p.number === stopAt); // none: every unpuzzle together
     pick.replaceChildren(el("option", { value: "", textContent: "All unpuzzles", selected: !one }), ...data.puzzles.map((p) => el("option", { value: p.number, textContent: `${p.number}: ${p.name}`, selected: p === one })));
     pick.onchange = () => { stopAt = Number(pick.value) || null; stops(); };
     const name = one ? one.name : "Unpuzzling Words", list = (one || data).stopped, all = list.length - 1, n = list.reduce((a, b) => a + b, 0), most = Math.max(...list);
     $("stops").hidden = !n;
-    $("stop-note").textContent = n ? `Of the ${many(n, "play")} of ${name}, ${list[all] ? num(list[all]) : "none"} of them ${list[all] === 1 ? "was" : "were"} completed.` : `Nobody played ${name} in this range.`;
+    $("stop-note").textContent = n ? `Of the ${many(n, "play")} of ${name}, ${list[all] ? num(list[all]) : "none"} ${list[all] === 1 ? "is a finish" : "are finishes"}.` : `Nobody played ${name} in this range.`;
     if (!n) return;
     $("stops").style.gridTemplateColumns = `repeat(${all}, minmax(0, 1fr)) minmax(62px, 1.3fr)`;
     $("stops").replaceChildren(...list.map((c, i) => {
       const done = i === all, bar = el("i", { className: done ? "done" : "" }); bar.style.height = `${(c / most) * 120}px`;
-      return el("div", { title: done ? `${many(c, "play")} finished` : `${many(c, "play")} got to ${many(i, "word")}` }, el("span", {}, c ? num(c) : "", bar), el("em", { textContent: done ? "Finished" : i }));
+      return el("div", { title: done ? many(c, "finish", "finishes") : `${many(c, "play")} got to ${many(i, "word")}` }, el("span", {}, c ? num(c) : "", bar), el("em", { textContent: done ? "Finishes" : i }));
     }));
   }
 
@@ -665,7 +668,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       show.forEach((e) => { e.style.display = ""; }); hair.setAttribute("x1", X); hair.setAttribute("x2", X);
       ["total", "people"].forEach((k, j) => { dots[j].setAttribute("cx", X); dots[j].setAttribute("cy", y(d[k])); });
       const row = (c, v, label) => { const r = el("div", {}, el("b", { textContent: num(v) }), ` ${label}`); r.style.setProperty("--c", c); return r; };
-      tip.replaceChildren(day(d.day, { weekday: "long", month: "short", day: "numeric" }), row("var(--people)", d.people, d.people === 1 ? "person" : "people"), row("var(--total)", d.total, "in total"));
+      tip.replaceChildren(day(d.day, { weekday: "long", month: "short", day: "numeric" }), row("var(--people)", d.people, "unique"), row("var(--total)", d.total, "total"));
       tip.hidden = false; const w = tip.offsetWidth; tip.style.left = `${Math.max(0, Math.min(W - w, X + 14 + w > W ? X - w - 14 : X + 14))}px`;
     };
     const hide = () => { tip.hidden = true; show.forEach((e) => { e.style.display = "none"; }); };
