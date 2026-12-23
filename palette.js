@@ -9,13 +9,18 @@
   const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const NEEDED = 4.5;
 
+  // The level pills' own colors (.level in styles.css). One that would melt into the page behind it gets a thin outline.
+  const LEVELS = { easy: "#3a7a3c", medium: "#b55400", hard: "#cb2c20", extra: "#86121a" };
+  const outlines = (back, ink, name) => Object.fromEntries(Object.entries(LEVELS).map(([k, c]) => [`--${name}-${k}`, contrast(c, back) < 1.5 ? ink : "transparent"]));
+
   /** The CSS variables for a primary and a secondary color. */
   function palette(primary, secondary) {
     const text = mix(primary, light(primary) > light(secondary) ? "#ffffff" : "#000000", 0.67);
     return {
       "--gold": primary, "--brown": secondary, "--gold-rgb": parse(primary).join(", "), "--brown-rgb": parse(secondary).join(", "),
       "--tile": mix(secondary, primary, 0.16), "--tile-hover": mix(secondary, primary, 0.27), "--line": mix(secondary, primary, 0.33),
-      "--text": text, "--text-dim": mix(mix(secondary, primary, 0.78), text, 0.35)
+      "--text": text, "--text-dim": mix(mix(secondary, primary, 0.78), text, 0.35),
+      ...outlines(secondary, primary, "edge"), ...outlines(primary, secondary, "rim") // on the board's background, and on the home page's
     };
   }
   // The 50 colors a puzzle can pick from. Each column is one family, so the Workshop shows them in rows of 10:

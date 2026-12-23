@@ -143,6 +143,11 @@ kbd {
 .level[data-level="Medium"] { background: #b55400; }
 .level[data-level="Hard"] { background: #cb2c20; }
 .level[data-level="Extra hard"] { background: #86121a; }
+/* an outline, only where the pill's color is too close to the page's (palette.js) */
+.level[data-level="Easy"] { --edge: var(--edge-easy); --rim: var(--rim-easy); } .level[data-level="Medium"] { --edge: var(--edge-medium); --rim: var(--rim-medium); }
+.level[data-level="Hard"] { --edge: var(--edge-hard); --rim: var(--rim-hard); } .level[data-level="Extra hard"] { --edge: var(--edge-extra); --rim: var(--rim-extra); }
+.level { box-shadow: 0 0 0 1.5px var(--edge, transparent); }
+.splash .level { box-shadow: 0 0 0 1.5px var(--rim, transparent); }
 /* ---------- game page ----------
    --board is the board's side. It follows the window height so the whole game shows without
    scrolling; --chrome is the height of everything above and below the board. */

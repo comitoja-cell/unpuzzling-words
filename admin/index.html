@@ -92,6 +92,9 @@ td b { font-weight: 600; }
 #t-puzzles .level { display: block; width: fit-content; margin: 3px 0 0; }
 .level { display: inline-block; margin-left: 8px; padding: 0 9px; border-radius: 999px; color: #fff7e6; font-size: 14px; font-weight: 600; line-height: 20px; vertical-align: 1px; }
 .level[data-level="Easy"] { background: #3a7a3c; } .level[data-level="Medium"] { background: #b55400; } .level[data-level="Hard"] { background: #cb2c20; } .level[data-level="Extra hard"] { background: #86121a; }
+.level[data-level="Easy"] { --edge: var(--edge-easy); } .level[data-level="Medium"] { --edge: var(--edge-medium); }
+.level[data-level="Hard"] { --edge: var(--edge-hard); } .level[data-level="Extra hard"] { --edge: var(--edge-extra); }
+.v-game .level { box-shadow: 0 0 0 1.5px var(--edge, transparent); }
 .pick { appearance: none; -webkit-appearance: none; min-height: 36px; max-width: 100%; padding: 0 36px 1px 16px; border: 1px solid var(--line); border-radius: 999px; font-size: 17px; line-height: 1.2; text-overflow: ellipsis; cursor: pointer;
   background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23d4a24c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 15px center / 11px auto; }
 .pick:hover { border-color: var(--gold); } .pick option { background: var(--brown); color: var(--text); }
@@ -295,9 +298,9 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     </div>
   </section>
 </main>
-<script src="../config.js?v=1.27.1"></script>
-<script src="../palette.js?v=1.27.1"></script>
-<script src="builder.js?v=1.27.1"></script>
+<script src="../config.js?v=1.27.2"></script>
+<script src="../palette.js?v=1.27.2"></script>
+<script src="builder.js?v=1.27.2"></script>
 <script>
 (() => {
   "use strict";

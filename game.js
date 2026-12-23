@@ -581,11 +581,16 @@
   // Share my result: a short brag with the puzzle, time and moves, and a link straight to that puzzle.
   // Phones and tablets open the share sheet; computers copy it, ready to paste.
   const SITE = "https://unpuzzlingwords.com/";
+  // Puzzle names go in lower case ("I unpuzzled coffee!"), except words that always take a capital.
+  const CAPITALS = new Set(("christmas xmas santa hanukkah kwanzaa easter passover ramadan eid diwali halloween thanksgiving valentine's valentines juneteenth oktoberfest " +
+    "january february april june july august september october november december monday tuesday wednesday thursday friday saturday sunday " +
+    "america american usa italy italian france french mexico mexican japan japanese china chinese hawaii hollywood broadway disney olympics").split(" "));
+  const inSentence = (name) => /^new (york|jersey|year|orleans|england|zealand|mexico)/i.test(name) ? name : name.split(" ").map((w) => (CAPITALS.has(w.toLowerCase().replace("’", "'")) ? w : w.toLowerCase())).join(" ");
   function shareText(f) {
     const t = RELEASED.find((x) => x.id === f.puzzle);
     const moves = plural(f.moves.length, "move");
     const a = averageFor(f), avg = a && a.count >= 2 ? `\n📊 Average time: ${fmt(a.ms)}, ${plural(a.moves, "move")}` : "";
-    return `🧩 I unpuzzled ${f.name.toLowerCase()}!\n⏱️ My time: ${fmt(f.ms)}, ${moves}${avg}\n👉 Can you beat me? ${SITE}?from=share${t ? "#play-" + t.id : ""}`;
+    return `🧩 I unpuzzled ${inSentence(f.name)}!\n⏱️ My time: ${fmt(f.ms)}, ${moves}${avg}\n👉 Can you beat me? ${SITE}?from=share${t ? "#play-" + t.id : ""}`;
   }
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall back below */ }
