@@ -74,6 +74,10 @@ test("people and totals add up, by device, puzzle and source", async () => {
   assert.deepEqual(d.days.at(-1).start, n(2, 3));
   assert.deepEqual(d.devices.map((x) => [x.device, x.visit, x.start]), [["phone", n(1, 2), n(1, 2)], ["tablet", n(1, 1), n(0, 0)], ["desktop", n(1, 1), n(1, 1)]]);
   assert.deepEqual(d.puzzles.find((p) => p.name === "Coffee").start, n(2, 3));
+  assert.deepEqual(d.devices.map((x) => [x.device, x.plays, x.completed]), [["phone", n(1, 2), n(1, 1)], ["tablet", n(0, 0), n(0, 0)], ["desktop", n(1, 1), n(0, 0)]]);
+  // For a player, "people" is how many different puzzles: Ann played one puzzle twice, finished once and shared it twice.
+  assert.deepEqual(d.top.map((x) => [x.number, x.plays, x.completed, x.share]), [[1, n(1, 2), n(1, 1), n(1, 2)], [2, n(1, 1), n(0, 0), n(0, 0)]]);
+  assert.deepEqual((await s.read("days=0&device=desktop")).top.map((x) => x.number), [2]);
   assert.deepEqual(d.sources.map((x) => [x.source, x.people, x.total]).sort(), [["", 1, 2], ["share", 1, 1], ["www.reddit.com", 1, 1]]);
   assert.deepEqual((await s.read("days=7&device=phone")).totals, { visit: n(1, 2), start: n(1, 2), finish: n(1, 1), share: n(1, 2) });
 });
