@@ -129,13 +129,7 @@ async function handle(req, env) {
     try { js = await script(env); } catch (e) { console.error(e); ok = false; }
     return new Response(js, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": ok ? "public, max-age=30" : "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "cross-origin" } });
   }
-  if (url.pathname === "/og.png" && ["GET", "HEAD"].includes(req.method)) {
-    // The picture in link previews, in the newest puzzle's colors. On any trouble it falls back to Coffee's.
-    let p = globalThis.UW_THEMES[0], ok = true;
-    try { p = (await released(env)).at(-1); } catch (e) { console.error(e); ok = false; }
-    const png = preview(p.primary, p.secondary);
-    return new Response(req.method === "HEAD" ? null : png, { headers: { "content-type": "image/png", "content-length": String(png.length), "cache-control": ok ? "public, max-age=60" : "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "cross-origin" } });
-  }
+  if (url.pathname === "/og.png" && ["GET", "HEAD"].includes(req.method)) return preview(req.method, async () => (await released(env)).at(-1)); // the picture in link previews
   if (url.pathname === "/workshop") {
     if (!["GET", "POST"].includes(req.method)) return reply(origin, { error: "Not allowed" }, 405);
     try {

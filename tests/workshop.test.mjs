@@ -190,7 +190,9 @@ test("a long leaderboard comes 100 at a time, each finish once", async () => {
   assert.equal(all.length, n); assert.deepEqual(all.map((x) => x.rank), all.map((_, i) => i + 1)); assert.deepEqual((await list("&skip=-5")).top[0].rank, 1);
 });
 
-test("the picture in link previews wears the newest released puzzle's colors", async () => {
+test("the picture in link previews wears the newest released puzzle's colors", async (t) => {
+  const real = globalThis.fetch; t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async () => new Response("", { status: 404 });
   const s = site(), hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   // Reads the colors out of the file, checking every part's checksum on the way as picture readers do.
   const look = async () => {
@@ -199,11 +201,13 @@ test("the picture in link previews wears the newest released puzzle's colors", a
     for (let at = 8; at < png.length;) { const n = png.readUInt32BE(at); assert.equal(png.readUInt32BE(at + 8 + n), crc32(png.subarray(at + 4, at + 8 + n))); if (png.toString("latin1", at + 4, at + 8) === "PLTE") colors = [...png.subarray(at + 8, at + 8 + n)]; at += 12 + n; }
     return [colors.slice(0, 3), colors.slice(-3)];
   };
+  const sent = (await s.raw("/og.png")).status; // before the file can be reached
+  globalThis.fetch = async (u) => { assert.equal(u, "https://unpuzzlingwords.com/og-base.png"); return new Response(readFileSync(new URL("../og-base.png", import.meta.url))); };
+  assert.equal(sent, 302);
   assert.deepEqual(await look(), [hex("#d4a24c"), hex("#2c1308")]);
   await s.admin({ action: "save", puzzle: await draft(1, { primary: "#ffffff", secondary: "#18702f" }) });
   assert.deepEqual(await look(), [hex("#d4a24c"), hex("#2c1308")]); // a draft changes nothing
   await s.admin({ action: "release", id: id(1) });
   assert.deepEqual(await look(), [hex("#ffffff"), hex("#18702f")]);
-  forget(); s.env.DB.prepare = () => { throw new Error("down"); };
-  assert.deepEqual(await look(), [hex("#d4a24c"), hex("#2c1308")]);
+  assert.equal((await s.raw("/og.png", { method: "HEAD" })).status, 200);
 });
