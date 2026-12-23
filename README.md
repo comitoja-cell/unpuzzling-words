@@ -41,17 +41,16 @@ only colors besides gold and brown.
 **Timer.** Runs while the letters are visible. After 60 seconds without a move, or while any window is
 open, it stops and the letters hide, so nobody can plan off the clock. Start over resets it.
 
-**Leaderboard.** After a win the player can add a name. The browser sends the full list of moves; the
-server replays them from the puzzle's opening board and accepts only a real solve
-(`server/rules.js`). It keeps one row per browser (a random id), that browser's best time, and shows
-the top 20 per puzzle, fastest first, fewer moves breaking ties. Limits: names 1 to 20 characters
-with a rude-word filter; times faster than 30 ms per move are refused; each network may post 30
-scores an hour. The time itself is reported by the browser and can't be proven.
+**Leaderboard.** Every finish goes on it by itself, by anyone, as many times as they like, fastest first with fewer
+moves breaking ties, 100 at a time. The browser sends the full list of moves; the server replays them from the
+puzzle's opening board and accepts only a real solve (`server/rules.js`). A finish is "No name" until the player adds
+one, on the win screen or on the leaderboard page. A name belongs to the browser (a random id), so it goes on all of
+that player's finishes and on their next ones (`server/leaderboard.js`). Limits: names 1 to 20 characters with a
+rude-word filter; times faster than 30 ms per move are refused; each network may send 60 finishes and 30 names an
+hour. The time itself is reported by the browser and can't be proven.
 
-**Averages and sharing.** Every win goes to `/finishes` by itself, is checked the same way, and lands on the
-leaderboard as "No name" until the player adds one (60 an hour per network). The average time and moves cover
-everyone on the leaderboard, so they always match it. They show beside the current game above the board, on the
-win screen and on the leaderboard. Share
+**Averages and sharing.** The average time and moves are over every finish on the leaderboard, so they always match
+it. They show beside the current game above the board, on the win screen and on the leaderboard. Share
 my result opens the share sheet on phones and copies the result on computers, with a link straight
 to that puzzle.
 

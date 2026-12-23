@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Unpuzzling Words</title>
-<meta name="claude:search" content="Sliding word-tile puzzle game. The player slides letter tiles around a crowded board to spell a list of themed words at once, by keyboard, mouse or touch, then adds a name to a shared top 20 leaderboard. Gold home screen, flat gold and brown board, list of all puzzles.">
+<meta name="claude:search" content="Sliding word-tile puzzle game. The player slides letter tiles around a crowded board to spell a list of themed words at once, by keyboard, mouse or touch, then lands on a shared leaderboard of every finish. Gold home screen, flat gold and brown board, list of all puzzles.">
 <meta name="description" content="Slide letters to spell words. A sliding word puzzle created by Jake Comito.">
 <link rel="canonical" href="https://unpuzzlingwords.com/">
 <!-- Link previews (texts, social posts) -->
@@ -83,11 +83,17 @@
       <button id="scores-next" type="button" aria-label="Next puzzle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
     <p class="scores-avg" id="scores-avg" hidden></p>
+    <p class="scores-me" id="scores-me" hidden><span id="scores-me-as"></span> <button id="scores-rename" type="button">Change name</button></p>
+    <form class="scores-form" id="scores-form" novalidate hidden>
+      <div class="name-row"><input id="scores-name" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="Your name" aria-label="Your name for the leaderboard" aria-describedby="scores-error"><button id="scores-save" type="submit">Save name</button></div>
+      <p class="name-error" id="scores-error" role="alert"></p>
+    </form>
     <p class="scores-note" id="scores-note" role="status"></p>
     <table class="scores-table" id="scores-table" hidden>
       <thead><tr><th scope="col">Rank</th><th scope="col">Name</th><th scope="col">Time</th><th scope="col">Moves</th><th scope="col">Finished</th></tr></thead>
       <tbody id="scores-body"></tbody>
     </table>
+    <button class="scores-more" id="scores-more" type="button" hidden>Show more</button>
   </div>
 </main>
 

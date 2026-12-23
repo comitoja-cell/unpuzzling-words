@@ -3,7 +3,6 @@
 
 import { BLOCK, ALLOW } from "./names.js";
 
-export const TOP = 20;               // rows on each puzzle's leaderboard
 export const MAX_NAME = 20;          // characters, counted as the player sees them
 export const MAX_MOVES = 20000;      // far above any real game; caps the work one request can cause
 export const MIN_MS_PER_MOVE = 30;   // faster than any person can play
@@ -54,24 +53,22 @@ export function spelled(puzzle, cells) {
   return puzzle.words.filter((w) => lines.some((l) => l.includes(w)));
 }
 
-/**
- * Checks a submitted score against the released puzzles.
- * Returns { ok: true, entry } or { ok: false, status, error, field? }.
- */
-export function checkSubmission(body, puzzles) {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false, status: 400, error: "Bad request" };
-  const p = puzzles.find((t) => t.id === body.puzzle && t.available);
-  if (!p) return { ok: false, status: 404, error: "Unknown puzzle" };
-  const name = cleanName(body.name);
+/** Checks a name for the leaderboard. Returns { ok: true, name } or { ok: false, status, error, field }. */
+export function checkName(raw) {
+  const name = cleanName(raw);
   if (!name || [...name].length > MAX_NAME) return { ok: false, status: 422, error: `Enter a name of 1 to ${MAX_NAME} characters.`, field: "name" };
   if (rude(name)) return { ok: false, status: 422, error: "Pick a different name.", field: "name" };
-  const game = checkGame(body, p);
-  if (!game.ok) return game;
-  return { ok: true, entry: { ...game.entry, name } };
+  return { ok: true, name };
+}
+
+/** The same for a finished game that comes with a name. */
+export function checkSubmission(body, puzzles) {
+  const game = checkFinish(body, puzzles), named = game.ok ? checkName(body.name) : game;
+  return named.ok ? { ok: true, entry: { ...game.entry, name: named.name } } : named;
 }
 
 /**
- * Checks a finished game sent for the averages: like checkSubmission, without a name.
+ * Checks a finished game against the released puzzles.
  * Returns { ok: true, entry } or { ok: false, status, error }.
  */
 export function checkFinish(body, puzzles) {

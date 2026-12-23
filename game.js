@@ -43,9 +43,10 @@
   function writeJSON(key, val) { if (TESTING) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage unavailable */ } }
   const saveSettings = () => writeJSON(SETTINGS_KEY, settings);
 
-  /* ---------- leaderboard: top 20 per puzzle, one row per player (their best finish) ----------
-     Uses the shared server when config.js has its address, otherwise this browser's storage. */
-  const API = TESTING ? "" : globalThis.UW_API || "", TOP = 20;
+  /* ---------- leaderboard: every finish of every puzzle, by anyone ----------
+     Kept on the score server (server/), which replays each game's moves before accepting it. A name belongs
+     to the player (this browser), so it goes on all of their finishes; until then they're "No name". */
+  const API = TESTING ? "" : globalThis.UW_API || "";
   // A random id for this browser, so the leaderboard keeps one row (its best time) per player.
   const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   let playerId = readJSON("uw.player");
@@ -63,24 +64,16 @@
         return body;
       } finally { clearTimeout(t); }
     },
-    local(id) { const s = readJSON("uw.board." + id); return Array.isArray(s) ? s : []; },
-    // { top, average }. average = { count, ms, moves } over everyone's first finish; none without a server.
-    async top(id) {
-      if (API) return board.call(`/scores?puzzle=${encodeURIComponent(id)}&player=${playerId}`);
-      return { top: board.local(id).slice(0, TOP).map((s, i) => ({ ...s, rank: i + 1, you: i === 0 })), average: null };
+    // One page of a puzzle's finishes: { top, count, average, me }. Without a server (test play) there's no leaderboard.
+    async page(id, skip = 0) {
+      return API ? board.call(`/scores?puzzle=${encodeURIComponent(id)}&player=${playerId}&skip=${skip}`) : { top: [], count: 0, average: null, me: null };
     },
-    // Puts a finished game on the leaderboard, as "No name" until the player adds one. Returns { rank, best, name, top, average }.
-    async finish(id, entry) {
-      if (!API) return board.add(id, { name: null, ...entry });
-      return board.call("/finishes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ puzzle: id, player: playerId, ...entry }) });
-    },
-    async add(id, entry) {
-      if (API) return board.call("/scores", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ puzzle: id, player: playerId, ...entry }) });
-      const old = board.local(id)[0], name = entry.name || (old && old.name) || "No name", mine = { name, ms: entry.ms, moves: entry.moves.length, at: Date.now() };
-      const isBest = !old || mine.ms < old.ms || (mine.ms === old.ms && mine.moves <= old.moves);
-      writeJSON("uw.board." + id, [isBest ? mine : { ...old, name: mine.name }]);
-      return { rank: 1, best: isBest, name: name === "No name" ? null : name };
-    }
+    post: (path, body) => board.call(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ player: playerId, ...body }) }),
+    // Puts a finished game on the leaderboard, under the player's name if they've ever given one. Returns { rank, name, average, … }.
+    finish: (id, entry) => (API ? board.post("/finishes", { puzzle: id, ...entry }) : Promise.resolve({ rank: 1, name: null, average: null })),
+    add: (id, entry) => board.post("/scores", { puzzle: id, ...entry }),
+    // Names all of this player's finishes, on every puzzle.
+    async rename(name) { const r = await board.post("/name", { name }); writeJSON("uw.name", r.name); return r.name; }
   };
 
   /* ---------- visitor counts (stats/index.html): visit, start, progress, finish, share ----------
@@ -497,20 +490,18 @@
     renderTime();
     sound.win();
     finished = { puzzle: theme.id, name: theme.name, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]), placed: null, failed: false, average: null };
-    const known = readJSON("uw.name"), f = finished; // someone who gave a name before goes straight in under it
+    const known = readJSON("uw.name"), f = finished;
     $("name-input").value = typeof known === "string" ? known : "";
     track("finish", theme.id, sinceReport());
     showWin(true);
     confetti();
-    const entry = { ms: f.ms, moves: f.moves };
-    (known ? board.add(f.puzzle, { name: known, ...entry }).catch(() => board.finish(f.puzzle, entry)) : board.finish(f.puzzle, entry))
+    board.finish(f.puzzle, { ms: f.ms, moves: f.moves })
       .then((r) => { if (!f.placed || !f.placed.name) placedAt(f, r); })
       .catch(() => { f.failed = true; if (finished === f) renderPlace(); }); // adding a name tries again
   }
   // The leaderboard's answer for a finish: its rank, the name it's under and the new average.
   function placedAt(f, r) {
     f.placed = r; f.failed = false;
-    lastResult = { puzzle: f.puzzle, ms: f.ms, ...r };
     if (r.average) { f.average = r.average; averages[f.puzzle] = { average: r.average, at: Date.now() }; if (theme.id === f.puzzle) renderHudAverage(); }
     if (finished !== f) return;
     renderAverage(); renderPlace();
@@ -523,10 +514,10 @@
       const a = document.createElement("a");
       a.href = "#leaderboard"; a.textContent = "View here";
       a.addEventListener("click", (e) => { e.preventDefault(); showLeaderboard(finished.puzzle); });
-      line.append(p.rank <= TOP ? `Woohoo! You're number ${p.rank} on this puzzle's leaderboard. ` : `Woohoo! You're number ${p.rank} on this puzzle. The top ${TOP} make the leaderboard. `, a, ".");
+      line.append(`Woohoo! You're number ${p.rank.toLocaleString("en-US")} on this puzzle's leaderboard. `, a, ".");
     } else line.textContent = finished.failed ? "We couldn't reach the leaderboard. Add your name to try again." : "Adding you to the leaderboard…";
     $("win-listed").hidden = !p;
-    $("win-listed-as").textContent = p && p.name ? `You're listed as ${p.name}.` : "You're listed as \u201cNo name\u201d for now.";
+    $("win-listed-as").textContent = p && p.name ? `Good looks, ${p.name}.` : "You're listed as \u201cNo name\u201d for now.";
     $("btn-rename").hidden = !(p && p.name) || renaming;
     $("name-form").hidden = !!(p && p.name) && !renaming;
     $("name-submit").textContent = renaming ? "Save name" : "Add my name";
@@ -537,7 +528,7 @@
   function loadAverage(id) {
     const known = averages[id];
     if (!API || (known && Date.now() - known.at < 5 * 60000)) return;
-    board.top(id).then((r) => { averages[id] = { average: r.average, at: Date.now() }; if (theme && theme.id === id) renderHudAverage(); })
+    board.page(id).then((r) => { averages[id] = { average: r.average, at: Date.now() }; if (theme && theme.id === id) renderHudAverage(); })
       .catch(() => { /* no average row without the server */ });
   }
   function renderHudAverage() {
@@ -625,7 +616,6 @@
       toast("Couldn't copy. Try again.");
     }
   }
-  let lastResult = null; // shown above the leaderboard right after adding a score
   async function submitName(e) {
     e.preventDefault();
     const input = $("name-input"), btn = $("name-submit"), err = $("name-error"), f = finished;
@@ -634,9 +624,8 @@
     if (!f || btn.disabled) return;
     err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
     try {
-      const r = await board.add(f.puzzle, { name, ms: f.ms, moves: f.moves });
-      writeJSON("uw.name", name);
-      placedAt(f, r);
+      if (f.placed) { f.placed.name = await board.rename(name); placedAt(f, f.placed); }
+      else { const r = await board.add(f.puzzle, { name, ms: f.ms, moves: f.moves }); writeJSON("uw.name", r.name); placedAt(f, r); }
     } catch (x) {
       err.textContent = x.shown ? x.message : "Couldn't reach the leaderboard. Check your connection and try again.";
     } finally {
@@ -806,38 +795,68 @@
   $("scores-prev").addEventListener("click", () => stepPuzzle(-1));
   $("scores-next").addEventListener("click", () => stepPuzzle(1));
 
-  async function renderScores() {
-    const call = ++scoresCall, p = RELEASED.find((t) => t.id === shownPuzzle) || CURRENT, at = RELEASED.indexOf(p);
-    shownPuzzle = p.id; setColors(p);
-    const note = $("scores-note"), table = $("scores-table"), body = $("scores-body");
-    pick.value = p.id;
-    $("scores-prev").disabled = at === 0; $("scores-next").disabled = at === RELEASED.length - 1;
-    const mine = lastResult && lastResult.puzzle === p.id ? lastResult : null; lastResult = null;
-    table.classList.add("loading"); // the last puzzle's rows stay, dimmed, until the new ones arrive
-    if (table.hidden) { note.textContent = "Loading…"; note.hidden = false; }
-    let list, avg;
-    try { ({ top: list, average: avg } = mine && mine.top ? mine : await board.top(p.id)); }
-    catch (e) { if (call === scoresCall) { table.hidden = true; note.hidden = false; note.textContent = "Couldn't load the leaderboard. Check your connection and try again."; } return; }
-    if (call !== scoresCall) return;
-    $("scores-avg").hidden = !(avg && avg.count);
-    if (avg && avg.count) $("scores-avg").textContent = averageLine(avg);
-    body.textContent = "";
+  const dateText = (at) => new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  function addRows(list) {
     list.forEach((s) => {
-      const tr = document.createElement("tr");
-      const when = s.at ? new Date(s.at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+      const tr = document.createElement("tr"), when = s.at ? dateText(s.at) : "";
       [s.rank, s.name, fmt(s.ms), s.moves, when].forEach((v) => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
       // phones have no room for a fifth column, so the date sits under the name there
       const small = document.createElement("small"); small.textContent = when; tr.children[1].appendChild(small);
-      body.appendChild(tr);
+      $("scores-body").appendChild(tr);
     });
-    table.hidden = false; table.classList.remove("loading");
-    note.textContent = !mine ? ""
-      : !mine.best ? `You finished in ${fmt(mine.ms)}. Your best time still stands.`
-      : mine.rank <= TOP ? ""
-      : `You finished in ${fmt(mine.ms)}, number ${mine.rank} overall. The top ${TOP} make the board.`;
-    if (!API) note.textContent += " Scores are only saved on this device.";
-    note.hidden = !note.textContent;
   }
+  async function renderScores() {
+    const call = ++scoresCall, p = RELEASED.find((t) => t.id === shownPuzzle) || CURRENT, at = RELEASED.indexOf(p);
+    shownPuzzle = p.id; setColors(p);
+    const note = $("scores-note"), table = $("scores-table"), more = $("scores-more");
+    pick.value = p.id;
+    $("scores-prev").disabled = at === 0; $("scores-next").disabled = at === RELEASED.length - 1;
+    table.classList.add("loading"); // the last puzzle's rows stay, dimmed, until the new ones arrive
+    if (table.hidden) { note.textContent = "Loading…"; note.hidden = false; }
+    more.hidden = true;
+    let r;
+    try { r = await board.page(p.id); }
+    catch (e) { if (call === scoresCall) { table.hidden = $("scores-me").hidden = $("scores-form").hidden = true; note.hidden = false; note.textContent = "Couldn't load the leaderboard. Check your connection and try again."; } return; }
+    if (call !== scoresCall) return;
+    const avg = r.average;
+    $("scores-avg").hidden = !(avg && avg.count);
+    if (avg && avg.count) $("scores-avg").textContent = averageLine(avg);
+    renderMe(r.me);
+    $("scores-body").textContent = ""; addRows(r.top);
+    table.hidden = false; table.classList.remove("loading"); note.hidden = true;
+    let shown = r.top.length;
+    more.hidden = shown >= r.count;
+    more.onclick = async () => {
+      more.disabled = true;
+      try {
+        const next = await board.page(p.id, shown);
+        if (call !== scoresCall) return;
+        addRows(next.top); shown += next.top.length; more.hidden = !next.top.length || shown >= next.count;
+      } catch (e) { note.textContent = "Couldn't load more. Check your connection and try again."; note.hidden = false; }
+      finally { more.disabled = false; }
+    };
+  }
+  // For someone on this leaderboard: add or change the name on all of their finishes.
+  function renderMe(me, editing = false) {
+    $("scores-me").hidden = !me || editing; $("scores-form").hidden = !me || !editing;
+    if (!me) return;
+    $("scores-me-as").textContent = me.name ? `You're on here as ${me.name}.` : "You're on here as \u201cNo name.\u201d";
+    $("scores-rename").textContent = me.name ? "Change name" : "Add my name";
+    $("scores-rename").onclick = () => { renderMe(me, true); $("scores-name").value = me.name || ""; $("scores-name").focus(); $("scores-name").select(); };
+  }
+  $("scores-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = $("scores-name").value.replace(/\s+/g, " ").trim(), err = $("scores-error"), btn = $("scores-save");
+    if (!name) { err.textContent = "Type a name first."; return; }
+    if (btn.disabled) return;
+    err.textContent = ""; btn.disabled = true;
+    try {
+      const saved = await board.rename(name);
+      if (finished && finished.placed) finished.placed.name = saved;
+      await renderScores();
+    } catch (x) { err.textContent = x.shown ? x.message : "Couldn't reach the leaderboard. Check your connection and try again."; }
+    finally { btn.disabled = false; }
+  });
 
   /* ---------- ui wiring ---------- */
   function focusBoard() { boardEl.focus({ preventScroll: true }); }

@@ -1,6 +1,20 @@
 -- Unpuzzling Words leaderboard. Safe to run again: everything is IF NOT EXISTS.
 
--- One row per player (a random browser id) per puzzle: that player's best finish.
+-- Every finish of every puzzle: the leaderboard.
+CREATE TABLE IF NOT EXISTS wins (
+  id      INTEGER PRIMARY KEY,
+  puzzle  TEXT    NOT NULL,   -- the puzzle's public id
+  player  TEXT    NOT NULL,   -- random id made by the browser; never sent back out
+  name    TEXT    NOT NULL,   -- as shown on the board, 1 to 20 characters; "No name" until they add one. The same on all of a player's rows
+  ms      INTEGER NOT NULL,   -- time on the clock
+  moves   INTEGER NOT NULL,
+  at      INTEGER NOT NULL,   -- when it was finished (ms since 1970)
+  UNIQUE (puzzle, player, ms, moves) -- the same finish sent twice counts once
+);
+CREATE INDEX IF NOT EXISTS wins_rank ON wins (puzzle, ms, moves, at);
+CREATE INDEX IF NOT EXISTS wins_player ON wins (player);
+
+-- Before Dec 22 2026 the leaderboard kept one row per player per puzzle here. No longer written; copied into wins.
 CREATE TABLE IF NOT EXISTS scores (
   puzzle  TEXT    NOT NULL,   -- theme id from themes.js
   player  TEXT    NOT NULL,   -- random id made by the browser; never sent back out

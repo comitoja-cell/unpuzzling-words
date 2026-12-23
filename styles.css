@@ -110,6 +110,14 @@ kbd {
 .scores-pick .icon { position: absolute; right: 12px; top: 12px; pointer-events: none; }
 .scores-nav :focus-visible { outline-color: var(--brown); }
 .scores-avg { margin: 14px 0 0; color: var(--brown); font-size: 18px; line-height: 1.4; white-space: pre-line; font-variant-numeric: lining-nums; }
+.scores-me { margin: 12px 0 0; font-size: 18px; line-height: 1.4; }
+.scores-me button, .scores-more { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.scores-more { margin-top: 18px; padding: 10px 0; font-size: 18px; } .scores-more:disabled { opacity: 0.5; }
+.scores-form { max-width: 420px; margin-top: 12px; }
+.scores-form .name-row { border-color: var(--brown); background: transparent; } .scores-form .name-row:focus-within { box-shadow: 0 0 0 3px rgba(var(--brown-rgb), 0.25); }
+.scores-form input { color: var(--brown); } .scores-form input::placeholder { color: var(--brown); opacity: 0.6; }
+.scores-form .name-row button { background: var(--brown); color: var(--gold); } .scores-form .name-row button:hover { background: var(--tile-hover); color: var(--text); }
+.scores-form .name-error { color: var(--brown); font-weight: 600; }
 .scores-note { margin: 16px 0 0; font-size: 20px; line-height: 1.35; font-variant-numeric: lining-nums; }
 .scores-table { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 19px; text-align: left; font-variant-numeric: lining-nums tabular-nums; }
 .scores-table.loading { opacity: 0.4; }

@@ -104,7 +104,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
     q(`SELECT source, ${count} FROM events WHERE day >= ?1 AND ${only} AND kind = 'visit' GROUP BY source ORDER BY people DESC, total DESC LIMIT 8`, from, device),
     q(`SELECT COUNT(*) AS people FROM (SELECT player FROM events WHERE kind = 'visit' AND ${only} GROUP BY player HAVING MAX(day) >= ?1 AND COUNT(DISTINCT day) > 1)`, from, device),
     q("SELECT MIN(day) AS day FROM events"),
-    q("SELECT puzzle, COUNT(*) AS count, AVG(ms) AS ms, AVG(moves) AS moves FROM finishes GROUP BY puzzle"),
+    q("SELECT puzzle, COUNT(*) AS count, AVG(ms) AS ms, AVG(moves) AS moves FROM wins GROUP BY puzzle"),
     // Every game, at its furthest: finished (-1), or the most words spelled at once.
     q(`WITH ${PLAYED}
        SELECT puzzle, words, COUNT(*) AS plays FROM (SELECT puzzle, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words
