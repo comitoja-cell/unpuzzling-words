@@ -26,6 +26,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* no bigger text when a phone is turned sideways */
 html, body { margin: 0; }
 body {
   background: var(--brown);
@@ -560,6 +561,80 @@ kbd {
   .admire-bar .admire-share { padding: 0 10px; }
   .admire-bar .admire-share span { display: none; }
 }
+
+/* phones held sideways: the board takes the full height, and everything else sits beside it */
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) {
+  .page {
+    --board: max(236px, min(100vh - 16px, 54vw));
+    display: grid; grid-template: "bar board" auto "top board" auto "hud board" auto "count board" auto "words board" 1fr "toast board" auto "foot foot" auto / minmax(0, 400px) var(--board);
+    justify-content: center; align-content: start; gap: 6px 20px;
+    padding: 8px calc(14px + env(safe-area-inset-right, 0px)) 14px calc(14px + env(safe-area-inset-left, 0px));
+  }
+  .stage, .table { display: contents; }
+  .masthead { grid-area: bar; display: flex; column-gap: 6px; margin: 0; padding: 0 0 3px; }
+  .menu-button { width: 40px; height: 40px; margin-left: -6px; }
+  .wordmark { font-size: 17px; }
+  .toolbar { display: flex; gap: 0; margin-left: auto; }
+  .tool { justify-content: center; min-width: 44px; min-height: 40px; padding: 0; }
+  .tool span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tool .icon { width: 22px; height: 22px; }
+  .tool kbd, .btn kbd { display: none; }
+  .puzzle-title { justify-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+  .puzzle-title .level { top: 0; }
+  .puzzle-title strong { order: -1; min-width: 0; font-size: 23px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+  .hud { grid-area: hud; justify-self: stretch; }
+  .hud-seg { flex: 1; padding: 1px 12px 2px; }
+  .hud-label { font-size: 12px; }
+  .hud-vals { gap: 5px; }
+  .hud-time { min-width: 0; font-size: 17px; }
+  .hud-moves { font-size: 13px; }
+  .count { width: auto; justify-self: stretch; }
+  .count .stat { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; }
+  .count .stat-label { font-size: 15px; line-height: 1.1; }
+  .stat-value { font-size: 19px; line-height: 1.1; }
+  .wordlist { justify-self: stretch; width: auto; height: auto; display: flex; flex-wrap: wrap; align-content: start; }
+  .wordlist li { flex: 1 0 auto; justify-content: center; min-height: 24px; padding: 0 8px; font-size: 13px; }
+  .wordlist li.done::after { width: 4px; height: 8px; margin-left: 6px; border-width: 0 2px 2px 0; }
+  .board-wrap { align-self: start; padding: 5px; border-radius: 10px; }
+  .toast { margin: 0; min-height: 0; font-size: 16px; line-height: 1.2; }
+  .footer { grid-area: foot; margin-top: 8px; }
+  /* after a win, beside the board like the rest: Share and the leaderboard under the word list */
+  .admire-bar {
+    left: auto; right: calc(100% + 22px); top: auto; bottom: -2px; transform: none; justify-content: space-between; gap: 8px;
+    width: min(400px, 100vw - var(--board) - 48px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); max-width: none; padding-left: 16px; font-size: 16px; box-shadow: none;
+  }
+  .admire-bar button { height: 36px; padding: 0 14px; }
+  .admire-bar .admire-share { padding: 0 9px; }
+  .admire-bar .admire-share span { display: none; }
+  /* the win pop-up in two halves: the result, then what to do with it */
+  .win-dialog { width: min(100%, 720px); padding: 20px 26px 14px; }
+  .win-title, .win-stats, .win-avg { float: left; clear: left; width: 46%; }
+  .win-title { margin-top: 14px; } .win-title span { font-size: 36px; }
+  .win-added, .win-listed, .name-form, .win-share, .win-admire { margin-left: 52%; }
+  .win-added { margin-top: 4px; font-size: 18px; line-height: 1.3; }
+  .name-form { margin-top: 10px; }
+  .name-row button { padding: 0 15px; }
+  .win-share { display: flex; width: 48%; min-height: 44px; margin-top: 10px; padding: 0 12px; }
+  .win-admire { display: block; width: 48%; margin-top: 2px; }
+  .splash { padding-top: 16px; padding-bottom: 16px; }
+  .home-logo { width: 64px; }
+  .home-title { margin-top: 12px; font-size: clamp(30px, 6vw, 48px); }
+  .home-tagline { margin-top: 8px; font-size: 21px; }
+  .home-actions { margin-top: 18px; }
+  .home-actions .pill { min-width: 180px; min-height: 46px; }
+  .home-credit { margin-top: 14px; font-size: 16px; line-height: 1.3; }
+}
+@media (orientation: landscape) and (min-width: 740px) and (max-height: 500px) { .wordlist li { min-height: 29px; font-size: 14px; } }
+@supports (height: 100svh) {
+  @media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) { .page { --board: max(236px, min(100svh - 16px, 54vw)); } }
+}
+@media (orientation: landscape) and (min-width: 480px) and (max-width: 739px) and (max-height: 500px) {
+  .brand, .admire-bar > span { display: none; }
+  .admire-bar { justify-content: center; padding: 2px; border-color: transparent; background: none; }
+  .admire-bar #admire-add { flex: 1; }
+}
+/* the smallest: once every word is spelled, the list makes room for the bar */
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 300px) { .table:has(#admire-bar:not([hidden])) .wordlist { display: none; } }
 
 /* short laptop windows: keep How to play on one screen */
 @media (min-width: 600px) { .puzzle-title .level { position: relative; top: -3px; } }

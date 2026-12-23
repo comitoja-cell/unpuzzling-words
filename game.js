@@ -565,6 +565,8 @@
     $("name-error").textContent = ""; $("name-submit").disabled = false;
     $("admire-bar").hidden = true;
     $("win").hidden = false;
+    // A second tap meant for the board mustn't press a button that has just appeared under the finger.
+    if (fresh) { $("win").style.pointerEvents = "none"; setTimeout(() => { $("win").style.pointerEvents = ""; }, 500); }
     // Desktop: put the cursor in the name box once the last keystroke is over. Phones: don't pop the keyboard.
     if (matchMedia("(hover: hover)").matches) setTimeout(() => { if (!$("win").hidden && !$("name-form").hidden) $("name-input").focus(); }, fresh ? 500 : 0);
   }
