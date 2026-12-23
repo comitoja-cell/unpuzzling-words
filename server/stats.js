@@ -108,7 +108,8 @@ export async function stats(url, req, env, out, now = Date.now()) {
     q(`SELECT device, kind, ${count} FROM events WHERE day >= ?1 GROUP BY device, kind`, from),
     q(`SELECT puzzle, kind, ${count} FROM events WHERE day >= ?1 AND ${only} AND kind <> 'visit' GROUP BY puzzle, kind`, from, device),
     q(`SELECT source, ${count} FROM events WHERE day >= ?1 AND ${only} AND kind = 'visit' GROUP BY source ORDER BY people DESC, total DESC LIMIT 8`, from, device),
-    q(`SELECT COUNT(*) AS people FROM (SELECT player FROM events WHERE kind = 'visit' AND ${only} GROUP BY player HAVING MAX(day) >= ?1 AND COUNT(DISTINCT day) > 1)`, from, device),
+    q(`SELECT COUNT(*) AS people, (SELECT SUM(ms) FROM events WHERE day >= ?1 AND ${only}) AS ms, (SELECT COUNT(DISTINCT player) FROM events WHERE day >= ?1 AND ${only} AND ms > 0) AS players
+       FROM (SELECT player FROM events WHERE kind = 'visit' AND ${only} GROUP BY player HAVING MAX(day) >= ?1 AND COUNT(DISTINCT day) > 1)`, from, device),
     q("SELECT MIN(day) AS day FROM events"),
     // Every game, at its furthest: finished (-1), or the most words spelled at once.
     q(`WITH ${PLAYED}
@@ -139,6 +140,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
   return { status: 200, body: {
     now, today, since: first[0].day, days: list, totals: pick(totals), before: days && first[0].day && first[0].day <= addDays(from, -days) ? pick(before) : null, // only against a full earlier stretch
     returning: returning[0].people,
+    time: { ms: returning[0].ms || 0, people: returning[0].players },
     devices: DEVICES.map((d) => ({ device: d, ...pick(devices.filter((r) => r.device === d)), ...summed(devicePlays, d) })),
     stopped: reached("", Math.max(...out.map((t) => t.words.length))),
     puzzles: out.map((t, i) => ({ number: i + 1, name: t.name, level: globalThis.UW_LEVEL(t), stopped: reached(t.id, t.words.length), ...pick(puzzles.filter((r) => r.puzzle === t.id)), ...summed(plays, t.id) })).reverse(),

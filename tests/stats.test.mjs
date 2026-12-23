@@ -60,6 +60,7 @@ const n = (people, total) => ({ people, total });
 test("an empty site reads as zeros, not errors", async () => {
   const d = await site().read();
   assert.deepEqual(d.totals, { visit: n(0, 0), start: n(0, 0), finish: n(0, 0), share: n(0, 0) });
+  assert.deepEqual(d.time, { ms: 0, people: 0 });
   assert.equal(d.days.length, 1);
   assert.deepEqual([d.puzzles[0].plays, d.puzzles[0].completed, d.puzzles[0].moves, d.puzzles[0].ms, d.puzzles[0].doneMs], [n(0, 0), n(0, 0), null, null, null]);
 });
@@ -131,6 +132,8 @@ test("every game is its own row, with its own moves and time, finished or not", 
   const two = { number: 2, puzzle: "Coffee", place: "", device: "desktop", of: 11 };
   assert.deepEqual(who(2), [{ ...two, moves: 10, ms: 5000, words: 0, finished: 0 }, { ...two, moves: 400, ms: 250000, words: 8, finished: 1 }]); // newest first
   const { plays, completed, moves, ms, doneMs } = d.puzzles.find((p) => p.name === "Coffee");
+  assert.deepEqual(d.time, { ms: 355000, people: 2 }); // 100 + 250 + 5 seconds, by two people
+  assert.deepEqual((await s.read("days=0&device=tablet")).time, { ms: 0, people: 0 });
   assert.deepEqual({ plays, completed, moves, ms, doneMs }, { plays: n(2, 3), completed: n(1, 1), moves: 203, ms: 118333, doneMs: 250000 }); // (200 + 400 + 10) / 3 and (100 + 250 + 5) / 3 seconds
   assert.ok(!JSON.stringify(d).includes("00000000-0000-4000")); // browser ids never leave the server
   assert.deepEqual((await s.read("days=7&device=phone")).players.map((p) => p.number), [1]);
