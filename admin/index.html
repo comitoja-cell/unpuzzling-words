@@ -158,7 +158,7 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 .letters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .letters button { position: relative; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: var(--card); color: var(--dim); font: 700 15px/1 Cinzel, Georgia, serif; cursor: pointer; } .letters button:hover { background: #4c2612; color: var(--text); }
 .letters button[aria-pressed="true"] { background: var(--gold); color: var(--brown); } .letters small { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; min-width: 17px; height: 17px; border-radius: 9px; background: var(--text); color: var(--brown); font: 600 12px/1 "EB Garamond", Georgia, serif; }
-.won { display: flex; gap: 8px; margin-top: 8px; color: var(--dim); } .won[hidden] { display: none; } .won svg { flex: none; width: 13px; height: 13px; margin-top: 5px; fill: none; stroke: #6cbf70; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#w-won { display: flex; gap: 8px; margin-top: 8px; color: var(--dim); } #w-won[hidden] { display: none; } #w-won svg { flex: none; width: 13px; height: 13px; margin-top: 5px; fill: none; stroke: #6cbf70; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .slots { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
 .slots button { display: flex; align-items: center; gap: 9px; min-height: 40px; margin-bottom: -1px; padding: 0 0 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); cursor: pointer; } .slots button[aria-pressed="true"] { border-color: var(--gold); color: var(--text); }
 .slots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.35); } .slots b { font-weight: 600; }
@@ -306,7 +306,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
                 <div class="letters" id="w-letters" role="group" aria-label="Which letters are shared"></div>
                 <p class="warn" id="w-advice" role="status" hidden></p>
                 <p class="tally" id="w-spare"></p>
-                <p class="won" id="w-won" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.8 2.8L10 3.2"/></svg>Winnable: this board was played to the end and every word was spelled.</p>
+                <p id="w-won" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.8 2.8L10 3.2"/></svg>Winnable: this board was played to the end and every word was spelled.</p>
               </div>
             </section>
             <section>
