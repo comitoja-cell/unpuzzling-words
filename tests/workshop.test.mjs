@@ -229,8 +229,7 @@ test("any shared letters the words allow can be chosen, and every board made can
 });
 test("a board that can't be won is caught in the Workshop, and the server won't release it", async () => {
   const good = await B.build(NYE, { short: 1, seconds: 60 }), s = site(), moves = good.solution;
-  const swap = (() => { const c = [...good.start], i = c.findIndex((x) => x === "M"), j = c.findIndex((x) => x === "Y"); [c[i], c[j]] = [c[j], c[i]]; return c.join(""); })();
-  const wrong = [{ ...good, solution: [] }, { ...good, solution: moves.slice(0, moves.length >> 1) }, { ...good, solution: [[0, 63], ...moves] }, { ...good, start: swap }, { ...good, start: good.start.replace(".", "A") }];
+  const wrong = [{ ...good, solution: [] }, { ...good, solution: moves.slice(0, moves.length >> 1) }, { ...good, solution: [[0, 63], ...moves] }, { ...good, start: good.start.replaceAll("D", "Q") }, { ...good, start: good.start.replace(".", "A") }];
   for (const [k, board] of [good, ...wrong].entries()) {
     assert.equal(!B.problem(NYE, board), k === 0, String(k));
     const n = k + 1; await s.admin({ action: "save", puzzle: await draft(n, { name: `New Year ${n}`, words: NYE, board: { start: board.start, solution: board.solution } }) });
