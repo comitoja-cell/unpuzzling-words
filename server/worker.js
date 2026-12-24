@@ -17,6 +17,7 @@
    Visitor counts and the private stats page: stats.js. Drafts and releasing puzzles: workshop.js.
    The picture in link previews, GET /og.png: preview.js.
    Allowed websites are listed in ORIGINS; requests from elsewhere get no CORS headers.
+   The http:// ones are there because some apps (Instagram) open links without the s.
    Schema: schema.sql. */
 
 import "../themes.js"; // the same puzzles the game uses (sets globalThis.UW_THEMES)
@@ -26,7 +27,7 @@ import { addEvent, login, stats } from "./stats.js";
 import { preview } from "./preview.js";
 import { released, script, workshop } from "./workshop.js";
 
-const ORIGINS = ["https://unpuzzlingwords.com", "https://www.unpuzzlingwords.com", "https://comitoja-cell.github.io"];
+const ORIGINS = ["https://unpuzzlingwords.com", "https://www.unpuzzlingwords.com", "http://unpuzzlingwords.com", "http://www.unpuzzlingwords.com", "https://comitoja-cell.github.io"];
 const POSTS_PER_HOUR = 30;
 const FINISHES_PER_HOUR = 60;
 const MAX_BODY = 400_000; // bytes; a 20,000-move game is about half that
