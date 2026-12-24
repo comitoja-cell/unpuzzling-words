@@ -212,14 +212,28 @@ test("the picture in link previews wears the newest released puzzle's colors", a
   assert.equal((await s.raw("/og.png", { method: "HEAD" })).status, 200);
 });
 
-test("the number of shared letters can be chosen within a level, and never changes the level", async () => {
-  const NYE = "MIDNIGHT BALL BUBBLY BALLOON SPARKLE KISS MUSIC PARTY".split(" ");
-  assert.deepEqual([NYE, FARM, LISTS[2], LISTS[3]].map(B.sharedRange), [[0, 1], [2, 3], [4, 5], [7, 9]]);
-  assert.deepEqual(B.sharedLetters(globalThis.UW_THEMES[0].words, globalThis.UW_THEMES[0].start), ["E", "E", "C"]);
-  for (const words of [NYE, FARM, LISTS[2]]) for (const short of B.sharedRange(words)) {
-    const b = await B.build(words, { short, seconds: 60 }), puzzle = { size: 8, words, tiles: b.tiles, start: b.start };
-    assert.equal(b.tiles.length, 60); assert.equal(B.sharedLetters(words, b.start).length, short);
-    assert.equal(globalThis.UW_LEVEL(puzzle), B.levelOf(words)); assert.ok(solved(puzzle, b.solution)); assert.deepEqual(B.spelled([...b.start], words), []);
+const NYE = "MIDNIGHT BALL BUBBLY BALLOON SPARKLE KISS MUSIC PARTY".split(" ");
+test("any shared letters the words allow can be chosen, and every board made can be won", async () => {
+  const coffee = globalThis.UW_THEMES[0];
+  assert.deepEqual(B.sharedLetters(coffee.words, coffee.start), ["E", "E", "C"]); assert.deepEqual(B.spareLetters(coffee.words, coffee.start).length, 60 - (58 - 3));
+  assert.deepEqual(B.canShare(["BALL", "BALLOON", "SKY"]), { A: 1, B: 1, L: 2 });
+  assert.deepEqual([NYE, FARM, LISTS[2], LISTS[3]].map((w) => B.sharedLimits(w)[0]), [0, 0, 4, 7]);
+  assert.deepEqual([NYE, FARM, LISTS[2], LISTS[3]].map(B.adviceFor), [[0, 1], [2, 3], [4, 5], [6, Infinity]]);
+  for (const [words, must, short] of [[NYE, [], 0], [NYE, ["B"], 1], [NYE, ["L", "L", "I"], 3], [NYE, ["S"], 4], [FARM, [], 0], [FARM, ["C", "K", "E", "R", "O"], 5], [LISTS[2], ["M"], 6]]) {
+    const b = await B.build(words, { must, short, seconds: 60 }), puzzle = { size: 8, words, tiles: b.tiles, start: b.start }, got = B.sharedLetters(words, b.start);
+    assert.equal(got.length, short); for (const c of must) { const i = got.indexOf(c); assert.ok(i >= 0, c); got.splice(i, 1); }
+    assert.equal(B.spareLetters(words, b.start).length, 60 - B.letters(words) + short);
+    assert.equal(globalThis.UW_LEVEL(puzzle), B.levelOf(words)); // sharing never changes the level
+    assert.equal(b.tiles.length, 60); assert.equal(B.problem(words, b), ""); assert.ok(solved(puzzle, b.solution));
   }
-  for (const words of LISTS) { const [low, high] = B.sharedRange(words), n = B.shortFor(words); assert.ok(n >= low && n <= high); }
+});
+test("a board that can't be won is caught in the Workshop, and the server won't release it", async () => {
+  const good = await B.build(NYE, { short: 1, seconds: 60 }), s = site(), moves = good.solution;
+  const swap = (() => { const c = [...good.start], i = c.findIndex((x) => x === "M"), j = c.findIndex((x) => x === "Y"); [c[i], c[j]] = [c[j], c[i]]; return c.join(""); })();
+  const wrong = [{ ...good, solution: [] }, { ...good, solution: moves.slice(0, -1) }, { ...good, solution: [[0, 63], ...moves] }, { ...good, start: swap }, { ...good, start: good.start.replace(".", "A") }];
+  for (const [k, board] of [good, ...wrong].entries()) {
+    assert.equal(!B.problem(NYE, board), k === 0, String(k));
+    const n = k + 1; await s.admin({ action: "save", puzzle: await draft(n, { name: `New Year ${n}`, words: NYE, board: { start: board.start, solution: board.solution } }) });
+    assert.equal((await s.admin({ action: "release", id: id(n) })).status, k ? 422 : 200, String(k));
+  }
 });

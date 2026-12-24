@@ -32,13 +32,9 @@ globalThis.UW_THEMES = [
   }
 ];
 
-// A puzzle's level comes from how many letters it is short: letters the words need, one word at a
-// time, minus the tiles on the board. Every letter short is a tile two words must share.
-globalThis.UW_SHORT = (t) => {
-  const need = t.words.join("");
-  return [...new Set(need)].reduce((n, c) => n + Math.max(0, need.split(c).length - t.tiles.split(c).length), 0);
-};
+// A puzzle's level comes from how many letters its words have in all (Jake). The Workshop uses the same ranges
+// (admin/builder.js). How many letters are shared is for Jake to see and choose there; it never changes the level.
 globalThis.UW_LEVEL = (t) => {
-  const short = globalThis.UW_SHORT(t);
-  return short < 2 ? "Easy" : short < 4 ? "Medium" : short < 6 ? "Hard" : "Extra hard";
+  const letters = t.words.join("").length;
+  return letters < 51 ? "Easy" : letters < 60 ? "Medium" : letters < 65 ? "Hard" : "Extra hard";
 };

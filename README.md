@@ -35,7 +35,7 @@ replayed from the opening board, give exactly the saved board. Bad or old data i
 **How to play** shows touch controls on phones and tablets and keyboard controls elsewhere
 (`(hover: none) and (pointer: coarse)`); a link at the bottom switches to the other set.
 
-**Levels.** `UW_LEVEL` in `themes.js` picks the level; its pill colors are `.level` in `styles.css`, the
+**Levels.** `UW_LEVEL` in `themes.js` picks the level from the total number of letters; its pill colors are `.level` in `styles.css`, the
 only colors besides gold and brown.
 
 **Timer.** Runs while the letters are visible. After 60 seconds without a move, or while any window is

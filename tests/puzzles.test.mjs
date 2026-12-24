@@ -44,13 +44,8 @@ for (const t of released) {
   });
 }
 
-test("levels follow the number of letters a puzzle is short", () => {
-  const level = (words, tiles) => globalThis.UW_LEVEL({ words, tiles });
-  assert.equal(level(["CAT", "DOG"], "CATDOGS"), "Easy");
-  assert.equal(level(["CAT", "COT"], "CAOT"), "Medium"); // short a C and a T
-  assert.equal(level(["CAT", "COT", "CUT"], "CAOUT"), "Hard");
-  assert.equal(level(["CAT", "COT", "CUT", "ACT"], "CAOUT"), "Extra hard");
-  const coffee = released.find((t) => t.id === "coffee");
-  assert.equal(globalThis.UW_SHORT(coffee), 3);
-  assert.equal(globalThis.UW_LEVEL(coffee), "Medium");
+test("levels follow the total number of letters, whatever is shared", () => {
+  const level = (n) => globalThis.UW_LEVEL({ words: ["A".repeat(n - 8), "B".repeat(8)] });
+  assert.deepEqual([45, 50, 51, 59, 60, 64, 65].map(level), ["Easy", "Easy", "Medium", "Medium", "Hard", "Hard", "Extra hard"]);
+  assert.equal(globalThis.UW_LEVEL(released.find((t) => t.id === "coffee")), "Medium");
 });
