@@ -50,10 +50,13 @@ function tidy(p) {
   if (b !== null && !(b && typeof b.start === "string" && /^[A-Z.]{64}$/.test(b.start) && Array.isArray(b.solution) && b.solution.length <= 10000)) return null;
   return { name: p.name, words: p.words, primary: p.primary, secondary: p.secondary, board: b && { start: b.start, solution: b.solution } };
 }
+// Words count in any direction, so a word inside another one, forward or backward, would be spelled for free.
+const hidden = (words) => words.some((a) => words.some((b) => a !== b && (b.includes(a) || b.includes([...a].reverse().join("")))));
 /** Why a draft can't be released, or "" if it can. */
 export function blocker(p) {
   if (!p.name.trim()) return "Add a theme first.";
   if (p.words.join("").length < MIN_LETTERS) return `It needs at least ${MIN_LETTERS} letters.`;
+  if (hidden(p.words)) return "One word is hidden inside another, so spelling one would spell both. Remove one of them.";
   if (p.primary === p.secondary) return "Pick two different colors.";
   const puzzle = p.board && { size: SIZE, words: p.words, start: p.board.start };
   if (!puzzle || [...puzzle.start].filter((c) => c === ".").length !== GAPS || spelled(puzzle, [...puzzle.start]).length || !solved(puzzle, p.board.solution)) return "The board isn't ready. Open the draft again and give it a moment.";

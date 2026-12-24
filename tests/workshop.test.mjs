@@ -212,7 +212,7 @@ test("the picture in link previews wears the newest released puzzle's colors", a
   assert.equal((await s.raw("/og.png", { method: "HEAD" })).status, 200);
 });
 
-const NYE = "MIDNIGHT BALL BUBBLY BALLOON SPARKLE KISS MUSIC PARTY".split(" ");
+const NYE = "MIDNIGHT TOAST BUBBLY BALLOON SPARKLE KISS MUSIC PARTY".split(" ");
 test("any shared letters the words allow can be chosen, and every board made can be won", async () => {
   const coffee = globalThis.UW_THEMES[0];
   assert.deepEqual(B.sharedLetters(coffee.words, coffee.start), ["E", "E", "C"]); assert.deepEqual(B.spareLetters(coffee.words, coffee.start).length, 60 - (58 - 3));
@@ -235,4 +235,15 @@ test("a board that can't be won is caught in the Workshop, and the server won't 
     const n = k + 1; await s.admin({ action: "save", puzzle: await draft(n, { name: `New Year ${n}`, words: NYE, board: { start: board.start, solution: board.solution } }) });
     assert.equal((await s.admin({ action: "release", id: id(n) })).status, k ? 422 : 200, String(k));
   }
+});
+
+test("a word hidden inside another, forward or backward, can't be added or released", async () => {
+  for (const [w, list, no] of [["BALL", ["BALLOON"], 1], ["BALLOON", ["BALL"], 1], ["POTS", ["STOP"], 1], ["TAR", ["GUITARS", "RATS"], 1], ["LAB", ["BALLOON"], 1], ["BELL", ["BALLOON"], 0], ["TOAST", ["COAST"], 0]]) assert.equal(!!B.readWord(w, list).error, !!no, w);
+  assert.match(B.readWord("ball", ["BALLOON"]).error, /BALL is inside BALLOON/); assert.match(B.readWord("lab", ["BALLOON"]).error, /inside BALLOON backward/);
+  for (const t of globalThis.UW_THEMES) assert.equal(B.hidden(t.words), null);
+  assert.equal(B.hidden("CAROL COOKIE SANTA ELF SLEIGH TREE GIFT JOY TOY WREATH".split(" ")), null);
+  const s = site(), words = NYE.map((w) => (w === "TOAST" ? "BALL" : w)), board = await B.build(words, { seconds: 60 });
+  assert.deepEqual(B.hidden(words), ["BALL", "BALLOON"]); assert.equal(B.problem(words, board), "");
+  await s.admin({ action: "save", puzzle: await draft(1, { words, board: { start: board.start, solution: board.solution } }) });
+  const r = await s.admin({ action: "release", id: id(1) }); assert.equal(r.status, 422); assert.match(r.body.error, /hidden inside another/);
 });

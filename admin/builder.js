@@ -56,6 +56,12 @@
   }
   const slidesFor = (words) => ({ "": 200, Easy: 200, Medium: 400 })[levelOf(words)] || 6000; // 6000 is a full scramble
 
+  /** Two words where spelling one spells the other for free, forward or backward: [shorter, longer], or null. BALL is in BALLOON, POTS is STOP backward. */
+  function hidden(words) {
+    for (const a of words) for (const b of words) if (a !== b && a.length <= b.length && (b.includes(a) || b.includes([...a].reverse().join("")))) return [a, b];
+    return null;
+  }
+  const hiddenText = ([a, b]) => `${a} is ${b.includes(a) ? "inside" : a.length === b.length ? "the reverse of" : "inside"} ${b}${b.includes(a) || a.length === b.length ? "" : " backward"}, so spelling ${b} would spell both.`;
   /** Tidies one typed word: { word } or { error }. */
   function readWord(raw, words) {
     const word = String(raw).normalize("NFKD").replace(/\p{M}/gu, "").replace(/[\s'’-]/g, "").toUpperCase();
@@ -64,6 +70,7 @@
     if (word.length < MIN_LEN) return { word, error: `${word} is too short. Words need at least ${MIN_LEN} letters.` };
     if (word.length > MAX_LEN) return { word, error: `${word} is too long. Words can have up to ${MAX_LEN} letters.` };
     if (words.includes(word)) return { word, error: `${word} is already on the list.` };
+    for (const w of words) { const pair = hidden([w, word]); if (pair) return { word, error: `${word} wasn't added. ${hiddenText(pair)}` }; }
     return { word };
   }
 
@@ -157,5 +164,5 @@
     return null;
   }
 
-  globalThis.UW_BUILDER = { N, TILES, GAPS, MIN_WORDS, MIN_LETTERS, MIN_LEN, MAX_LEN, LEVELS, letters, levelOf, shortFor, adviceFor, canShare, sharedLimits, sharedLetters, spareLetters, problem, readWord, spelled, build };
+  globalThis.UW_BUILDER = { N, TILES, GAPS, MIN_WORDS, MIN_LETTERS, MIN_LEN, MAX_LEN, LEVELS, letters, levelOf, hidden, hiddenText, shortFor, adviceFor, canShare, sharedLimits, sharedLetters, spareLetters, problem, readWord, spelled, build };
 })();

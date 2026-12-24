@@ -296,6 +296,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <section>
               <div class="words" id="w-words"><ul id="w-chips"></ul><input id="w-word" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Add a word"></div>
               <p class="error" id="w-error" role="alert"></p>
+              <p class="warn" id="w-hidden" role="status" hidden></p>
               <p class="tally" id="w-tally" role="status"></p>
               <ol class="scale" id="w-scale"></ol>
               <div id="w-tiles" hidden>
@@ -344,7 +345,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
 <script src="../config.js?v=1.28.0"></script>
 <script src="../palette.js?v=1.28.0"></script>
 <script src="../themes.js?v=1.28.0"></script>
-<script src="builder.js?v=1.28.0"></script>
+<script src="builder.js?v=1.28.1"></script>
 <script>
 (() => {
   "use strict";
@@ -680,9 +681,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     $("w-spare").replaceChildren(...(spare ? [el("b", { textContent: num(spare.length) }), ` spare ${spare.length === 1 ? "letter" : "letters"}`, ...(spare.length ? [`: ${grouped(spare)}`] : [])] : boardState === "building" ? ["Making the board…"] : []));
     const won = ready && !B.problem(d.words, d.board); $("w-won").hidden = !won;
     drawColors();
+    const pair = B.hidden(d.words); $("w-hidden").hidden = !pair; $("w-hidden").textContent = pair ? `${B.hiddenText(pair)} Remove one of them to release this unpuzzle.` : "";
     if (boardState === "none") $("w-error").textContent = "These words don't fit on one board. Remove one, or swap a long one for something shorter." + (pick ? " Sharing fewer letters can help too." : "");
     $("w-test").disabled = !ready;
-    $("w-release").disabled = !(d.name.trim() && level && won && P.works(d.primary, d.secondary));
+    $("w-release").disabled = !(d.name.trim() && level && won && !pair && P.works(d.primary, d.secondary));
     // the two mini screens
     for (const [k, v] of Object.entries(P.palette(d.primary, d.secondary))) $("w-views").style.setProperty(k, v);
     $("v-name").textContent = d.name.trim() || "Your theme"; $("v-level").textContent = level; $("v-level").dataset.level = level; $("v-level").hidden = !level;
