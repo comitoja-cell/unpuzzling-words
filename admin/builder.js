@@ -23,6 +23,16 @@
     const n = letters(words), level = levelOf(words);
     return level === "Medium" ? (n < 56 ? 2 : 3) : level === "Hard" ? (n < 63 ? 4 : 5) : level === "Extra hard" ? Math.max(6, n - TILES) : 0;
   }
+  // The same count can be moved a little by hand without leaving the level: [fewest, most].
+  function sharedRange(words) {
+    const n = letters(words);
+    return { Easy: [0, 1], Medium: [2, 3], Hard: [4, 5], "Extra hard": [Math.max(6, n - TILES), Math.max(6, n - TILES) + 2] }[levelOf(words)] || [0, 0];
+  }
+  /** The shared letters of a board: every copy the words need beyond the tiles there are, most needed first. ["E", "E", "C"]. */
+  function sharedLetters(words, board) {
+    const need = count(words.join("")), have = count(board), over = (c) => need[c] - (have[c] || 0);
+    return Object.keys(need).filter((c) => over(c) > 0).sort((a, b) => over(b) - over(a) || (a < b ? -1 : 1)).flatMap((c) => Array(over(c)).fill(c));
+  }
   const slidesFor = (words) => ({ "": 200, Easy: 200, Medium: 400 })[levelOf(words)] || 6000; // 6000 is a full scramble
 
   /** Tidies one typed word: { word } or { error }. */
@@ -113,8 +123,8 @@
   }
 
   /** Builds a board. Gives the page a moment to breathe between attempts. Resolves to a board, or null if none fits. */
-  async function build(words, { seconds = 20, random = Math.random, stop = () => false, wait = () => new Promise((r) => setTimeout(r)) } = {}) {
-    const short = shortFor(words), slides = slidesFor(words), end = Date.now() + seconds * 1000;
+  async function build(words, { short = shortFor(words), seconds = 20, random = Math.random, stop = () => false, wait = () => new Promise((r) => setTimeout(r)) } = {}) {
+    const slides = slidesFor(words), end = Date.now() + seconds * 1000;
     while (Date.now() < end && !stop()) {
       const cells = arrange(words, short, 60000, random);
       const done = cells && pickTiles(cells, words, short, random), open = done && scramble(done, words, slides, random);
@@ -124,5 +134,5 @@
     return null;
   }
 
-  globalThis.UW_BUILDER = { N, TILES, GAPS, MIN_WORDS, MIN_LETTERS, MIN_LEN, MAX_LEN, LEVELS, letters, levelOf, shortFor, readWord, spelled, build };
+  globalThis.UW_BUILDER = { N, TILES, GAPS, MIN_WORDS, MIN_LETTERS, MIN_LEN, MAX_LEN, LEVELS, letters, levelOf, shortFor, sharedRange, sharedLetters, readWord, spelled, build };
 })();

@@ -211,3 +211,15 @@ test("the picture in link previews wears the newest released puzzle's colors", a
   assert.deepEqual(await look(), [hex("#ffffff"), hex("#18702f")]);
   assert.equal((await s.raw("/og.png", { method: "HEAD" })).status, 200);
 });
+
+test("the number of shared letters can be chosen within a level, and never changes the level", async () => {
+  const NYE = "MIDNIGHT BALL BUBBLY BALLOON SPARKLE KISS MUSIC PARTY".split(" ");
+  assert.deepEqual([NYE, FARM, LISTS[2], LISTS[3]].map(B.sharedRange), [[0, 1], [2, 3], [4, 5], [7, 9]]);
+  assert.deepEqual(B.sharedLetters(globalThis.UW_THEMES[0].words, globalThis.UW_THEMES[0].start), ["E", "E", "C"]);
+  for (const words of [NYE, FARM, LISTS[2]]) for (const short of B.sharedRange(words)) {
+    const b = await B.build(words, { short, seconds: 60 }), puzzle = { size: 8, words, tiles: b.tiles, start: b.start };
+    assert.equal(b.tiles.length, 60); assert.equal(B.sharedLetters(words, b.start).length, short);
+    assert.equal(globalThis.UW_LEVEL(puzzle), B.levelOf(words)); assert.ok(solved(puzzle, b.solution)); assert.deepEqual(B.spelled([...b.start], words), []);
+  }
+  for (const words of LISTS) { const [low, high] = B.sharedRange(words), n = B.shortFor(words); assert.ok(n >= low && n <= high); }
+});

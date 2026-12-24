@@ -152,6 +152,9 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 .scale small { display: block; font-size: 14px; opacity: 0.8; }
 .scale li[aria-current] { color: var(--text); font-weight: 600; } .scale li[aria-current] small { font-weight: 400; }
 .scale li[aria-current][data-level="Easy"]::before { background: #57a65a; } .scale li[aria-current][data-level="Medium"]::before { background: #e07a1c; } .scale li[aria-current][data-level="Hard"]::before { background: #e5463a; } .scale li[aria-current][data-level="Extra hard"]::before { background: #b3202c; }
+.shared { display: flex; align-items: center; gap: 8px; margin-top: 18px; } .shared[hidden] { display: none; } .shared .tally { margin: 0 0 0 6px; }
+.shared button { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--gold); cursor: pointer; } .shared button:hover:enabled { background: var(--card); } .shared button:disabled { opacity: 0.35; cursor: default; }
+.shared svg { width: 12px; height: 12px; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; }
 .slots { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
 .slots button { display: flex; align-items: center; gap: 9px; min-height: 40px; margin-bottom: -1px; padding: 0 0 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); cursor: pointer; } .slots button[aria-pressed="true"] { border-color: var(--gold); color: var(--text); }
 .slots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.35); } .slots b { font-weight: 600; }
@@ -165,7 +168,7 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 .pill.line { background: none; box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold); } .pill.line:hover:enabled { background: var(--card); }
 .play { position: fixed; z-index: 20; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--brown); } .play-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px; border-bottom: 1px solid var(--line); font-size: 17px; line-height: 1.25; } .play iframe { width: 100%; height: 100%; border: 0; }
 .pill:disabled { opacity: 0.4; cursor: default; }
-@media (pointer: coarse) { .words li button { height: 34px; } .words input { height: 36px; } #workshop .pill, dialog .pill, .quiet { min-height: 44px; } }
+@media (pointer: coarse) { .words li button { height: 34px; } .words input { height: 36px; } .shared button { width: 44px; height: 44px; } #workshop .pill, dialog .pill, .quiet { min-height: 44px; } }
 .views { position: sticky; top: 20px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-admin); border-radius: 16px; color: var(--text); }
 .v-home { display: grid; justify-items: center; padding: 28px 16px 26px; background: var(--gold); color: var(--brown); text-align: center; }
 .v-home svg { width: 58px; } .v-home strong { margin-top: 12px; font: 900 27px/1.1 Cinzel, Georgia, serif; } .v-home > span { margin-top: 5px; font-size: 16px; }
@@ -291,6 +294,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
               <p class="error" id="w-error" role="alert"></p>
               <p class="tally" id="w-tally" role="status"></p>
               <ol class="scale" id="w-scale"></ol>
+              <div class="shared" id="w-shared" role="group" aria-label="Shared letters" hidden>
+                <button type="button" id="w-less" aria-label="One fewer shared letter"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8"/></svg></button><button type="button" id="w-more" aria-label="One more shared letter"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6 2v8"/></svg></button>
+                <p class="tally" id="w-shared-text" role="status"></p>
+              </div>
             </section>
             <section>
               <div class="slots" role="group" aria-label="Which color to change"><button type="button" id="w-slot-primary"></button><button type="button" id="w-slot-secondary"></button></div>
@@ -326,7 +333,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
 </main>
 <script src="../config.js?v=1.27.3"></script>
 <script src="../palette.js?v=1.27.3"></script>
-<script src="builder.js?v=1.27.3"></script>
+<script src="builder.js?v=1.27.4"></script>
 <script>
 (() => {
   "use strict";
@@ -532,7 +539,8 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   function openDraft(p) {
     draft = p; hash("#workshop/" + p.id);
     $("shelf").hidden = true; $("bench").hidden = false; $("w-saved").textContent = p.updated ? "Saved" : ""; $("w-error").textContent = ""; $("w-word").value = "";
-    $("w-name").value = p.name; slot = "primary";
+    $("w-name").value = p.name; slot = "primary"; boardState = ""; pick = null;
+    if (p.board) { const n = B.sharedLetters(p.words, p.board.start).length; if (n !== B.shortFor(p.words)) pick = { level: B.levelOf(p.words), n }; }
     drawDraft(); if (!p.board) plan(0); window.scrollTo(0, 0);
   }
   function closeDraft() {
@@ -600,14 +608,22 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   }
 
   /* the board: made quietly whenever the words change */
-  let boardState = "";
+  let boardState = "", pick = null; // pick = { level, n }: how many shared letters were chosen by hand, for that level only
+  const sharedNow = () => { const w = draft.words, [low, high] = B.sharedRange(w); return pick && pick.level === B.levelOf(w) ? Math.min(high, Math.max(low, pick.n)) : B.shortFor(w); };
+  // Changing the count makes a new board. The old one stays until the new one is ready, in case the words can't share that many.
+  function share(by) { pick = { level: B.levelOf(draft.words), n: sharedNow() + by }; $("w-error").textContent = ""; plan(250); }
+  $("w-less").addEventListener("click", () => share(-1)); $("w-more").addEventListener("click", () => share(1));
   function plan(delay = 900) {
     clearTimeout(buildTimer); const run = ++building, p = draft;
     if (p.words.length < B.MIN_WORDS) { boardState = "few"; return drawDraft(); }
-    boardState = "building"; drawDraft();
+    const want = sharedNow(); boardState = "building"; drawDraft();
     buildTimer = setTimeout(async () => {
-      const board = await B.build(p.words, { seconds: 15, stop: () => run !== building });
+      const board = await B.build(p.words, { short: want, seconds: 15, stop: () => run !== building });
       if (run !== building || draft !== p) return;
+      if (!board && p.board) { // only the number of shared letters changed, so the board from before still works
+        const n = B.sharedLetters(p.words, p.board.start).length; pick = { level: B.levelOf(p.words), n }; boardState = "";
+        $("w-error").textContent = `These words can't share ${many(want, "letter")} on one board, so it's back to ${n}.`; return drawDraft();
+      }
       boardState = board ? "" : "none"; p.board = board; board ? changed() : drawDraft();
     }, delay);
   }
@@ -617,10 +633,15 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     $("w-tally").replaceChildren(el("b", { textContent: num(n) }), ` ${n === 1 ? "letter" : "letters"} in `, el("b", { textContent: num(d.words.length) }), ` ${d.words.length === 1 ? "word" : "words"}`);
     $("w-word").placeholder = d.words.length ? "Add a word" : "Type a word, or paste a list";
     $("w-scale").replaceChildren(...B.LEVELS.map((l) => { const li = el("li", {}, l.name, el("small", { textContent: l.to === Infinity ? `${l.from} or more` : `${l.from} to ${l.to}` })); li.dataset.level = l.name; if (l.name === level) li.setAttribute("aria-current", "true"); return li; }));
+    const shared = sharedNow(), [low, high] = B.sharedRange(d.words), ready = d.board && !boardState, which = ready ? B.sharedLetters(d.words, d.board.start) : [];
+    $("w-shared").hidden = !level || boardState === "few";
+    $("w-shared-text").replaceChildren(el("b", { textContent: num(shared) }), ` shared ${shared === 1 ? "letter" : "letters"}`, ...(which.length ? [": ", el("b", { textContent: which.join(", ") })] : boardState === "building" && shared ? ["…"] : []));
+    $("w-less").disabled = shared <= low; $("w-more").disabled = shared >= high;
+    $("w-shared").title = level ? `${level} puzzles share ${level === "Easy" ? "0 or 1 letter" : level === "Extra hard" ? `${low} to ${high} letters with these words` : `${low} or ${high} letters`}` : "";
     drawColors();
     if (boardState === "none") $("w-error").textContent = "These words don't fit on one board. Remove one, or swap a long one for something shorter.";
-    $("w-test").disabled = !d.board;
-    $("w-release").disabled = !(d.name.trim() && level && d.board && P.works(d.primary, d.secondary));
+    $("w-test").disabled = !ready;
+    $("w-release").disabled = !(d.name.trim() && level && ready && P.works(d.primary, d.secondary));
     // the two mini screens
     for (const [k, v] of Object.entries(P.palette(d.primary, d.secondary))) $("w-views").style.setProperty(k, v);
     $("v-name").textContent = d.name.trim() || "Your theme"; $("v-level").textContent = level; $("v-level").dataset.level = level; $("v-level").hidden = !level;
