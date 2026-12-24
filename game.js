@@ -55,12 +55,21 @@
     writeJSON("uw.player", playerId);
   }
   const board = {
-    async call(path, init) {
+    // A dropped connection or a server hiccup gets two more tries. That's safe for finishes too: the server counts the same one once.
+    async call(path, init, tries = 3) {
+      try { return await board.once(path, init); }
+      catch (e) {
+        if (tries < 2 || e.name === "AbortError" || (e.status && e.status < 500)) throw e;
+        await new Promise((ok) => setTimeout(ok, tries === 3 ? 600 : 2000));
+        return board.call(path, init, tries - 1);
+      }
+    },
+    async once(path, init) {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
       try {
         const res = await fetch(API + path, { ...init, signal: ctl.signal });
         const body = await res.json(); // a non-JSON reply (e.g. an outage page) throws: shown as a connection problem
-        if (!res.ok) throw Object.assign(new Error(body.error || "Something went wrong. Try again."), { shown: true });
+        if (!res.ok) throw Object.assign(new Error(body.error || "Something went wrong. Try again."), { shown: true, status: res.status });
         return body;
       } finally { clearTimeout(t); }
     },
@@ -76,6 +85,17 @@
     async rename(name) { const r = await board.post("/name", { name }); writeJSON("uw.name", r.name); return r.name; }
   };
 
+  // A finish is kept in this browser until the leaderboard has it. Any left over from last time are sent when the game opens.
+  const unsent = {
+    all: () => { const l = readJSON("uw.unsent"); return Array.isArray(l) ? l : []; },
+    keep(f) { writeJSON("uw.unsent", [...unsent.all(), f].slice(-10)); },
+    drop(f) { const l = unsent.all(); if (l.length) writeJSON("uw.unsent", l.filter((x) => !(x && x.puzzle === f.puzzle && x.ms === f.ms && x.moves?.length === f.moves.length))); },
+    // Done with it once it's saved, or if the server will never take it (but not when it's only busy).
+    send: (f) => board.finish(f.puzzle, { ms: f.ms, moves: f.moves }).then((r) => { unsent.drop(f); return r; }, (e) => { if (e.status >= 400 && e.status < 500 && e.status !== 429) unsent.drop(f); throw e; }),
+    flush() { if (API) unsent.all().forEach((f) => { if (f && Array.isArray(f.moves)) unsent.send(f).catch(() => {}); }); }
+  };
+  unsent.flush(); addEventListener("online", unsent.flush);
+
   /* ---------- visitor counts (stats/index.html): visit, start, progress, finish, share ----------
      Sends the random browser id, the kind of device, the puzzle and the most words spelled so far. No names, nothing typed.
      Never gets in the way: failures are ignored. "Don't count this browser" on the stats page turns it off. */
@@ -90,8 +110,10 @@
   // Where this visit came from: a shared result's link (?from=share), or the site that linked here.
   let source = "";
   try { const h = new URL(document.referrer).hostname.toLowerCase(); if (h !== location.hostname) source = h; } catch (e) { /* no referrer */ }
-  if (new URLSearchParams(location.search).get("from") === "share") {
-    source = "share";
+  const asked = new URLSearchParams(location.search), via = asked.get("via"); // via: added when http moved to https (index.html)
+  if (via && !source && /^[a-z0-9.-]{1,80}$/i.test(via)) source = via.toLowerCase();
+  if (asked.get("from") === "share") source = "share";
+  if (via || asked.get("from") === "share") {
     try { window.history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* the tag just stays in the address */ }
   }
   function track(kind, puzzle, { words, moves, ms } = {}) {
@@ -495,7 +517,8 @@
     track("finish", theme.id, sinceReport());
     showWin(true);
     confetti();
-    board.finish(f.puzzle, { ms: f.ms, moves: f.moves })
+    const kept = { puzzle: f.puzzle, ms: f.ms, moves: f.moves };
+    unsent.keep(kept); unsent.send(kept)
       .then((r) => { if (!f.placed || !f.placed.name) placedAt(f, r); })
       .catch(() => { f.failed = true; if (finished === f) renderPlace(); }); // adding a name tries again
   }
@@ -632,7 +655,7 @@
     err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
     try {
       if (f.placed) { f.placed.name = await board.rename(name); placedAt(f, f.placed); }
-      else { const r = await board.add(f.puzzle, { name, ms: f.ms, moves: f.moves }); writeJSON("uw.name", r.name); placedAt(f, r); }
+      else { const r = await board.add(f.puzzle, { name, ms: f.ms, moves: f.moves }); writeJSON("uw.name", r.name); unsent.drop(f); placedAt(f, r); }
     } catch (x) {
       err.textContent = x.shown ? x.message : "Couldn't reach the leaderboard. Check your connection and try again.";
     } finally {
