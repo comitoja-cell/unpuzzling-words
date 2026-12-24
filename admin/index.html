@@ -155,6 +155,8 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 .shared { display: flex; align-items: center; gap: 8px; margin-top: 18px; } .shared .tally { margin: 0 0 0 6px; }
 .shared button { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--gold); cursor: pointer; } .shared button:hover:enabled { background: var(--card); } .shared button:disabled { opacity: 0.35; cursor: default; }
 .shared svg { width: 12px; height: 12px; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; }
+.counts { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 6px 0; margin: 18px 0 0; padding: 0; list-style: none; font-variant-numeric: lining-nums tabular-nums; } .counts[hidden] { display: none; }
+.counts li { display: flex; align-items: baseline; gap: 5px; } .counts b { font-weight: 600; } .counts span { color: var(--gold); font: 700 14px/1.4 Cinzel, Georgia, serif; } .counts .none { opacity: 0.38; } .counts .none b { font-weight: 400; }
 .letters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .letters button { position: relative; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: var(--card); color: var(--dim); font: 700 15px/1 Cinzel, Georgia, serif; cursor: pointer; } .letters button:hover { background: #4c2612; color: var(--text); }
 .letters button[aria-pressed="true"] { background: var(--gold); color: var(--brown); } .letters small { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; min-width: 17px; height: 17px; border-radius: 9px; background: var(--text); color: var(--brown); font: 600 12px/1 "EB Garamond", Georgia, serif; }
@@ -185,7 +187,7 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border: 1px solid var(--gold); border-radius: 16px; font-size: 17px; background: var(--brown); color: var(--text); } dialog::backdrop { background: rgba(0, 0, 0, 0.6); } dialog p { margin-top: 12px; } dialog .error:empty { display: none; }
 .ask-row { display: flex; justify-content: flex-end; align-items: center; gap: 22px; margin-top: 22px; }
 @media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); gap: 36px; } .views { position: static; } }
-@media (max-width: 520px) { .tabs { gap: 16px; } .tabs button { font-size: 18px; white-space: nowrap; } .theme { font-size: 27px; } .paints { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 0; } .scale { grid-template-columns: repeat(4, minmax(0, 1fr)); } .scale li { font-size: 14px; } .scale small { font-size: 13px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
+@media (max-width: 520px) { .tabs { gap: 16px; } .tabs button { font-size: 18px; white-space: nowrap; } .theme { font-size: 27px; } .paints { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 0; } .scale { grid-template-columns: repeat(4, minmax(0, 1fr)); } .counts { grid-template-columns: repeat(7, minmax(0, 1fr)); } .scale li { font-size: 14px; } .scale small { font-size: 13px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
 @media (max-width: 980px) { .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } .tile { grid-column: span 2; } .tile:nth-child(n + 4) { grid-column: span 3; } .key dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .tiles .tile { grid-column: span 3; } .tiles .tile:last-child { grid-column: 1 / -1; } .key dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .wrap { padding-left: 14px; padding-right: 14px; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 4px; font-size: 17px; } .tile { padding: 12px; } .tile .big { font-size: 30px; } .tile .big small { font-size: 16px; } .card { padding: 14px; } }
@@ -299,6 +301,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
               <p class="warn" id="w-hidden" role="status" hidden></p>
               <p class="tally" id="w-tally" role="status"></p>
               <ol class="scale" id="w-scale"></ol>
+              <ul class="counts" id="w-counts" aria-label="How many of each letter the words use" hidden></ul>
               <div id="w-tiles" hidden>
                 <div class="shared" role="group" aria-label="Number of shared letters">
                   <button type="button" id="w-less" aria-label="One fewer shared letter"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8"/></svg></button><button type="button" id="w-more" aria-label="One more shared letter"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6 2v8"/></svg></button>
@@ -665,6 +668,9 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     $("w-tally").replaceChildren(el("b", { textContent: num(n) }), ` ${n === 1 ? "letter" : "letters"} in `, el("b", { textContent: num(d.words.length) }), ` ${d.words.length === 1 ? "word" : "words"}`);
     $("w-word").placeholder = d.words.length ? "Add a word" : "Type a word, or paste a list";
     $("w-scale").replaceChildren(...B.LEVELS.map((l) => { const li = el("li", {}, l.name, el("small", { textContent: l.to === Infinity ? `${l.from} or more` : `${l.from} to ${l.to}` })); li.dataset.level = l.name; if (l.name === level) li.setAttribute("aria-current", "true"); return li; }));
+    // how many of each letter the words use, A to Z, with the zeros
+    const used = d.words.join(""); $("w-counts").hidden = !used;
+    $("w-counts").replaceChildren(...[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((c) => { const k = used.split(c).length - 1; return el("li", { className: k ? "" : "none" }, el("b", { textContent: k }), el("span", { textContent: c })); }));
     // shared and spare letters
     const now = sharedNow(), ready = !!d.board && !boardState, on = ready ? B.sharedLetters(d.words, d.board.start) : now.letters, spare = ready ? B.spareLetters(d.words, d.board.start) : null;
     $("w-tiles").hidden = !level || boardState === "few";
