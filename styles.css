@@ -397,7 +397,7 @@ kbd {
 .win-listed button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .win-listed button:hover { color: var(--gold); }
 /* the privacy page */
-.policy p { max-width: 62ch; margin: 12px 0 0; font-size: 20px; line-height: 1.5; } .policy h2 { margin: 34px 0 0; font-family: var(--font-display); font-size: 24px; line-height: 1.2; } .policy a { color: inherit; text-underline-offset: 3px; }
+.policy p { max-width: 62ch; margin: 18px 0 0; font-size: 20px; line-height: 1.5; } .policy a { color: inherit; text-underline-offset: 3px; }
 .privacy a { color: inherit; text-underline-offset: 3px; } .privacy a:hover { color: var(--gold); }
 
 /* Sign up for emails about new unpuzzles: All unpuzzles, the finish pop-up, and under a finished board */
