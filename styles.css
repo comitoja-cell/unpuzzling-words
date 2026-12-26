@@ -405,12 +405,11 @@ kbd {
 #home-mail { width: min(100%, 420px); margin: 24px auto 0; }
 #past-mail { max-width: 460px; margin-top: 32px; }
 .mail-open { margin-top: 24px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font-size: 19px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.win-share { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 18px; padding: 0 20px; border: 2px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer; }
+.win-share { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 20px; border: 2px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer; }
 .win-share:hover { border-color: var(--gold); color: var(--gold); }
 .win-share svg, .admire-share svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .win-share.done { border-color: var(--gold); color: var(--gold); }
-.win-admire { margin-top: 10px; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--text-dim); font-size: 18px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.win-admire:hover { color: var(--gold); }
+.win-buttons { display: grid; gap: 10px; margin-top: 18px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* while admiring: a slim bar just under the board leads back */
 .admire-bar {
@@ -625,14 +624,13 @@ kbd {
   .win-dialog { width: min(100%, 720px); padding: 20px 26px 14px; }
   .win-title, .win-stats, .win-avg { float: left; clear: left; width: 46%; }
   .win-title { margin-top: 14px; } .win-title span { font-size: 36px; }
-  .win-added, .win-listed, .name-form, .win-dialog .mail, .win-share, .win-admire { margin-left: 52%; }
+  .win-added, .win-listed, .name-form, .win-dialog .mail, .win-buttons { margin-left: 52%; }
   .win-dialog .mail { margin-top: 8px; padding-top: 0; border: 0; } .win-dialog .mail-ask { margin-bottom: 4px; font-size: 17px; line-height: 1.2; } .win-dialog .mail input, .win-dialog .mail button { height: 38px; }
   #board-mail { display: none; } .mail-open, #home-mail { margin-top: 10px; }
   .win-added { margin-top: 4px; font-size: 18px; line-height: 1.3; }
   .name-form { margin-top: 10px; }
   .name-row button { padding: 0 15px; }
-  .win-share { display: flex; width: 48%; min-height: 44px; margin-top: 10px; padding: 0 12px; }
-  .win-admire { display: block; width: 48%; margin-top: 2px; }
+  .win-buttons { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .win-share { min-height: 44px; padding: 0 6px; font-size: 17px; } .win-share svg { display: none; }
   .splash { padding-top: 16px; padding-bottom: 16px; }
   .home-logo { width: 64px; }
   .home-title { margin-top: 12px; font-size: clamp(30px, 6vw, 48px); }
@@ -668,4 +666,4 @@ kbd {
 
 /* test play from the Workshop: only the game itself */
 .testing .menu-button { visibility: hidden; width: 0; min-width: 0; padding: 0; margin: 0; }
-.testing .footer, .testing .name-form, .testing .win-added, .testing .win-listed, .testing .win-share, .testing .mail, .testing #admire-add, .testing #admire-share { display: none !important; }
+.testing .footer, .testing .name-form, .testing .win-added, .testing .win-listed, .testing #btn-share, .testing .mail, .testing #admire-add, .testing #admire-share { display: none !important; }
