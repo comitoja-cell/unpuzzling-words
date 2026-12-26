@@ -77,6 +77,8 @@ button, select, input { font: inherit; color: inherit; }
 .legend span::before { content: ""; display: inline-block; width: 18px; height: 3px; margin-right: 7px; border-radius: 2px; vertical-align: middle; background: var(--c); }
 .plot { position: relative; margin-top: 10px; }
 .plot svg { display: block; width: 100%; height: 240px; overflow: visible; touch-action: pan-y; }
+.plot.touch { padding-top: 86px; } .plot.touch.one { padding-top: 64px; } .plot.touch svg:focus { outline: none; } .plot.touch svg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; } .plot.touch .tip { text-align: center; }
+.pie :is(path, circle, li) { -webkit-tap-highlight-color: transparent; }
 .plot text { fill: var(--dim); font-size: 14px; }
 .tip { position: absolute; top: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--brown); font-size: 16px; line-height: 1.35; pointer-events: none; white-space: nowrap; }
 .tip b { font-weight: 600; }
@@ -843,7 +845,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     });
   });
 
-  /* ---------- the trend: two lines, a crosshair and one tooltip ---------- */
+  /* ---------- the trend: two lines, a crosshair and one tooltip ----------
+     With a mouse the numbers follow the pointer. On a touch screen they're always there, in their own space above the
+     lines: the latest day first, then whichever day was last tapped or slid to. */
+  const noHover = window.matchMedia("(hover: none)");
   const NS = "http://www.w3.org/2000/svg", svgEl = (tag, a = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
   // Plays split by place, device or puzzle: a pie, with every slice's numbers beside it.
   function pie() {
@@ -868,8 +873,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       const share = Math.round((100 * r.n) / sum), li = el("li", {}, el("span", { textContent: r.name }), el("b", { textContent: many(r.n, "play") }), el("span", { textContent: share ? `${share}%` : "<1%" }));
       li.style.setProperty("--c", r.c); from = to;
       for (const e of [slice, li]) {
-        e.addEventListener("pointerenter", () => { box.classList.add("on"); slice.classList.add("on"); li.classList.add("on"); });
-        e.addEventListener("pointerleave", () => { box.classList.remove("on"); slice.classList.remove("on"); li.classList.remove("on"); });
+        const pick = (on) => { box.querySelectorAll(".on").forEach((x) => x.classList.remove("on")); for (const x of [box, slice, li]) x.classList.toggle("on", on); };
+        e.addEventListener("pointerenter", (v) => { if (v.pointerType === "mouse") pick(true); });
+        e.addEventListener("pointerleave", (v) => { if (v.pointerType === "mouse") pick(false); });
+        e.addEventListener("pointerup", (v) => { if (v.pointerType !== "mouse") pick(!li.classList.contains("on")); }); // a tap stays until the next one
       }
       svg.append(slice); list.append(li);
     });
@@ -877,7 +884,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   }
 
   function chart() {
-    const box = $("plot"), time = metric === "time";
+    const box = $("plot"), time = metric === "time", touch = noHover.matches; box.classList.toggle("touch", touch); box.classList.toggle("one", time);
     // Time played is one line, in minutes, or in hours once a day passes three of them.
     const hours = time && Math.max(...data.days.map((d) => d.ms)) >= 108e5, unit = time ? (hours ? " hr" : " min") : "";
     const list = data.days.map((d) => { const v = d.ms / (hours ? 36e5 : 6e4); return time ? { day: d.day, ms: d.ms, people: v, total: v } : { day: d.day, ...d[metric] }; });
@@ -902,15 +909,16 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       LINES.forEach(([k], j) => { dots[j].setAttribute("cx", X); dots[j].setAttribute("cy", y(d[k])); });
       const row = (c, v, label) => { const r = el("div", {}, el("b", { textContent: time ? spent(d.ms) : num(v) }), ` ${label}`); r.style.setProperty("--c", c); return r; };
       tip.replaceChildren(day(d.day, { weekday: "long", month: "short", day: "numeric" }), ...(time ? [row("var(--people)", 0, "played")] : [row("var(--people)", d.people, "unique"), row("var(--total)", d.total, "total")]));
-      tip.hidden = false; const w = tip.offsetWidth; tip.style.left = `${Math.max(0, Math.min(W - w, X + 14 + w > W ? X - w - 14 : X + 14))}px`;
+      tip.hidden = false; const w = tip.offsetWidth; tip.style.left = `${Math.max(0, Math.min(W - w, touch ? X - w / 2 : X + 14 + w > W ? X - w - 14 : X + 14))}px`;
     };
-    const hide = () => { tip.hidden = true; show.forEach((e) => { e.style.display = "none"; }); };
+    const hide = (e) => { if (touch || (e.pointerType && e.pointerType !== "mouse")) return; tip.hidden = true; show.forEach((e) => { e.style.display = "none"; }); };
     const move = (e) => { const r = svg.getBoundingClientRect(); point(n === 1 ? 0 : Math.round(((e.clientX - r.left) * (W / r.width) - L) / (W - L - R) * (n - 1))); };
     svg.addEventListener("pointermove", move); svg.addEventListener("pointerdown", move); svg.addEventListener("pointerleave", hide);
     svg.addEventListener("focus", () => { if (svg.matches(":focus-visible")) point(at); }); svg.addEventListener("blur", hide);
     svg.addEventListener("keydown", (e) => { const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (by) { e.preventDefault(); point(at + by); } });
-    box.replaceChildren(svg, tip);
+    box.replaceChildren(svg, tip); if (touch) point(n - 1);
   }
+  noHover.addEventListener("change", () => { if (data) chart(); });
   let width = 0;
   new ResizeObserver(() => { const w = $("plot").clientWidth; if (data && w && w !== width) { width = w; chart(); } }).observe($("plot"));
   // Left open overnight, it catches up when you look at it again.
