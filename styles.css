@@ -401,7 +401,7 @@ kbd {
 .mail-error { margin: 8px 0 0; font-size: 17px; line-height: 1.35; } .mail-error:empty { display: none; }
 .mail-done { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
 .win-dialog .mail { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
-#board-mail { width: min(100%, 460px); margin: 22px auto 24px; text-align: center; }
+#board-mail { grid-area: toast; grid-column: board; margin: 82px 0 20px; text-align: center; }
 #home-mail { width: min(100%, 420px); margin: 24px auto 0; }
 #past-mail { max-width: 460px; margin-top: 32px; }
 .mail-open { margin-top: 24px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font-size: 19px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
@@ -412,16 +412,18 @@ kbd {
 .win-buttons { display: grid; gap: 10px; margin-top: 18px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* while admiring: a slim bar just under the board leads back */
+/* The same size and shape as the board above it and the email box below it. */
 .admire-bar {
-  position: absolute; left: 50%; top: calc(100% + 10px); z-index: 5; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 20px);
-  padding: 6px 6px 6px 18px; border: 2px solid var(--gold); border-radius: 999px; background: var(--brown);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); font-variant-numeric: lining-nums;
+  position: absolute; left: 50%; top: calc(100% + 12px); z-index: 5; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; width: var(--board); height: 56px;
+  padding: 4px 4px 4px 18px; border: 2px solid var(--gold); border-radius: 999px; background: var(--tile);
+  font-size: 18px; font-variant-numeric: lining-nums;
 }
-.admire-bar button { flex: none; height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--gold); color: var(--brown); font-weight: 600; cursor: pointer; }
+.admire-bar > span { flex: 1; min-width: 0; }
+.admire-bar button { flex: none; height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--gold); color: var(--brown); font-weight: 600; cursor: pointer; }
 .admire-bar button:hover { background: var(--text); }
-.admire-bar .admire-share { display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--line); background: transparent; color: var(--text); }
-.admire-bar .admire-share:hover { border-color: var(--gold); background: transparent; color: var(--gold); }
+.admire-bar .admire-share { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: transparent; color: var(--text); }
+.admire-bar .admire-share:hover { background: var(--tile-hover); color: var(--text); }
 .confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* ---------- menu: slides in from the left, in the home screen's colors ---------- */
@@ -570,9 +572,8 @@ kbd {
   .scores-table :is(th, td):nth-child(4) { padding-right: 0; }
   .win-dialog { padding: 32px 20px 20px; }
   .win-title span { font-size: 38px; }
-  .admire-bar { gap: 10px; padding-left: 14px; font-size: 16px; }
-  .admire-bar button { padding: 0 14px; }
-  .admire-bar .admire-share { padding: 0 10px; }
+  .admire-bar { gap: 4px; }
+  .admire-bar .admire-share { width: 44px; padding: 0; }
   .admire-bar .admire-share span { display: none; }
 }
 
@@ -615,7 +616,7 @@ kbd {
   /* after a win, beside the board like the rest: Share and the leaderboard under the word list */
   .admire-bar {
     left: auto; right: calc(100% + 22px); top: auto; bottom: -2px; transform: none; justify-content: space-between; gap: 8px;
-    width: min(400px, 100vw - var(--board) - 48px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); max-width: none; padding-left: 16px; font-size: 16px; box-shadow: none;
+    width: min(400px, 100vw - var(--board) - 48px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); height: auto; padding-left: 16px; font-size: 16px;
   }
   .admire-bar button { height: 36px; padding: 0 14px; }
   .admire-bar .admire-share { padding: 0 9px; }
