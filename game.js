@@ -592,7 +592,7 @@
   // The latest average for a finished game: the one sent back with it, or the one loaded when the puzzle opened.
   const averageFor = (f) => f.average || (averages[f.puzzle] && averages[f.puzzle].average) || null;
 
-  // "3:17 faster than average" and the average itself, once a few people have finished this puzzle.
+  // "You were 3:17 faster than the average" and the average itself, once a few people have finished this puzzle.
   const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
   const averageLine = (a) => `Average time: ${fmt(a.ms)}\nAverage move count: ${plural(a.moves, "move")}`;
   function renderAverage() {
@@ -600,8 +600,8 @@
     el.hidden = !(a && a.count >= 2);
     if (el.hidden) return;
     const diff = a.ms - finished.ms;
-    $("win-verdict").textContent = Math.abs(diff) < 1000 ? "Right on the average"
-      : `${fmt(Math.abs(diff))} ${diff > 0 ? "faster" : "slower"} than average`;
+    $("win-verdict").textContent = Math.abs(diff) < 1000 ? "You were right on the average"
+      : `You were ${fmt(Math.abs(diff))} ${diff > 0 ? "faster" : "slower"} than the average`;
     $("win-average").textContent = averageLine(a);
   }
 
