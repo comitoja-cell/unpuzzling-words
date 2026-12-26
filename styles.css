@@ -666,3 +666,6 @@ kbd {
 /* test play from the Workshop: only the game itself */
 .testing .menu-button { visibility: hidden; width: 0; min-width: 0; padding: 0; margin: 0; }
 .testing .footer, .testing .name-form, .testing .win-added, .testing .win-listed, .testing #btn-share, .testing .mail, .testing #admire-add, .testing #admire-share { display: none !important; }
+
+/* the narrowest phones: keep the finish time clear of the share button */
+@media (max-width: 379px) { .admire-bar { font-size: 16px; } }
