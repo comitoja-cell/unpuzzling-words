@@ -395,16 +395,14 @@ kbd {
 .win-listed { margin: 4px 0 0; color: var(--text-dim); font-size: 17px; }
 .win-listed button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .win-listed button:hover { color: var(--gold); }
-/* Sign up for emails about new unpuzzles: home, All unpuzzles, the finish pop-up, and under a finished board */
-.mail { margin: 0; } .mail[hidden], .mail-open[hidden] { display: none; }
+/* Sign up for emails about new unpuzzles: All unpuzzles, the finish pop-up, and under a finished board */
+.mail { margin: 0; } .mail[hidden] { display: none; }
 .mail-ask { display: block; margin-bottom: 10px; font-size: 19px; line-height: 1.35; text-wrap: balance; }
 .mail-error { margin: 8px 0 0; font-size: 17px; line-height: 1.35; } .mail-error:empty { display: none; }
 .mail-done { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
 .win-dialog .mail { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 #board-mail { grid-area: toast; grid-column: board; margin: 82px 0 20px; text-align: center; }
-#home-mail { width: min(100%, 420px); margin: 24px auto 0; }
-#past-mail { max-width: 460px; margin-top: 32px; }
-.mail-open { margin-top: 24px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font-size: 19px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#past-mail { max-width: 460px; margin: 18px 0 26px; }
 .win-share { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 20px; border: 2px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer; }
 .win-share:hover { border-color: var(--gold); color: var(--gold); }
 .win-share svg, .admire-share svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -419,7 +417,7 @@ kbd {
   padding: 4px 4px 4px 18px; border: 2px solid var(--gold); border-radius: 999px; background: var(--tile);
   font-size: 18px; font-variant-numeric: lining-nums;
 }
-.admire-bar > span { flex: 1; min-width: 0; }
+.admire-bar > span { flex: 1; min-width: 0; white-space: nowrap; }
 .admire-bar button { flex: none; height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--gold); color: var(--brown); font-weight: 600; cursor: pointer; }
 .admire-bar button:hover { background: var(--text); }
 .admire-bar .admire-share { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: transparent; color: var(--text); }
@@ -572,7 +570,7 @@ kbd {
   .scores-table :is(th, td):nth-child(4) { padding-right: 0; }
   .win-dialog { padding: 32px 20px 20px; }
   .win-title span { font-size: 38px; }
-  .admire-bar { gap: 4px; }
+  .admire-bar { gap: 4px; padding-left: 16px; } .admire-bar #admire-add { padding: 0 16px; }
   .admire-bar .admire-share { width: 44px; padding: 0; }
   .admire-bar .admire-share span { display: none; }
 }
@@ -627,7 +625,7 @@ kbd {
   .win-title { margin-top: 14px; } .win-title span { font-size: 36px; }
   .win-added, .win-listed, .name-form, .win-dialog .mail, .win-buttons { margin-left: 52%; }
   .win-dialog .mail { margin-top: 8px; padding-top: 0; border: 0; } .win-dialog .mail-ask { margin-bottom: 4px; font-size: 17px; line-height: 1.2; } .win-dialog .mail input, .win-dialog .mail button { height: 38px; }
-  #board-mail { display: none; } .mail-open, #home-mail { margin-top: 10px; }
+  #board-mail { display: none; }
   .win-added { margin-top: 4px; font-size: 18px; line-height: 1.3; }
   .name-form { margin-top: 10px; }
   .name-row button { padding: 0 15px; }
