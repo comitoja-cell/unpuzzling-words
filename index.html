@@ -142,6 +142,10 @@
         <span>How to play</span>
         <kbd aria-hidden="true">?</kbd>
       </button>
+      <button class="tool" id="btn-mail" type="button" aria-haspopup="dialog">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.2"/><path d="M3.8 7l8.2 6.4L20.2 7"/></svg>
+        <span>Get emails</span>
+      </button>
     </div>
   </header>
 
@@ -267,6 +271,21 @@
 </div>
 
 <!-- Settings -->
+<div class="overlay" id="emails" hidden>
+  <div class="dialog emails-dialog" role="dialog" aria-modal="true" aria-labelledby="emails-title">
+    <button class="dialog-close" id="emails-close" type="button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    <h2 id="emails-title" class="dialog-title">Get emails</h2>
+    <form class="mail" id="top-mail" data-mail novalidate>
+      <label class="mail-ask" for="top-mail-input">Sign up to get an email when new unpuzzles come out!</label>
+      <div class="name-row">
+        <input id="top-mail-input" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Your email" aria-describedby="top-mail-error">
+        <button type="submit">Sign up</button>
+      </div>
+      <p class="mail-error" id="top-mail-error" role="alert"></p>
+    </form>
+  </div>
+</div>
+
 <div class="overlay" id="settings" hidden>
   <div class="dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <button class="dialog-close" id="settings-close" type="button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>

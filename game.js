@@ -548,7 +548,7 @@
   }
 
   /* ---------- emails about new unpuzzles ----------
-     One box in three places: the finish pop-up, under a finished board, and the top of All unpuzzles. After a finish it takes the name box's spot, so there's never more than one box at a time;
+     The box is in the top bar (Get emails), the finish pop-up, under a finished board, and the top of All unpuzzles. After a finish it takes the name box's spot, so there's never more than one box at a time;
      someone who skips adding a name gets it under the board instead. Once they've joined, nobody asks again in this browser. */
   const joined = () => readJSON("uw.mail") === true;
   let mailSkipped = false; // left the pop-up without a name, so they haven't been asked about this finish yet
@@ -556,7 +556,7 @@
     const p = finished && finished.placed, on = joined();
     $("win-mail").hidden = on || !(p && p.name) || !$("name-form").hidden;
     $("board-mail").hidden = on || $("admire-bar").hidden || !mailSkipped;
-    $("past-mail").hidden = on;
+    $("past-mail").hidden = on; $("btn-mail").hidden = on;
   }
   async function submitMail(e) {
     e.preventDefault();
@@ -810,7 +810,7 @@
     const hash = TESTING ? "play" : location.hash.slice(1), play = /^play(?:-(.+))?$/.exec(hash); // #play = newest, #play-<id> = that puzzle
     pauseNow();
     view = play ? "play" : hash === "leaderboard" || hash === "unpuzzles" ? hash : "home";
-    ["help", "settings", "menu", "win"].forEach((o) => { $(o).hidden = true; });
+    ["help", "settings", "menu", "emails", "win"].forEach((o) => { $(o).hidden = true; });
     ["home", "play", "leaderboard", "unpuzzles"].forEach((v) => { $("view-" + v).hidden = v !== view; });
     if (view === "play") {
       const p = RELEASED.find((t) => t.id === play[1]) || CURRENT;
@@ -823,6 +823,7 @@
       if (view === "unpuzzles") renderPast();
       if (view === "leaderboard") { shownPuzzle = nextShown || CURRENT.id; nextShown = null; renderScores(); }
     }
+    renderMail();
     window.scrollTo(0, 0);
   }
   // Every puzzle, newest first. All of them can be played, any number of times.
@@ -940,9 +941,10 @@
   function openHelp() { $("help").dataset.controls = document.body.classList.contains("touch") ? "touch" : "keys"; pauseNow(); $("settings").hidden = true; $("menu").hidden = true; $("help").hidden = false; $("help-close").focus(); }
   function openSettings() { pauseNow(); $("settings").hidden = false; $("settings-close").focus(); }
   function openMenu() { pauseNow(); $("menu").hidden = false; $("menu-close").focus(); }
+  function openEmails() { pauseNow(); $("emails").hidden = false; $("top-mail-input").focus(); }
   function closeOverlays() {
-    ["help", "settings", "menu", "win"].forEach((o) => { $(o).hidden = true; });
-    resume(); focusBoard();
+    ["help", "settings", "menu", "emails", "win"].forEach((o) => { $(o).hidden = true; });
+    renderMail(); resume(); focusBoard();
   }
 
   $("btn-new").addEventListener("click", () => requestRestart(false));
@@ -953,6 +955,8 @@
   $("menu-close").addEventListener("click", closeOverlays);
   $("btn-settings").addEventListener("click", openSettings);
   $("settings-close").addEventListener("click", closeOverlays);
+  $("btn-mail").addEventListener("click", openEmails);
+  $("emails-close").addEventListener("click", closeOverlays);
   $("btn-admire").addEventListener("click", admire);
   $("btn-share").addEventListener("click", shareResult);
   $("admire-share").addEventListener("click", shareResult);
@@ -974,7 +978,7 @@
     report(); setTimeout(report, 400);
   });
   $("set-sound").addEventListener("change", (e) => { settings.sound = e.target.checked; saveSettings(); applySound(); if (settings.sound) sound.confirm(); });
-  [$("help"), $("settings"), $("menu"), $("win")].forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) (ov.id === "win" ? admire() : closeOverlays()); }));
+  [$("help"), $("settings"), $("menu"), $("emails"), $("win")].forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) (ov.id === "win" ? admire() : closeOverlays()); }));
   $("board-wrap").addEventListener("click", (e) => { if (!since && !won) { e.stopPropagation(); resume(); focusBoard(); } }, true);
   window.addEventListener("pagehide", () => { reportProgress(); if (since) saveGame(); });
   boardEl.addEventListener("focus", () => boardEl.classList.add("focused"));
@@ -991,7 +995,7 @@
       return;
     }
     const typing = tag === "input" || tag === "select" || tag === "textarea";
-    const helpOpen = !$("help").hidden, winOpen = !$("win").hidden, settingsOpen = !$("settings").hidden || !$("menu").hidden;
+    const helpOpen = !$("help").hidden, winOpen = !$("win").hidden, settingsOpen = !$("settings").hidden || !$("menu").hidden || !$("emails").hidden;
 
     if (e.key === "Escape") { if (winOpen) admire(); else if (helpOpen || settingsOpen) closeOverlays(); else if (pendingRestart && Date.now() - pendingRestart < 2500) { pendingRestart = 0; toast(""); } else openSettings(); return; }
     if ((e.key === "?" || e.key === "F1") && !typing) { e.preventDefault(); helpOpen ? closeOverlays() : openHelp(); return; }
