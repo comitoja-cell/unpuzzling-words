@@ -25,7 +25,8 @@ function site(t, key = "re_test") {
   const join = (n, from = 0, at = 1000) => { for (let i = from; i < from + n; i++) db.prepare("INSERT INTO subscribers (email, token, joined) VALUES (?, ?, ?)").run(`p${i}@example.com`, String(i).padStart(48, "0"), at); };
   const body = JSON.stringify({ name: "Time <Off>", words: ["NAP"], primary: "#e2d6fb", secondary: "#10244f" });
   db.prepare("INSERT INTO puzzles (id, slug, updated, released, body) VALUES ('off', 'time-off', 1, 2, ?), ('nye', NULL, 1, NULL, ?)").run(body, body);
-  return { db, call, mail, join, resend };
+  const click = async (code) => (await worker.fetch(new Request("https://x/click", { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify({ code }) }), env)).status;
+  return { db, call, mail, join, resend, click };
 }
 const M = { id: "off", subject: "New unpuzzle: Time Off", message: "Hey!\n\n<b>Play</b> & relax.", address: "PO Box 1, Jersey City, NJ" };
 
@@ -71,4 +72,19 @@ test("clear messages when Resend isn't connected or says no", async (t) => {
   const s = site(t); s.join(1); s.resend.fail = () => [401, { name: "validation_error", message: "API key is invalid" }];
   const r = await s.mail({ ...M, action: "send" }); assert.equal(r.status, 502); assert.match(r.body.error, /didn't accept the key/); assert.ok(!JSON.stringify(r).includes("re_test"));
   assert.equal((await s.mail()).body.puzzles[0].sent, 0); assert.ok(!JSON.stringify((await s.mail()).body).includes("re_test"));
+});
+
+test("each person's own link counts their clicks, and nothing else does", async (t) => {
+  const s = site(t); s.join(4); const click = (code) => s.click(code);
+  // An email from before links were tracked says so, instead of 0%.
+  s.db.exec("INSERT INTO mailed VALUES ('nye', 'p0@example.com', 5)");
+  await s.mail({ ...M, action: "send" });
+  const code = (i) => s.resend.inbox.find((m) => m.to[0] === `p${i}@example.com`).html.match(/\?from=email&amp;e=([0-9a-f]{24})#play-time-off"/)[1];
+  assert.equal(new Set([0, 1, 2, 3].map(code)).size, 4); assert.ok(s.resend.inbox[0].text.includes(`?from=email&e=${s.resend.inbox[0].html.match(/e=([0-9a-f]{24})/)[1]}#play-time-off`));
+  for (const c of [code(1), code(1), code(2), "f".repeat(24), "x", null, { a: 1 }]) assert.equal(await click(c), 204);
+  const { puzzles } = (await s.mail()).body, to = puzzles.find((p) => p.id === "off").to;
+  assert.deepEqual(Object.fromEntries(to.map((x) => [x.email.slice(0, 2), x.clicks])), { p0: 0, p1: 2, p2: 1, p3: 0 });
+  assert.ok(to.every((x) => x.tracked) && to[0].first && to[0].last >= to[0].first && to.at(-1).first === null);
+  assert.deepEqual(puzzles.find((p) => p.id === "nye").to.map((x) => [x.tracked, x.clicks]), [[false, 0]]);
+  assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM mail_clicks").get().n, 3);
 });

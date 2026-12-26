@@ -105,3 +105,14 @@ CREATE TABLE IF NOT EXISTS mailed (
   at     INTEGER NOT NULL,
   PRIMARY KEY (puzzle, email)
 );
+-- Each person's own link in each email, and every time one was opened. The first email (Time Off) went out before links were tracked.
+CREATE TABLE IF NOT EXISTS mail_links (
+  code   TEXT PRIMARY KEY, -- 24 hex characters; says nothing about who it belongs to
+  puzzle TEXT NOT NULL,
+  email  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mail_clicks (
+  code TEXT    NOT NULL,
+  at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mail_clicks_code ON mail_clicks (code);

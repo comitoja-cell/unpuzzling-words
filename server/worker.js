@@ -24,7 +24,7 @@ import "../themes.js"; // the same puzzles the game uses (sets globalThis.UW_THE
 import { ID_RE, checkSubmission, checkFinish, checkName } from "./rules.js";
 import { board, finish, rename } from "./leaderboard.js";
 import { emails } from "./emails.js";
-import { mail } from "./mail.js";
+import { clicked, mail } from "./mail.js";
 import { addEvent, login, signedIn, stats } from "./stats.js";
 import { preview } from "./preview.js";
 import { released, script, workshop } from "./workshop.js";
@@ -136,6 +136,15 @@ async function handle(req, env) {
   if (["/subscribe", "/unsubscribe", "/subscribers"].includes(url.pathname)) {
     try {
       return await emails({ req, url, env, reply: (body, status) => reply(origin, body, status), read: () => readBody(req, origin), overLimit: (kind, limit) => overLimit(env, req, kind, limit), signedIn: () => signedIn(req, env), puzzles: () => released(env) });
+    } catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
+  }
+  if (url.pathname === "/click" && req.method === "POST") {
+    try {
+      if (await overLimit(env, req, "click", 120)) return reply(origin, null, 204);
+      const read = await readBody(req, origin);
+      if (read instanceof Response) return read;
+      await clicked(read.body?.code, env);
+      return reply(origin, null, 204);
     } catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
   }
   if (url.pathname === "/mail") {

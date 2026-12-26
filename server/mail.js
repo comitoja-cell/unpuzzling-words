@@ -1,27 +1,37 @@
 /* Unpuzzling Words — writing and sending the email about a new unpuzzle. For the signed-in admin page only; Resend delivers it.
 
-   GET  /mail                                       -> 200 { connected, people, address, puzzles: [{ id, name, released, subject, message, sent, left, at }] }
+   GET  /mail                                       -> 200 { connected, people, address, puzzles: [{ id, name, released, subject, message, sent, left, at,
+                                                     to: [{ email, at, tracked, clicks, first, last }] }] }
    POST /mail { action, id, subject, message, address }
         action "save"     keeps the draft            -> { ok }
         action "preview"  what the email looks like  -> { html }
         action "send"     -> sends it to everyone on the list. Only for a released unpuzzle, and nobody gets the same one twice.
 
-   Needs the secret RESEND_API_KEY. mailings holds the drafts, mailed who has been sent what. */
+   POST /click { code } -> 204   sent by the game when someone arrives from an email (?from=email&e=<code>)
+
+   Needs the secret RESEND_API_KEY. mailings holds the drafts, mailed who has been sent what,
+   mail_links each person's own link, mail_clicks every time one was used. */
 
 const FROM = "Unpuzzling Words <hello@unpuzzlingwords.com>", SITE = "https://unpuzzlingwords.com/", API = "https://api.resend.com/emails/batch", CHUNK = 25;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const line = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const fail = (error, status = 422) => ({ status, body: { error } });
+const hex = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+/** Someone opened the site from their email. The game sends the code in the link; made-up codes are ignored. */
+export async function clicked(code, env, now = Date.now()) {
+  if (typeof code === "string" && /^[0-9a-f]{24}$/.test(code)) await env.DB.prepare("INSERT INTO mail_clicks (code, at) SELECT code, ?2 FROM mail_links WHERE code = ?1").bind(code, now).run();
+}
 
 /** The email itself, in the unpuzzle's colors. */
-export function compose(p, { subject, message, address }, stop) {
-  const play = p.slug ? `${SITE}#play-${p.slug}` : SITE, paras = message.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean), serif = "Georgia,'Times New Roman',serif";
+export function compose(p, { subject, message, address }, stop, code) {
+  const play = SITE + (code ? `?from=email&e=${code}` : "") + (p.slug ? `#play-${p.slug}` : ""), paras = message.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean), serif = "Georgia,'Times New Roman',serif";
   const why = "You're getting this because you signed up at unpuzzlingwords.com.", from = address || "Your mailing address goes here";
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:#f1efec"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1efec"><tr><td align="center" style="padding:20px 10px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff">
 <tr><td align="center" bgcolor="${p.secondary}" style="padding:40px 24px;background:${p.secondary};color:${p.primary};font-family:${serif}"><div style="font-size:19px;line-height:1.4">There's a new unpuzzle</div><div style="margin-top:6px;font-size:40px;line-height:1.15;font-weight:bold">${esc(p.name)}</div>
-<a href="${play}" style="display:inline-block;margin-top:24px;padding:14px 38px;border-radius:99px;background:${p.primary};color:${p.secondary};font-size:20px;font-weight:bold;text-decoration:none">Play now</a></td></tr>
+<a href="${esc(play)}" style="display:inline-block;margin-top:24px;padding:14px 38px;border-radius:99px;background:${p.primary};color:${p.secondary};font-size:20px;font-weight:bold;text-decoration:none">Play now</a></td></tr>
 <tr><td style="padding:14px 28px 28px;color:#222222;font-family:${serif};font-size:18px;line-height:1.55">${paras.map((x) => `<p style="margin:16px 0 0">${esc(x).replace(/\n/g, "<br>")}</p>`).join("")}</td></tr>
 <tr><td style="padding:18px 28px 24px;border-top:1px solid #dddddd;color:#666666;font-family:${serif};font-size:14px;line-height:1.5">${why} <a href="${stop}" style="color:#666666">Unsubscribe</a><br>${esc(from)}</td></tr>
 </table></td></tr></table></body></html>`;
@@ -48,14 +58,16 @@ export async function mail({ req, body, env, origin, now = Date.now() }) {
     env.DB.prepare("SELECT puzzle, COUNT(*) AS n, MAX(at) AS at FROM mailed GROUP BY puzzle"),
     // Still to be sent: everyone on the list, or, once sending has begun, everyone who was on it by then.
     env.DB.prepare("SELECT m.puzzle, COUNT(*) AS n FROM mailings m JOIN subscribers s ON s.stopped IS NULL AND s.joined <= m.started LEFT JOIN mailed d ON d.puzzle = m.puzzle AND d.email = s.email WHERE m.started IS NOT NULL AND d.email IS NULL GROUP BY m.puzzle"),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM subscribers WHERE stopped IS NULL")
+    env.DB.prepare("SELECT COUNT(*) AS n FROM subscribers WHERE stopped IS NULL"),
+    env.DB.prepare("SELECT d.puzzle, d.email, d.at, l.code IS NOT NULL AS tracked, COUNT(c.at) AS clicks, MIN(c.at) AS first, MAX(c.at) AS last FROM mailed d LEFT JOIN mail_links l ON l.puzzle = d.puzzle AND l.email = d.email LEFT JOIN mail_clicks c ON c.code = l.code GROUP BY d.puzzle, d.email ORDER BY first IS NULL, first, d.email")
   ])).map((r) => r.results);
-  const [saved, drafts, done, left, [{ n: people }]] = rows;
+  const [saved, drafts, done, left, [{ n: people }], got] = rows;
   const puzzles = [...saved.map((r) => { const b = JSON.parse(r.body); return { id: r.id, slug: r.slug, released: r.released, name: b.name.trim() || "Untitled", primary: b.primary, secondary: b.secondary }; }),
     ...globalThis.UW_THEMES.filter((t) => t.available).map((t) => ({ id: t.id, slug: t.id, released: Date.parse(t.released + "T12:00:00Z"), name: t.name, primary: t.primary, secondary: t.secondary }))];
   if (req.method === "GET") return { status: 200, body: { connected: !!env.RESEND_API_KEY, people, address: drafts.find((d) => d.address)?.address || "", puzzles: puzzles.map((p) => {
     const d = drafts.find((x) => x.puzzle === p.id), s = done.find((x) => x.puzzle === p.id);
-    return { id: p.id, name: p.name, released: p.released, subject: d?.subject || "", message: d?.message || "", sent: s?.n || 0, at: s?.at || null, left: d?.started ? left.find((x) => x.puzzle === p.id)?.n || 0 : people };
+    return { id: p.id, name: p.name, released: p.released, subject: d?.subject || "", message: d?.message || "", sent: s?.n || 0, at: s?.at || null, left: d?.started ? left.find((x) => x.puzzle === p.id)?.n || 0 : people,
+      to: got.filter((x) => x.puzzle === p.id).map(({ puzzle, tracked, ...x }) => ({ ...x, tracked: !!tracked })) };
   }) } };
 
   const p = puzzles.find((x) => x.id === body?.id);
@@ -66,7 +78,7 @@ export async function mail({ req, body, env, origin, now = Date.now() }) {
   if (body.action === "save") { await keep(); return { status: 200, body: { ok: true } }; }
   if (!m.subject) return fail("Add a subject first.");
   if (!m.message) return fail("Write a message first.");
-  const one = (to, stop) => ({ from: FROM, to: [to], subject: m.subject, ...compose(p, m, stop), headers: { "List-Unsubscribe": `<${stop}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } });
+  const one = (to, stop, code) => ({ from: FROM, to: [to], subject: m.subject, ...compose(p, m, stop, code), headers: { "List-Unsubscribe": `<${stop}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } });
 
   if (body.action !== "send") return fail("Bad request", 400);
   if (!p.released) return fail("Release this unpuzzle first, so people can play it.");
@@ -79,8 +91,10 @@ export async function mail({ req, body, env, origin, now = Date.now() }) {
       WHERE d.email IS NULL AND s.stopped IS NULL AND s.joined <= (SELECT started FROM mailings WHERE puzzle = ?1) ORDER BY s.joined, s.email LIMIT ${CHUNK}`).bind(p.id).all();
     if (!next.length) break;
     // The same group asked for twice (a retry, a double click) gets the same key, and Resend sends it once.
-    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(p.id + "\n" + next.map((x) => x.email).join("\n")));
-    const why = await deliver(env, next.map((x) => one(x.email, `${origin}/unsubscribe?t=${x.token}`)), "unpuzzle-" + [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join(""));
+    const hash = await hex(p.id + "\n" + next.map((x) => x.email).join("\n"));
+    for (const x of next) x.code = (await hex(`click\n${p.id}\n${x.token}`)).slice(0, 24);
+    await env.DB.batch(next.map((x) => env.DB.prepare("INSERT OR IGNORE INTO mail_links (code, puzzle, email) VALUES (?1, ?2, ?3)").bind(x.code, p.id, x.email)));
+    const why = await deliver(env, next.map((x) => one(x.email, `${origin}/unsubscribe?t=${x.token}`, x.code)), "unpuzzle-" + hash);
     if (why) return sent ? { status: 200, body: { sent, stopped: why } } : fail(why, 502);
     await env.DB.batch(next.map((x) => env.DB.prepare("INSERT OR IGNORE INTO mailed (puzzle, email, at) VALUES (?1, ?2, ?3)").bind(p.id, x.email, now)));
     sent += next.length;

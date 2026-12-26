@@ -167,6 +167,7 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 .fields input, .fields textarea { width: 100%; min-width: 0; min-height: 44px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--brown); color: var(--text); font: inherit; font-size: 18px; line-height: 1.4; resize: vertical; } .fields ::placeholder { color: var(--dim); opacity: 0.7; }
 #m-note { margin-top: 12px; } #m-note:empty, #m-error:empty { display: none; } #m-error { margin-top: 12px; } #m-send { align-self: flex-start; margin-top: 16px; }
 @media (max-width: 900px) { .mailer { grid-template-columns: minmax(0, 1fr); } }
+.who { margin-top: 26px; } .who h2 { font-size: 20px; } .fields [readonly] { opacity: 0.65; }
 .slots { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
 .slots button { display: flex; align-items: center; gap: 9px; min-height: 40px; margin-bottom: -1px; padding: 0 0 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); cursor: pointer; } .slots button[aria-pressed="true"] { border-color: var(--gold); color: var(--text); }
 .slots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.35); } .slots b { font-weight: 600; }
@@ -305,6 +306,12 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
           </div>
           <iframe id="m-preview" title="What the email looks like" sandbox=""></iframe>
         </div>
+      </div>
+      <div class="card" id="past-emails" hidden>
+        <h2>Past emails</h2>
+        <div class="scroll"><table class="plays" id="t-past"></table></div>
+        <div class="head who"><h2>Who clicked</h2><select class="pick" id="p-puzzle" aria-label="Which email"></select></div>
+        <div class="scroll"><table class="plays" id="t-who"></table></div>
       </div>
       <div class="card">
         <div class="head"><h2>Everyone on the list</h2><button class="link" id="copy-emails" type="button" hidden>Copy all emails</button></div>
@@ -450,7 +457,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       if (mine !== call) return;
       $("gate").hidden = true; $("page").hidden = false; $("page-error").hidden = true;
       if (all) { everyone = skip ? { ...d, players: everyone.players.concat(d.players) } : d; renderEveryone(); }
-      else if (mail) { renderEmails(d.people); await openMailer(); }
+      else if (mail) { listed = d.people; renderEmails(listed); await openMailer(); }
       else { data = d; render(); }
       loadedAt = Date.now();
     } catch (err) {
@@ -501,7 +508,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   }
   /* ---------- sending ---------- */
   // Everything typed is saved as it's typed. Send goes to the whole list, after a yes.
-  let mailer = null, looks = 0, picked = null;
+  let mailer = null, looks = 0, picked = null, listed = [], opened = null;
   const folks = (n) => (n === 1 ? "1 person" : `${num(n)} people`);
   const post = (more) => ask("/mail", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ id: picked, subject: $("m-subject").value, message: $("m-message").value, address: $("m-address").value, ...more }) });
   const chosen = () => mailer.puzzles.find((p) => p.id === picked);
@@ -510,15 +517,31 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     const list = mailer.puzzles;
     if (!list.some((p) => p.id === picked)) { picked = (list.find((p) => !p.released) || list[0]).id; const next = list.filter((p) => p.released && !p.sent).sort((a, b) => b.released - a.released)[0]; if (next && Date.now() - next.released < 3 * 864e5) picked = next.id; }
     $("m-puzzle").replaceChildren(...list.map((p) => el("option", { value: p.id, textContent: `${p.name}${p.released ? "" : " (draft)"}` }))); $("m-puzzle").value = picked;
-    fillMailer();
+    fillMailer(); renderPast();
   }
   function fillMailer() {
     const p = chosen();
     $("m-subject").value = p.subject || `New unpuzzle: ${p.name}`; $("m-message").value = p.message || `Hey, it's Jake!\n\nThere's a new unpuzzle, and it's called ${p.name}. See how fast you can unpuzzle it.\n\nHave fun!\nJake`; $("m-address").value = mailer.address;
     $("m-saved").textContent = ""; $("m-error").textContent = $("m-note").textContent = ""; mailState(); look();
   }
+  // How each email did. A click is a visit from the Play now button in someone's own copy.
+  function renderPast() {
+    const past = mailer.puzzles.filter((p) => p.sent).sort((a, b) => b.at - a.at); $("past-emails").hidden = !past.length; if (!past.length) return;
+    table("t-past", ["Email", "Sent", "Sent to", "Unique clicks", "Total clicks", "Click rate"], past.map((p) => {
+      const on = p.to.filter((x) => x.tracked), hit = on.filter((x) => x.clicks);
+      return [p.subject, when(p.at), num(p.sent), ...(on.length ? [num(hit.length), num(on.reduce((n, x) => n + x.clicks, 0)), `${Math.round((100 * hit.length) / on.length)}%`] : ["Not tracked", "Not tracked", "Not tracked"])].map(text);
+    }), "");
+    if (!past.some((p) => p.id === opened)) opened = past[0].id;
+    $("p-puzzle").replaceChildren(...past.map((p) => el("option", { value: p.id, textContent: p.name }))); $("p-puzzle").value = opened; renderWho();
+  }
+  function renderWho() {
+    table("t-who", ["Email", "Name", "Clicked", "First click", "Last click", "Total clicks"], mailer.puzzles.find((p) => p.id === opened).to.map((x) => [
+      x.email, listed.find((l) => l.email === x.email)?.name || "Hasn't played", !x.tracked ? "Not tracked" : x.clicks ? "Yes" : "No", x.first ? when(x.first) : "–", x.last ? when(x.last) : "–", x.tracked ? num(x.clicks) : "–"].map(text)), "");
+  }
+  $("p-puzzle").addEventListener("change", (e) => { opened = e.target.value; renderWho(); });
   function mailState() {
     const p = chosen(), done = p.sent && !p.left;
+    for (const id of ["m-subject", "m-message", "m-address"]) $(id).readOnly = !!done; // what went out stays as it was
     $("m-send").disabled = done || !p.released || !p.left || !mailer.connected;
     $("m-send").textContent = done ? `Sent to ${folks(p.sent)}` : p.sent ? `Send to the other ${folks(p.left)}` : p.left ? `Send to ${folks(p.left)}` : "Nobody has signed up yet";
     if (!mailer.connected) $("m-note").textContent = "Resend isn't connected yet. Add RESEND_API_KEY in Cloudflare, then refresh.";
@@ -580,7 +603,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     table("t-devices", ["Device", ...SUMS], data.devices.map((d) => [text(DEVICES.find((x) => x[0] === d.device)[1]), ...sums(d)]));
     // One player is one browser, so in place of "unique" this counts the different puzzles.
     table("t-top", ["Player", ...SUMS.map((x) => ({ "Unique plays": "Puzzles played", "Unique finishes": "Puzzles finished", "Unique shares": "Puzzles shared", "Plays per player": "Plays per puzzle" })[x] || x)], data.top.map((p) => [who(p), ...sums(p)]), "Nobody has played in this range.");
-    table("t-sources", ["Source", "Unique visits", "Total visits"], data.sources.map((s) => [text(s.source === "share" ? "Shared result" : s.source || "Typed in, texted or unknown"), ...both(s)]), "No visits in this range.");
+    table("t-sources", ["Source", "Unique visits", "Total visits"], data.sources.map((s) => [text(s.source === "share" ? "Shared result" : s.source === "email" ? "Your emails" : s.source || "Typed in, texted or unknown"), ...both(s)]), "No visits in this range.");
   }
 
   // Every play by the most words spelled at once, with finishes at the end.
