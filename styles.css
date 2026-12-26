@@ -405,6 +405,7 @@ kbd {
 .mail-ask { display: block; margin-bottom: 10px; font-size: 19px; line-height: 1.35; text-wrap: balance; }
 .mail-error { margin: 8px 0 0; font-size: 17px; line-height: 1.35; } .mail-error:empty { display: none; }
 .mail-done { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.mail-tip { margin: 6px 0 0; font-size: 17px; line-height: 1.35; white-space: pre-line; }
 .emails-dialog { width: min(100%, 460px); }
 .win-dialog .mail { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 #board-mail { grid-area: toast; grid-column: board; margin: 82px 0 20px; text-align: center; }

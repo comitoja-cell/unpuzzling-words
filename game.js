@@ -568,6 +568,9 @@
       await board.post("/subscribe", { email }); writeJSON("uw.mail", true);
       const done = document.createElement("p"); done.className = "mail-done"; done.setAttribute("role", "status"); done.textContent = "You're in! We'll email you when new unpuzzles come out.";
       form.replaceChildren(done);
+      if (/@(gmail|googlemail)\.com$/i.test(email)) { // Gmail files our emails under Promotions until someone moves one
+        const tip = document.createElement("p"); tip.className = "mail-tip"; tip.textContent = "Gmail may put it in Promotions.\nMove it to Primary so you don't miss it!"; form.append(tip);
+      }
     } catch (x) { err.textContent = x.shown ? x.message : "We couldn't save your email. Check your connection and try again."; btn.disabled = false; btn.textContent = "Sign up"; }
   }
   document.querySelectorAll("[data-mail]").forEach((f) => f.addEventListener("submit", submitMail));
