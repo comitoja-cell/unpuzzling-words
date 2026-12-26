@@ -75,3 +75,16 @@ CREATE TABLE IF NOT EXISTS players (
   number INTEGER PRIMARY KEY,
   player TEXT NOT NULL UNIQUE
 );
+
+-- People who want an email when a new unpuzzle comes out.
+CREATE TABLE IF NOT EXISTS subscribers (
+  email   TEXT    PRIMARY KEY, -- lower case
+  token   TEXT    NOT NULL UNIQUE, -- random, for their unsubscribe link
+  joined  INTEGER NOT NULL,    -- when they signed up (ms since 1970)
+  stopped INTEGER              -- when they unsubscribed; empty while they're on the list
+);
+-- The browsers each email was entered in, which connects it to plays and finishes.
+CREATE TABLE IF NOT EXISTS subscriber_players (
+  player TEXT PRIMARY KEY,
+  email  TEXT NOT NULL
+);

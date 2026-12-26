@@ -15,7 +15,7 @@
    POSTS_PER_HOUR scores (and FINISHES_PER_HOUR finishes) an hour, so nobody can flood the board
    with made-up players.
    Visitor counts and the private stats page: stats.js. Drafts and releasing puzzles: workshop.js.
-   The picture in link previews, GET /og.png: preview.js.
+   The picture in link previews, GET /og.png: preview.js. Signing up for emails about new unpuzzles: emails.js.
    Allowed websites are listed in ORIGINS; requests from elsewhere get no CORS headers.
    The http:// ones are there because some apps (Instagram) open links without the s.
    Schema: schema.sql. */
@@ -23,7 +23,8 @@
 import "../themes.js"; // the same puzzles the game uses (sets globalThis.UW_THEMES)
 import { ID_RE, checkSubmission, checkFinish, checkName } from "./rules.js";
 import { board, finish, rename } from "./leaderboard.js";
-import { addEvent, login, stats } from "./stats.js";
+import { emails } from "./emails.js";
+import { addEvent, login, signedIn, stats } from "./stats.js";
 import { preview } from "./preview.js";
 import { released, script, workshop } from "./workshop.js";
 
@@ -131,6 +132,11 @@ async function handle(req, env) {
     return new Response(js, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": ok ? "public, max-age=30" : "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "cross-origin" } });
   }
   if (url.pathname === "/og.png" && ["GET", "HEAD"].includes(req.method)) return preview(req.method, async () => (await released(env)).at(-1)); // the picture in link previews
+  if (["/subscribe", "/unsubscribe", "/subscribers"].includes(url.pathname)) {
+    try {
+      return await emails({ req, url, env, reply: (body, status) => reply(origin, body, status), read: () => readBody(req, origin), overLimit: (kind, limit) => overLimit(env, req, kind, limit), signedIn: () => signedIn(req, env), puzzles: () => released(env) });
+    } catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
+  }
   if (url.pathname === "/workshop") {
     if (!["GET", "POST"].includes(req.method)) return reply(origin, { error: "Not allowed" }, 405);
     try {

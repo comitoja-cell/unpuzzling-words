@@ -162,6 +162,7 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 .letters button { position: relative; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: var(--card); color: var(--dim); font: 700 15px/1 Cinzel, Georgia, serif; cursor: pointer; } .letters button:hover { background: #4c2612; color: var(--text); }
 .letters button[aria-pressed="true"] { background: var(--gold); color: var(--brown); } .letters small { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; min-width: 17px; height: 17px; border-radius: 9px; background: var(--text); color: var(--brown); font: 600 12px/1 "EB Garamond", Georgia, serif; }
 #w-won { display: flex; gap: 8px; margin-top: 8px; color: var(--dim); } #w-won[hidden] { display: none; } #w-won svg { flex: none; width: 13px; height: 13px; margin-top: 5px; fill: none; stroke: #6cbf70; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 599px) { .tabs { justify-content: space-between; gap: 0; } .tabs button { padding-left: 0; padding-right: 0; font-size: clamp(13px, 4vw, 17px); white-space: nowrap; } }
 .slots { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
 .slots button { display: flex; align-items: center; gap: 9px; min-height: 40px; margin-bottom: -1px; padding: 0 0 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); cursor: pointer; } .slots button[aria-pressed="true"] { border-color: var(--gold); color: var(--text); }
 .slots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.35); } .slots b { font-weight: 600; }
@@ -235,6 +236,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       <button type="button" role="tab" id="tab-overview" aria-controls="numbers">Summary statistics</button>
       <button type="button" role="tab" id="tab-players" aria-controls="everyone">Individual plays</button>
       <button type="button" role="tab" id="tab-workshop" aria-controls="workshop">Workshop</button>
+      <button type="button" role="tab" id="tab-emails" aria-controls="emails">Emails</button>
     </div>
     <div class="filters" id="filters">
       <div class="seg" id="ranges" role="group" aria-label="Time range"></div>
@@ -282,6 +284,13 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <div class="head"><h2>Individual plays</h2><p class="dim" id="all-note"></p></div>
         <div class="scroll"><table class="plays" id="t-all"></table></div>
         <button class="pill more" id="all-more" type="button" hidden>Show more</button>
+      </div>
+    </div>
+    <div id="emails" role="tabpanel" aria-labelledby="tab-emails" hidden>
+      <div class="card">
+        <div class="head"><h2>Emails</h2><button class="link" id="copy-emails" type="button" hidden>Copy all emails</button></div>
+        <p id="emails-note" role="status"></p>
+        <div class="scroll"><table class="plays" id="t-emails"></table></div>
       </div>
     </div>
     <div id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden>
@@ -360,7 +369,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const METRICS = [["visit", "Visits"], ["start", "Plays"], ["finish", "Finishes"], ["share", "Shares"]], CHARTS = [...METRICS, ["time", "Time played"]];
   const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
   let token = store.get("uw.stats"), days = 0, device = "", metric = "time", split = "place", stopAt = null, data = null, call = 0;
-  let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : "overview", everyone = null; // everyone = { entries, players } so far
+  let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : location.hash === "#emails" ? "emails" : "overview", everyone = null; // everyone = { entries, players } so far
 
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const num = (n) => n.toLocaleString("en-US"), many = (n, one, more = one + "s") => `${num(n)} ${n === 1 ? one : more}`;
@@ -416,13 +425,14 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   async function load(more = false) {
     if (!token) return gate();
     if (view === "workshop") return openWorkshop();
-    const mine = ++call, all = view === "players", box = $(all ? "everyone" : "numbers"); box.classList.add("loading");
+    const mine = ++call, all = view === "players", mail = view === "emails", box = $(all ? "everyone" : mail ? "emails" : "numbers"); box.classList.add("loading");
     try {
       const skip = all && more && everyone ? everyone.players.length : 0;
-      const d = await ask(`/stats?days=${days}&device=${device}${all ? `&view=players&skip=${skip}` : ""}`, { headers: { authorization: "Bearer " + token } });
+      const d = await ask(mail ? "/subscribers" : `/stats?days=${days}&device=${device}${all ? `&view=players&skip=${skip}` : ""}`, { headers: { authorization: "Bearer " + token } });
       if (mine !== call) return;
       $("gate").hidden = true; $("page").hidden = false; $("page-error").hidden = true;
       if (all) { everyone = skip ? { ...d, players: everyone.players.concat(d.players) } : d; renderEveryone(); }
+      else if (mail) renderEmails(d.people);
       else { data = d; render(); }
       loadedAt = Date.now();
     } catch (err) {
@@ -461,16 +471,27 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     $("all-note").textContent = !entries ? "" : left > 0 ? `Showing ${num(players.length)} of ${num(entries)} plays` : many(entries, "play");
     $("all-more").hidden = left <= 0;
   }
+  // Everyone who signed up for emails, newest first. People who unsubscribed stay in the table but not in the count or the copy.
+  function renderEmails(people) {
+    const on = people.filter((p) => !p.stopped), day = (at) => new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    $("emails-note").textContent = `${on.length === 1 ? "1 person gets" : `${num(on.length)} people get`} emails about new unpuzzles.`;
+    $("copy-emails").hidden = !on.length; $("copy-emails").textContent = "Copy all emails";
+    $("copy-emails").onclick = async () => { try { await navigator.clipboard.writeText(on.map((p) => p.email).join(", ")); $("copy-emails").textContent = "Copied"; } catch (e) { $("copy-emails").textContent = "Couldn't copy"; } };
+    table("t-emails", ["Email", "Name", "Total plays", "Total finishes", "Best times", "Signed up", "Unsubscribed"], people.map((p) => [
+      text(p.email), text(p.name || "Hasn't played"), text(num(p.plays)), text(num(p.finishes)), text(p.best.map((b) => `${b.puzzle} ${clock(b.ms)}`).join(", ") || "None yet"), text(day(p.joined)), text(p.stopped ? day(p.stopped) : "No")
+    ]), "Nobody has signed up yet.");
+  }
   const hash = (h) => { try { window.history.replaceState(null, "", h || location.pathname + location.search); } catch (e) { /* not allowed in a preview */ } };
   function show(v) {
-    view = v; hash(v === "players" ? "#plays" : v === "workshop" ? "#workshop" : "");
+    view = v; hash(v === "players" ? "#plays" : v === "workshop" ? "#workshop" : v === "emails" ? "#emails" : "");
     if (v !== "workshop") closeDraft();
-    $("filters").hidden = $("foot").hidden = $("info-btn").hidden = v === "workshop"; info(false);
-    for (const [name, box] of [["overview", "numbers"], ["players", "everyone"], ["workshop", "workshop"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
+    $("filters").hidden = $("foot").hidden = $("info-btn").hidden = v === "workshop" || v === "emails"; info(false);
+    for (const [name, box] of [["overview", "numbers"], ["players", "everyone"], ["workshop", "workshop"], ["emails", "emails"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
     load();
   }
   $("tab-overview").addEventListener("click", () => show("overview"));
   $("tab-players").addEventListener("click", () => show("players"));
+  $("tab-emails").addEventListener("click", () => show("emails"));
   $("tab-workshop").addEventListener("click", () => { closeDraft(); show("workshop"); });
   $("pie-pick").addEventListener("change", (e) => { split = e.target.value; pie(); });
   $("chart-pick").addEventListener("change", (e) => { metric = e.target.value; render(); });
