@@ -544,7 +544,36 @@
     $("btn-rename").hidden = !(p && p.name) || renaming;
     $("name-form").hidden = !!(p && p.name) && !renaming;
     $("name-submit").textContent = renaming ? "Save name" : "Add my name";
+    renderMail();
   }
+
+  /* ---------- emails about new unpuzzles ----------
+     One box in four places. After a finish it takes the name box's spot, so there's never more than one box at a time;
+     someone who skips adding a name gets it under the board instead. Once they've joined, nobody asks again in this browser. */
+  const joined = () => readJSON("uw.mail") === true;
+  let mailSkipped = false; // left the pop-up without a name, so they haven't been asked about this finish yet
+  function renderMail() {
+    const p = finished && finished.placed, on = joined();
+    $("win-mail").hidden = on || !(p && p.name) || !$("name-form").hidden;
+    $("board-mail").hidden = on || $("admire-bar").hidden || !mailSkipped;
+    $("past-mail").hidden = on;
+    $("mail-open").hidden = on || !$("home-mail").hidden;
+    if (on) $("home-mail").hidden = true;
+  }
+  async function submitMail(e) {
+    e.preventDefault();
+    const form = e.currentTarget, input = form.querySelector("input"), btn = form.querySelector("button"), err = form.querySelector(".mail-error"), email = input.value.trim();
+    if (btn.disabled) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(email)) { err.textContent = email ? "That email doesn't look right. Check it and try again." : "Type your email first."; input.focus(); return; }
+    err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
+    try {
+      await board.post("/subscribe", { email }); writeJSON("uw.mail", true);
+      const done = document.createElement("p"); done.className = "mail-done"; done.setAttribute("role", "status"); done.textContent = "You're in! We'll email you when the next unpuzzle comes out.";
+      form.replaceChildren(done);
+    } catch (x) { err.textContent = x.shown ? x.message : "We couldn't save your email. Check your connection and try again."; btn.disabled = false; btn.textContent = "Sign me up"; }
+  }
+  document.querySelectorAll("[data-mail]").forEach((f) => f.addEventListener("submit", submitMail));
+  $("mail-open").addEventListener("click", () => { $("home-mail").hidden = false; renderMail(); $("home-mail-input").focus(); });
 
   // Each puzzle's average, for the Average row above the board. Fetched when a puzzle opens, at most every few minutes.
   const averages = {}; // id -> { average, at }
@@ -599,6 +628,7 @@
     $("admire-text").textContent = `Unpuzzled in ${fmt(finished.ms)}`;
     $("admire-add").textContent = finished.placed && finished.placed.name ? "See your result" : "Add my name";
     $("admire-bar").hidden = false;
+    mailSkipped = !(finished.placed && finished.placed.name); renderMail();
     $("admire-add").focus({ preventScroll: true });
   }
   // Share my result: a short brag with the puzzle, time and moves, and a link straight to that puzzle.

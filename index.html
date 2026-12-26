@@ -68,6 +68,15 @@
       <a class="pill" href="#leaderboard">Leaderboard</a>
       <a class="pill pill-solid" id="home-play" href="#play">Play</a>
     </div>
+    <button class="mail-open" id="mail-open" type="button">Email me when there's a new unpuzzle</button>
+    <form class="mail" id="home-mail" data-mail novalidate hidden>
+      <label class="mail-ask" for="home-mail-input">We'll email you when the next unpuzzle comes out.</label>
+      <div class="name-row">
+        <input id="home-mail-input" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Your email" aria-describedby="home-mail-error">
+        <button type="submit">Sign me up</button>
+      </div>
+      <p class="mail-error" id="home-mail-error" role="alert"></p>
+    </form>
     <p class="home-credit">Created by Jake Comito</p>
   </div>
 </main>
@@ -78,6 +87,14 @@
     <a class="scores-back" href="#home">Back to home</a>
     <h1 class="scores-title">All unpuzzles</h1>
     <ul class="past-list" id="past-list"></ul>
+    <form class="mail" id="past-mail" data-mail novalidate>
+      <label class="mail-ask" for="past-mail-input">Want an email when the next unpuzzle comes out?</label>
+      <div class="name-row">
+        <input id="past-mail-input" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Your email" aria-describedby="past-mail-error">
+        <button type="submit">Sign me up</button>
+      </div>
+      <p class="mail-error" id="past-mail-error" role="alert"></p>
+    </form>
   </div>
 </main>
 
@@ -170,6 +187,15 @@
       </div>
       <p class="toast" id="toast" aria-live="polite"></p>
     </section>
+
+    <form class="mail" id="board-mail" data-mail novalidate hidden>
+      <label class="mail-ask" for="board-mail-input">Want an email when the next unpuzzle comes out?</label>
+      <div class="name-row">
+        <input id="board-mail-input" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Your email" aria-describedby="board-mail-error">
+        <button type="submit">Sign me up</button>
+      </div>
+      <p class="mail-error" id="board-mail-error" role="alert"></p>
+    </form>
 
   </main>
 
@@ -283,6 +309,14 @@
         <button id="name-submit" type="submit">Add my name</button>
       </div>
       <p class="name-error" id="name-error" role="alert"></p>
+    </form>
+    <form class="mail" id="win-mail" data-mail novalidate hidden>
+      <label class="mail-ask" for="win-mail-input">Want an email when the next unpuzzle comes out?</label>
+      <div class="name-row">
+        <input id="win-mail-input" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Your email" aria-describedby="win-mail-error">
+        <button type="submit">Sign me up</button>
+      </div>
+      <p class="mail-error" id="win-mail-error" role="alert"></p>
     </form>
     <button class="win-share" id="btn-share" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
