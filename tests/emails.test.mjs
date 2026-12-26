@@ -42,13 +42,14 @@ test("the list connects each email to its plays, finishes and best times", async
   const s = site(), ev = s.db.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source) VALUES (?, '2026-12-26', ?, ?, 'phone', 'coffee', '')"), win = s.db.prepare("INSERT INTO wins (puzzle, player, name, ms, moves, at) VALUES ('coffee', ?, ?, ?, 400, 1)");
   s.db.exec(`INSERT INTO players (number, player) VALUES (1, '${id(1)}'), (2, '${id(2)}'), (3, '${id(3)}')`);
   [[1, "start", 1], [2, "progress", 1], [3, "start", 1], [4, "finish", 1], [5, "progress", 2], [6, "start", 3]].forEach(([at, kind, p]) => ev.run(at, kind, id(p))); // browser 2's start got lost
+  s.db.exec("UPDATE events SET ms = at * 60000");
   win.run(id(1), "No name 1", 900000); win.run(id(1), "No name 1", 700000); win.run(id(2), "Kyle", 800000);
   await s.post("/subscribe", { player: id(1), email: "kyle@example.com" }); await s.post("/subscribe", { player: id(2), email: "kyle@example.com" });
   await s.post("/subscribe", { player: id(3), email: "new@example.com" }); await s.post("/subscribe", { player: id(4), email: "visitor@example.com" });
   const by = Object.fromEntries((await s.list()).map(({ joined, stopped, email, ...p }) => [email, p]));
-  assert.deepEqual(by["kyle@example.com"], { name: "Kyle", plays: 3, finishes: 3, best: [{ puzzle: "Coffee", ms: 700000 }] });
-  assert.deepEqual(by["new@example.com"], { name: "No name 3", plays: 1, finishes: 0, best: [] });
-  assert.deepEqual(by["visitor@example.com"], { name: null, plays: 0, finishes: 0, best: [] });
+  assert.deepEqual(by["kyle@example.com"], { name: "Kyle", plays: 3, finishes: 3, time: 900000, best: [{ puzzle: "Coffee", ms: 700000 }] });
+  assert.deepEqual(by["new@example.com"], { name: "No name 3", plays: 1, finishes: 0, time: 360000, best: [] });
+  assert.deepEqual(by["visitor@example.com"], { name: null, plays: 0, finishes: 0, time: 0, best: [] });
   assert.ok(!JSON.stringify(await (await s.raw("/scores?puzzle=coffee")).json()).includes("@")); // never on the leaderboard
 });
 

@@ -29,27 +29,26 @@ function site(t, key = "re_test") {
 }
 const M = { id: "off", subject: "New unpuzzle: Time Off", message: "Hey!\n\n<b>Play</b> & relax.", address: "PO Box 1, Jersey City, NJ" };
 
-test("only the signed-in admin can see, test or send", async (t) => {
+test("only the signed-in admin can see, write or send", async (t) => {
   const s = site(t); s.join(2);
   assert.equal((await s.call("/mail")).status, 401);
-  for (const action of ["preview", "save", "test", "send"]) assert.equal((await s.call("/mail", { method: "POST", body: JSON.stringify({ ...M, action, to: "a@example.com" }) })).status, 401);
+  for (const action of ["preview", "save", "send"]) assert.equal((await s.call("/mail", { method: "POST", body: JSON.stringify({ ...M, action, to: "a@example.com" }) })).status, 401);
   assert.equal(s.resend.calls.length, 0);
 });
 
-test("a test goes only to the addresses typed in, even for a draft", async (t) => {
+test("a draft can be written and previewed, but not sent", async (t) => {
   const s = site(t); s.join(5);
-  const r = await s.mail({ ...M, id: "nye", action: "test", to: "Jake@example.com, tara@example.com" });
-  assert.deepEqual(r, { status: 200, body: { sent: 2 } }); assert.deepEqual(s.resend.inbox.map((m) => m.to), [["jake@example.com"], ["tara@example.com"]]);
-  const m = s.resend.inbox[0]; assert.equal(m.from, "Unpuzzling Words <hello@unpuzzlingwords.com>"); assert.equal(m.subject, M.subject);
-  assert.ok(m.html.includes("Time &lt;Off&gt;") && m.html.includes("&lt;b&gt;Play&lt;/b&gt; &amp; relax.") && !m.html.includes("<b>Play")); assert.ok(m.html.includes("PO Box 1") && m.html.includes('href="https://unpuzzlingwords.com/"'));
-  for (const to of ["", "nope", "a@example.com b@example.com c@example.com d@example.com"]) assert.equal((await s.mail({ ...M, action: "test", to })).status, 422, to);
-  assert.equal(s.resend.inbox.length, 2); const g = (await s.mail()).body; assert.equal(g.people, 5); assert.equal(g.puzzles.find((p) => p.id === "nye").sent, 0); assert.equal(g.puzzles.find((p) => p.id === "nye").message, M.message);
+  assert.equal((await s.mail({ ...M, id: "nye", action: "save" })).status, 200);
+  const { html } = (await s.mail({ ...M, id: "nye", action: "preview" })).body;
+  assert.ok(html.includes("Time &lt;Off&gt;") && html.includes("&lt;b&gt;Play&lt;/b&gt; &amp; relax.") && !html.includes("<b>Play")); assert.ok(html.includes("PO Box 1") && html.includes('href="https://unpuzzlingwords.com/"'));
+  for (const action of ["send", "test", "x"]) assert.ok((await s.mail({ ...M, id: "nye", action, to: "a@example.com" })).status >= 400);
+  assert.equal(s.resend.calls.length, 0); assert.equal((await s.mail()).body.puzzles.find((p) => p.id === "nye").message, M.message);
 });
 
 test("sending reaches everyone on the list once, each with their own unsubscribe link", async (t) => {
   const s = site(t); s.join(60); s.db.exec("UPDATE subscribers SET stopped = 5 WHERE email = 'p3@example.com'");
   assert.equal((await s.mail({ ...M, id: "nye", action: "send" })).status, 422); assert.equal((await s.mail({ ...M, address: " ", action: "send" })).status, 422); assert.equal(s.resend.inbox.length, 0);
-  assert.deepEqual((await s.mail({ ...M, action: "send" })).body, { sent: 59 });
+  assert.deepEqual((await s.mail({ ...M, action: "send" })).body, { sent: 59 }); assert.equal(s.resend.inbox[0].from, "Unpuzzling Words <hello@unpuzzlingwords.com>"); assert.equal(s.resend.inbox[0].subject, M.subject);
   const to = s.resend.inbox.map((m) => m.to[0]); assert.equal(new Set(to).size, 59); assert.ok(!to.includes("p3@example.com")); assert.ok(s.resend.inbox.every((m) => m.to.length === 1));
   for (const m of s.resend.inbox) { const link = `https://x/unsubscribe?t=${m.to[0].match(/\d+/)[0].padStart(48, "0")}`; assert.ok(m.html.includes(link) && m.text.includes(link)); assert.equal(m.headers["List-Unsubscribe"], `<${link}>`); assert.ok(m.html.includes("#play-time-off")); }
   s.join(1, 100, Date.now() + 1e6); // joined after it went out
@@ -68,8 +67,8 @@ test("if Resend stops partway, trying again picks up where it left off and nobod
 });
 
 test("clear messages when Resend isn't connected or says no", async (t) => {
-  const off = site(t, null); assert.equal((await off.mail()).body.connected, false); assert.match((await off.mail({ ...M, action: "test", to: "a@example.com" })).body.error, /isn't connected/);
+  const off = site(t, null); off.join(1); assert.equal((await off.mail()).body.connected, false); assert.match((await off.mail({ ...M, action: "send" })).body.error, /isn't connected/);
   const s = site(t); s.join(1); s.resend.fail = () => [401, { name: "validation_error", message: "API key is invalid" }];
-  const r = await s.mail({ ...M, action: "test", to: "a@example.com" }); assert.equal(r.status, 502); assert.match(r.body.error, /didn't accept the key/); assert.ok(!JSON.stringify(r).includes("re_test"));
+  const r = await s.mail({ ...M, action: "send" }); assert.equal(r.status, 502); assert.match(r.body.error, /didn't accept the key/); assert.ok(!JSON.stringify(r).includes("re_test"));
   assert.equal((await s.mail()).body.puzzles[0].sent, 0); assert.ok(!JSON.stringify((await s.mail()).body).includes("re_test"));
 });

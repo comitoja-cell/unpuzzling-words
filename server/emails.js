@@ -3,7 +3,7 @@
    POST /subscribe { player, email }  -> 200 { ok: true }     always the same answer, so nobody can use it to check who's on the list
    GET  /unsubscribe?t=<token>        -> a page with one button (mail apps open links by themselves, so opening it changes nothing)
    POST /unsubscribe?t=<token>        -> takes them off
-   GET  /subscribers  (signed in)     -> 200 { people: [{ email, name, plays, finishes, best: [{ puzzle, ms }], joined, stopped }] }
+   GET  /subscribers  (signed in)     -> 200 { people: [{ email, name, plays, finishes, time, best: [{ puzzle, ms }], joined, stopped }] }
 
    An email belongs to one or more browsers (subscriber_players), which is how it's connected to plays and finishes.
    Emails are only ever sent to the signed-in admin page. */
@@ -26,20 +26,21 @@ async function subscribe(env, player, email, now) {
 }
 
 async function people(env, puzzles) {
-  const [list, plays, wins, names] = (await env.DB.batch([
+  const [list, plays, wins, names, times] = (await env.DB.batch([
     env.DB.prepare("SELECT email, joined, stopped FROM subscribers ORDER BY joined DESC, email"),
     // A play is a start; a game whose start never reached us still counts as one, as on the other tabs.
     env.DB.prepare(`SELECT email, COUNT(*) AS n FROM (SELECT DISTINCT p.email, p.player, p.puzzle, p.game FROM (SELECT s.email, e.player, e.puzzle, SUM(e.kind = 'start') OVER (PARTITION BY e.player, e.puzzle ORDER BY e.at, e.rowid) AS game
       FROM events e JOIN subscriber_players s ON s.player = e.player WHERE e.kind IN ('start', 'progress', 'finish')) p) GROUP BY email`),
     env.DB.prepare("SELECT s.email, w.puzzle, COUNT(*) AS n, MIN(w.ms) AS ms FROM wins w JOIN subscriber_players s ON s.player = w.player GROUP BY s.email, w.puzzle"),
-    env.DB.prepare("SELECT s.email, COALESCE((SELECT name FROM wins WHERE player = s.player ORDER BY id DESC LIMIT 1), 'No name ' || p.number) AS name FROM subscriber_players s LEFT JOIN players p ON p.player = s.player ORDER BY p.number")
+    env.DB.prepare("SELECT s.email, COALESCE((SELECT name FROM wins WHERE player = s.player ORDER BY id DESC LIMIT 1), 'No name ' || p.number) AS name FROM subscriber_players s LEFT JOIN players p ON p.player = s.player ORDER BY p.number"),
+    env.DB.prepare("SELECT s.email, SUM(e.ms) AS ms FROM events e JOIN subscriber_players s ON s.player = e.player GROUP BY s.email")
   ])).map((r) => r.results);
   const at = (id) => puzzles.findIndex((t) => t.id === id);
   return list.map((s) => {
     const won = wins.filter((w) => w.email === s.email).sort((a, b) => at(a.puzzle) - at(b.puzzle)), called = names.filter((n) => n.email === s.email && n.name).map((n) => n.name);
     return {
       ...s, name: called.find((n) => !/^No name \d+$/.test(n)) || called[0] || null, // a real name wins over a number
-      plays: plays.find((p) => p.email === s.email)?.n || 0, finishes: won.reduce((n, w) => n + w.n, 0),
+      plays: plays.find((p) => p.email === s.email)?.n || 0, finishes: won.reduce((n, w) => n + w.n, 0), time: times.find((t) => t.email === s.email)?.ms || 0,
       best: won.map((w) => ({ puzzle: puzzles[at(w.puzzle)]?.name || w.puzzle, ms: w.ms }))
     };
   });
@@ -64,7 +65,6 @@ export async function emails({ req, url, env, reply, read, overLimit, signedIn, 
     return reply({ ok: true });
   }
   const token = url.searchParams.get("t") || "";
-  if (token === "test") return page("This was a test", `<p>In a real email, this link unsubscribes you.</p>${HOME}`);
   const who = /^[0-9a-f]{48}$/.test(token) && await env.DB.prepare("SELECT stopped FROM subscribers WHERE token = ?1").bind(token).first();
   if (!who) return page("That link didn't work", "<p>Email hello@unpuzzlingwords.com and we'll take you off the list.</p>", 404);
   if (post) await env.DB.prepare("UPDATE subscribers SET stopped = ?2 WHERE token = ?1 AND stopped IS NULL").bind(token, now).run();

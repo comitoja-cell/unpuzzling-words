@@ -4,12 +4,9 @@
    POST /mail { action, id, subject, message, address }
         action "save"     keeps the draft            -> { ok }
         action "preview"  what the email looks like  -> { html }
-        action "test", to -> sends it to 1 to 3 addresses typed in, and nobody else
         action "send"     -> sends it to everyone on the list. Only for a released unpuzzle, and nobody gets the same one twice.
 
    Needs the secret RESEND_API_KEY. mailings holds the drafts, mailed who has been sent what. */
-
-import { readEmail } from "./emails.js";
 
 const FROM = "Unpuzzling Words <hello@unpuzzlingwords.com>", SITE = "https://unpuzzlingwords.com/", API = "https://api.resend.com/emails/batch", CHUNK = 25;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -71,14 +68,6 @@ export async function mail({ req, body, env, origin, now = Date.now() }) {
   if (!m.message) return fail("Write a message first.");
   const one = (to, stop) => ({ from: FROM, to: [to], subject: m.subject, ...compose(p, m, stop), headers: { "List-Unsubscribe": `<${stop}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } });
 
-  if (body.action === "test") {
-    const to = String(body.to || "").split(/[\s,;]+/).filter(Boolean).map(readEmail);
-    if (!to.length || to.includes(null)) return fail("Check the test email address.");
-    if (to.length > 3) return fail("Send a test to 3 people at most.");
-    await keep();
-    const why = await deliver(env, [...new Set(to)].map((x) => one(x, `${origin}/unsubscribe?t=test`)));
-    return why ? fail(why, 502) : { status: 200, body: { sent: new Set(to).size } };
-  }
   if (body.action !== "send") return fail("Bad request", 400);
   if (!p.released) return fail("Release this unpuzzle first, so people can play it.");
   if (!m.address) return fail("Add a mailing address first. The law requires one in emails like this.");
