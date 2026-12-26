@@ -162,6 +162,11 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 .letters button { position: relative; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: var(--card); color: var(--dim); font: 700 15px/1 Cinzel, Georgia, serif; cursor: pointer; } .letters button:hover { background: #4c2612; color: var(--text); }
 .letters button[aria-pressed="true"] { background: var(--gold); color: var(--brown); } .letters small { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; min-width: 17px; height: 17px; border-radius: 9px; background: var(--text); color: var(--brown); font: 600 12px/1 "EB Garamond", Georgia, serif; }
 #w-won { display: flex; gap: 8px; margin-top: 8px; color: var(--dim); } #w-won[hidden] { display: none; } #w-won svg { flex: none; width: 13px; height: 13px; margin-top: 5px; fill: none; stroke: #6cbf70; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mailer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; margin-top: 10px; } .mailer iframe { width: 100%; height: 100%; min-height: 620px; border: 0; border-radius: 12px; background: #f1efec; }
+.fields { display: flex; flex-direction: column; align-items: stretch; } .fields label { margin: 14px 0 5px; color: var(--dim); font-size: 17px; } .fields label:first-child { margin-top: 0; }
+.fields input, .fields textarea { width: 100%; min-width: 0; min-height: 44px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--brown); color: var(--text); font: inherit; font-size: 18px; line-height: 1.4; resize: vertical; } .fields ::placeholder { color: var(--dim); opacity: 0.7; }
+.m-test { display: flex; gap: 8px; } .m-test .pill { flex: none; } #m-note { margin-top: 12px; } #m-note:empty, #m-error:empty { display: none; } #m-error { margin-top: 12px; } #m-send { align-self: flex-start; margin-top: 16px; }
+@media (max-width: 900px) { .mailer { grid-template-columns: minmax(0, 1fr); } }
 .slots { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
 .slots button { display: flex; align-items: center; gap: 9px; min-height: 40px; margin-bottom: -1px; padding: 0 0 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); cursor: pointer; } .slots button[aria-pressed="true"] { border-color: var(--gold); color: var(--text); }
 .slots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.35); } .slots b { font-weight: 600; }
@@ -285,9 +290,26 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <button class="pill more" id="all-more" type="button" hidden>Show more</button>
       </div>
     </div>
+    <dialog id="w-ask"><h2 id="w-ask-title"></h2><p id="w-ask-text"></p><p class="error" id="w-ask-error" role="alert"></p><div class="ask-row"><button class="link" id="w-ask-no" type="button"></button><button class="pill" id="w-ask-yes" type="button"></button></div></dialog>
     <div id="emails" role="tabpanel" aria-labelledby="tab-emails" hidden>
       <div class="card">
-        <div class="head"><h2>Emails</h2><button class="link" id="copy-emails" type="button" hidden>Copy all emails</button></div>
+        <div class="head"><h2>Send an email</h2><span class="dim" id="m-saved" role="status"></span></div>
+        <div class="mailer">
+          <div class="fields">
+            <label for="m-puzzle">Unpuzzle</label><select class="pick" id="m-puzzle"></select>
+            <label for="m-subject">Subject</label><input id="m-subject" type="text" maxlength="150" autocomplete="off">
+            <label for="m-message">Message</label><textarea id="m-message" rows="9" maxlength="5000"></textarea>
+            <label for="m-address">Mailing address, shown at the bottom</label><input id="m-address" type="text" maxlength="200" autocomplete="off" placeholder="PO Box or registered mailbox">
+            <label for="m-to">Send a test to</label>
+            <div class="m-test"><input id="m-to" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Up to 3 emails"><button class="pill line" id="m-test" type="button">Send test</button></div>
+            <p id="m-note" role="status"></p><p class="error" id="m-error" role="alert"></p>
+            <button class="pill" id="m-send" type="button"></button>
+          </div>
+          <iframe id="m-preview" title="What the email looks like" sandbox=""></iframe>
+        </div>
+      </div>
+      <div class="card">
+        <div class="head"><h2>Everyone on the list</h2><button class="link" id="copy-emails" type="button" hidden>Copy all emails</button></div>
         <p id="emails-note" role="status"></p>
         <div class="scroll"><table class="plays" id="t-emails"></table></div>
       </div>
@@ -347,7 +369,6 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         </div>
       </div>
       <div class="play" id="w-play" role="dialog" aria-modal="true" aria-label="Test play" hidden><div class="play-bar"><span id="w-play-note"></span><button class="pill" id="w-play-close" type="button">Done</button></div></div>
-      <dialog id="w-ask"><h2 id="w-ask-title"></h2><p id="w-ask-text"></p><p class="error" id="w-ask-error" role="alert"></p><div class="ask-row"><button class="link" id="w-ask-no" type="button"></button><button class="pill" id="w-ask-yes" type="button"></button></div></dialog>
     </div>
     <div class="foot" id="foot">
       <label><input type="checkbox" id="nocount"> Don't count this browser</label>
@@ -431,7 +452,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       if (mine !== call) return;
       $("gate").hidden = true; $("page").hidden = false; $("page-error").hidden = true;
       if (all) { everyone = skip ? { ...d, players: everyone.players.concat(d.players) } : d; renderEveryone(); }
-      else if (mail) renderEmails(d.people);
+      else if (mail) { renderEmails(d.people); await openMailer(); }
       else { data = d; render(); }
       loadedAt = Date.now();
     } catch (err) {
@@ -480,6 +501,51 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       text(p.email), text(p.name || "Hasn't played"), text(num(p.plays)), text(num(p.finishes)), text(p.best.map((b) => `${b.puzzle} ${clock(b.ms)}`).join(", ") || "None yet"), text(day(p.joined)), text(p.stopped ? day(p.stopped) : "No")
     ]), "Nobody has signed up yet.");
   }
+  /* ---------- sending ---------- */
+  // Everything typed is saved as it's typed. A test goes only to the addresses in its box; Send goes to the whole list, after a yes.
+  let mailer = null, looks = 0, picked = null;
+  const folks = (n) => (n === 1 ? "1 person" : `${num(n)} people`);
+  const post = (more) => ask("/mail", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ id: picked, subject: $("m-subject").value, message: $("m-message").value, address: $("m-address").value, ...more }) });
+  const chosen = () => mailer.puzzles.find((p) => p.id === picked);
+  async function openMailer() {
+    mailer = await ask("/mail", { headers: { authorization: "Bearer " + token } });
+    const list = mailer.puzzles;
+    if (!list.some((p) => p.id === picked)) { picked = (list.find((p) => !p.released) || list[0]).id; const next = list.filter((p) => p.released && !p.sent).sort((a, b) => b.released - a.released)[0]; if (next && Date.now() - next.released < 3 * 864e5) picked = next.id; }
+    $("m-puzzle").replaceChildren(...list.map((p) => el("option", { value: p.id, textContent: `${p.name}${p.released ? "" : " (draft)"}` }))); $("m-puzzle").value = picked;
+    $("m-to").value ||= store.get("uw.testTo") || ""; fillMailer();
+  }
+  function fillMailer() {
+    const p = chosen();
+    $("m-subject").value = p.subject || `New unpuzzle: ${p.name}`; $("m-message").value = p.message || `Hey, it's Jake!\n\nThere's a new unpuzzle, and it's called ${p.name}. See how fast you can unpuzzle it.\n\nHave fun!\nJake`; $("m-address").value = mailer.address;
+    $("m-saved").textContent = ""; $("m-error").textContent = $("m-note").textContent = ""; mailState(); look();
+  }
+  function mailState() {
+    const p = chosen(), done = p.sent && !p.left;
+    $("m-send").disabled = done || !p.released || !p.left || !mailer.connected;
+    $("m-send").textContent = done ? `Sent to ${folks(p.sent)}` : p.sent ? `Send to the other ${folks(p.left)}` : p.left ? `Send to ${folks(p.left)}` : "Nobody has signed up yet";
+    $("m-test").disabled = !mailer.connected;
+    if (!mailer.connected) $("m-note").textContent = "Resend isn't connected yet. Add RESEND_API_KEY in Cloudflare, then refresh.";
+    else if (!$("m-note").textContent) $("m-note").textContent = done ? `Sent ${new Date(p.at).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.` : !p.released ? "You can test this now. Release the unpuzzle before you send it to everyone." : "";
+  }
+  const look = async () => { const n = ++looks; try { const { html } = await post({ action: "preview" }); if (n === looks) $("m-preview").srcdoc = html; } catch (e) { /* the next change tries again */ } };
+  let typing = 0;
+  for (const id of ["m-subject", "m-message", "m-address"]) $(id).addEventListener("input", () => {
+    const p = chosen(); p.subject = $("m-subject").value; p.message = $("m-message").value; mailer.address = $("m-address").value; $("m-saved").textContent = "Saving…"; $("m-error").textContent = "";
+    clearTimeout(typing); typing = setTimeout(async () => { look(); try { await post({ action: "save" }); $("m-saved").textContent = "Saved"; } catch (e) { $("m-saved").textContent = "Not saved"; } }, 500);
+  });
+  $("m-puzzle").addEventListener("change", async (e) => { if ($("m-saved").textContent === "Saving…") { clearTimeout(typing); await post({ action: "save" }).catch(() => {}); } picked = e.target.value; fillMailer(); });
+  $("m-test").addEventListener("click", async () => {
+    $("m-error").textContent = ""; $("m-note").textContent = ""; $("m-test").disabled = true; $("m-test").textContent = "Sending…";
+    try { const { sent } = await post({ action: "test", to: $("m-to").value }); store.set("uw.testTo", $("m-to").value.trim()); $("m-note").textContent = `Test sent to ${folks(sent)}. Check your inbox, and spam too.`; }
+    catch (e) { $("m-error").textContent = e.message; } finally { $("m-test").textContent = "Send test"; $("m-test").disabled = false; }
+  });
+  $("m-send").addEventListener("click", () => {
+    const p = chosen(), who = folks(p.left); $("m-error").textContent = "";
+    if (!$("m-address").value.trim()) { $("m-error").textContent = "Add a mailing address first. The law requires one in emails like this."; $("m-address").focus(); return; }
+    confirmBox(`Email ${who}?`, `Everyone on your list gets "${$("m-subject").value.trim()}" from hello@unpuzzlingwords.com. You can't take it back.${p.left > 100 ? " Resend's free plan sends 100 emails a day, so the rest will have to wait until tomorrow." : ""}`, "Send it", "Not yet", async () => {
+      const r = await post({ action: "send" }); await openMailer(); $("m-note").textContent = `Sent to ${folks(r.sent)}.`; if (r.stopped) $("m-error").textContent = r.stopped; mailState();
+    });
+  });
   const hash = (h) => { try { window.history.replaceState(null, "", h || location.pathname + location.search); } catch (e) { /* not allowed in a preview */ } };
   function show(v) {
     view = v; hash(v === "players" ? "#plays" : v === "workshop" ? "#workshop" : v === "emails" ? "#emails" : "");
@@ -739,7 +805,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   $("w-ask-no").addEventListener("click", () => $("w-ask").close());
   $("w-ask-yes").addEventListener("click", async () => {
     $("w-ask-yes").disabled = true;
-    try { await onYes(); $("w-ask").close(); closeDraft(); shelf(); } catch (err) { $("w-ask-error").textContent = err.message; } finally { $("w-ask-yes").disabled = false; }
+    try { await onYes(); $("w-ask").close(); if (view === "workshop") { closeDraft(); shelf(); } } catch (err) { $("w-ask-error").textContent = err.message; } finally { $("w-ask-yes").disabled = false; }
   });
   $("w-release").addEventListener("click", () => {
     const p = draft, n = puzzles.filter((x) => x.released).length + 1, warning = advice(p.words, B.sharedLetters(p.words, p.board.start).length);

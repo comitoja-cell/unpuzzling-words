@@ -64,6 +64,7 @@ export async function emails({ req, url, env, reply, read, overLimit, signedIn, 
     return reply({ ok: true });
   }
   const token = url.searchParams.get("t") || "";
+  if (token === "test") return page("This was a test", `<p>In a real email, this link unsubscribes you.</p>${HOME}`);
   const who = /^[0-9a-f]{48}$/.test(token) && await env.DB.prepare("SELECT stopped FROM subscribers WHERE token = ?1").bind(token).first();
   if (!who) return page("That link didn't work", "<p>Email hello@unpuzzlingwords.com and we'll take you off the list.</p>", 404);
   if (post) await env.DB.prepare("UPDATE subscribers SET stopped = ?2 WHERE token = ?1 AND stopped IS NULL").bind(token, now).run();

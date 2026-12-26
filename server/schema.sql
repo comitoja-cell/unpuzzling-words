@@ -88,3 +88,20 @@ CREATE TABLE IF NOT EXISTS subscriber_players (
   player TEXT PRIMARY KEY,
   email  TEXT NOT NULL
 );
+
+-- The email about each unpuzzle, as written in the admin page.
+CREATE TABLE IF NOT EXISTS mailings (
+  puzzle  TEXT    PRIMARY KEY, -- puzzles.id, or "coffee"
+  subject TEXT    NOT NULL,
+  message TEXT    NOT NULL,
+  address TEXT    NOT NULL,    -- the postal address at the bottom
+  updated INTEGER NOT NULL,
+  started INTEGER              -- when it was sent to the list; people who joined later aren't sent it
+);
+-- Who has been sent which one, so nobody gets it twice.
+CREATE TABLE IF NOT EXISTS mailed (
+  puzzle TEXT    NOT NULL,
+  email  TEXT    NOT NULL,
+  at     INTEGER NOT NULL,
+  PRIMARY KEY (puzzle, email)
+);
