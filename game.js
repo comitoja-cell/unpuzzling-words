@@ -568,9 +568,9 @@
     err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
     try {
       await board.post("/subscribe", { email }); writeJSON("uw.mail", true);
-      const done = document.createElement("p"); done.className = "mail-done"; done.setAttribute("role", "status"); done.textContent = "You're in! We'll email you when the next unpuzzle comes out.";
+      const done = document.createElement("p"); done.className = "mail-done"; done.setAttribute("role", "status"); done.textContent = "You're in! We'll email you when new unpuzzles come out.";
       form.replaceChildren(done);
-    } catch (x) { err.textContent = x.shown ? x.message : "We couldn't save your email. Check your connection and try again."; btn.disabled = false; btn.textContent = "Sign me up"; }
+    } catch (x) { err.textContent = x.shown ? x.message : "We couldn't save your email. Check your connection and try again."; btn.disabled = false; btn.textContent = "Sign up"; }
   }
   document.querySelectorAll("[data-mail]").forEach((f) => f.addEventListener("submit", submitMail));
   $("mail-open").addEventListener("click", () => { $("home-mail").hidden = false; renderMail(); $("home-mail-input").focus(); });
