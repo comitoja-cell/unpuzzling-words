@@ -24,7 +24,7 @@ import "../themes.js"; // the same puzzles the game uses (sets globalThis.UW_THE
 import { ID_RE, checkSubmission, checkFinish, checkName } from "./rules.js";
 import { board, finish, rename } from "./leaderboard.js";
 import { emails } from "./emails.js";
-import { clicked, mail } from "./mail.js";
+import { clicked, mail, welcome } from "./mail.js";
 import { addEvent, login, signedIn, stats } from "./stats.js";
 import { preview } from "./preview.js";
 import { released, script, workshop } from "./workshop.js";
@@ -107,13 +107,13 @@ async function setName(req, env, origin) {
 export default {
   // Finish what was asked even if the visitor leaves first: closing the page would otherwise cancel the write.
   fetch(req, env, ctx) {
-    const done = handle(req, env);
+    const done = handle(req, env, ctx);
     ctx?.waitUntil(done);
     return done;
   }
 };
 
-async function handle(req, env) {
+async function handle(req, env, ctx) {
   const origin = req.headers.get("origin") || "", url = new URL(req.url);
   if (req.method === "OPTIONS") return reply(origin, null, 204);
   if (url.pathname === "/finishes") {
@@ -135,7 +135,8 @@ async function handle(req, env) {
   if (url.pathname === "/og.png" && ["GET", "HEAD"].includes(req.method)) return preview(req.method, async () => (await released(env)).at(-1)); // the picture in link previews
   if (["/subscribe", "/unsubscribe", "/subscribers"].includes(url.pathname)) {
     try {
-      return await emails({ req, url, env, reply: (body, status) => reply(origin, body, status), read: () => readBody(req, origin), overLimit: (kind, limit) => overLimit(env, req, kind, limit), signedIn: () => signedIn(req, env), puzzles: () => released(env) });
+      return await emails({ req, url, env, reply: (body, status) => reply(origin, body, status), read: () => readBody(req, origin), overLimit: (kind, limit) => overLimit(env, req, kind, limit), signedIn: () => signedIn(req, env), puzzles: () => released(env),
+        welcome: async (email, token) => { const sending = welcome(email, token, env, (await released(env)).at(-1), url.origin); if (ctx) ctx.waitUntil(sending); else await sending; } });
     } catch (e) { console.error(e); return reply(origin, { error: "Something went wrong. Try again." }, 500); }
   }
   if (url.pathname === "/click" && req.method === "POST") {

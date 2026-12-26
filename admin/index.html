@@ -515,21 +515,21 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   async function openMailer() {
     mailer = await ask("/mail", { headers: { authorization: "Bearer " + token } });
     const list = mailer.puzzles;
-    if (!list.some((p) => p.id === picked)) { picked = (list.find((p) => !p.released) || list[0]).id; const next = list.filter((p) => p.released && !p.sent).sort((a, b) => b.released - a.released)[0]; if (next && Date.now() - next.released < 3 * 864e5) picked = next.id; }
-    $("m-puzzle").replaceChildren(...list.map((p) => el("option", { value: p.id, textContent: `${p.name}${p.released ? "" : " (draft)"}` }))); $("m-puzzle").value = picked;
+    if (!list.some((p) => p.id === picked)) { picked = (list.find((p) => !p.released && !p.welcome) || list[0]).id; const next = list.filter((p) => p.released && !p.sent).sort((a, b) => b.released - a.released)[0]; if (next && Date.now() - next.released < 3 * 864e5) picked = next.id; }
+    $("m-puzzle").replaceChildren(...list.map((p) => el("option", { value: p.id, textContent: `${p.name}${p.released || p.welcome ? "" : " (draft)"}` }))); $("m-puzzle").value = picked;
     fillMailer(); renderPast();
   }
   function fillMailer() {
     const p = chosen();
     $("m-subject").value = p.subject || `New unpuzzle: ${p.name}`; $("m-message").value = p.message || `Hey, it's Jake!\n\nThere's a new unpuzzle, and it's called ${p.name}. See how fast you can unpuzzle it.\n\nHave fun!\nJake`; $("m-address").value = mailer.address;
-    $("m-saved").textContent = ""; $("m-error").textContent = $("m-note").textContent = ""; mailState(); look();
+    $("m-saved").textContent = p.changed ? "Not saved yet" : ""; $("m-error").textContent = $("m-note").textContent = ""; mailState(); look();
   }
   // How each email did. A click is a visit from the Play now button in someone's own copy.
   function renderPast() {
     const past = mailer.puzzles.filter((p) => p.sent).sort((a, b) => b.at - a.at); $("past-emails").hidden = !past.length; if (!past.length) return;
     table("t-past", ["Email", "Sent", "Sent to", "Unique clicks", "Total clicks", "Click rate"], past.map((p) => {
       const on = p.to.filter((x) => x.tracked), hit = on.filter((x) => x.clicks);
-      return [p.subject, when(p.at), num(p.sent), ...(on.length ? [num(hit.length), num(on.reduce((n, x) => n + x.clicks, 0)), `${Math.round((100 * hit.length) / on.length)}%`] : ["Not tracked", "Not tracked", "Not tracked"])].map(text);
+      return [p.subject, p.welcome ? "When people sign up" : when(p.at), num(p.sent), ...(on.length ? [num(hit.length), num(on.reduce((n, x) => n + x.clicks, 0)), `${Math.round((100 * hit.length) / on.length)}%`] : ["Not tracked", "Not tracked", "Not tracked"])].map(text);
     }), "");
     if (!past.some((p) => p.id === opened)) opened = past[0].id;
     $("p-puzzle").replaceChildren(...past.map((p) => el("option", { value: p.id, textContent: p.name }))); $("p-puzzle").value = opened; renderWho();
@@ -540,8 +540,11 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   }
   $("p-puzzle").addEventListener("change", (e) => { opened = e.target.value; renderWho(); });
   function mailState() {
-    const p = chosen(), done = p.sent && !p.left;
+    const p = chosen(), done = !p.welcome && p.sent && !p.left;
     for (const id of ["m-subject", "m-message", "m-address"]) $(id).readOnly = !!done; // what went out stays as it was
+    if (p.welcome) { // goes out by itself, so changes only count once they're saved
+      $("m-send").disabled = !p.changed; $("m-send").textContent = "Save changes"; $("m-note").textContent = !mailer.connected ? "Resend isn't connected yet. Add RESEND_API_KEY in Cloudflare, then refresh." : "Goes to each person by itself when they sign up."; return;
+    }
     $("m-send").disabled = done || !p.released || !p.left || !mailer.connected;
     $("m-send").textContent = done ? `Sent to ${folks(p.sent)}` : p.sent ? `Send to the other ${folks(p.left)}` : p.left ? `Send to ${folks(p.left)}` : "Nobody has signed up yet";
     if (!mailer.connected) $("m-note").textContent = "Resend isn't connected yet. Add RESEND_API_KEY in Cloudflare, then refresh.";
@@ -550,12 +553,17 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const look = async () => { const n = ++looks; try { const { html } = await post({ action: "preview" }); if (n === looks) $("m-preview").srcdoc = html; } catch (e) { /* the next change tries again */ } };
   let typing = 0;
   for (const id of ["m-subject", "m-message", "m-address"]) $(id).addEventListener("input", () => {
-    const p = chosen(); p.subject = $("m-subject").value; p.message = $("m-message").value; mailer.address = $("m-address").value; $("m-saved").textContent = "Saving…"; $("m-error").textContent = "";
-    clearTimeout(typing); typing = setTimeout(async () => { look(); try { await post({ action: "save" }); $("m-saved").textContent = "Saved"; } catch (e) { $("m-saved").textContent = "Not saved"; } }, 500);
+    const p = chosen(); p.subject = $("m-subject").value; p.message = $("m-message").value; mailer.address = $("m-address").value; $("m-error").textContent = "";
+    clearTimeout(typing); if (p.welcome) { p.changed = true; $("m-saved").textContent = "Not saved yet"; mailState(); typing = setTimeout(look, 500); return; }
+    $("m-saved").textContent = "Saving…"; typing = setTimeout(async () => { look(); try { await post({ action: "save" }); $("m-saved").textContent = "Saved"; } catch (e) { $("m-saved").textContent = "Not saved"; } }, 500);
   });
   $("m-puzzle").addEventListener("change", async (e) => { if ($("m-saved").textContent === "Saving…") { clearTimeout(typing); await post({ action: "save" }).catch(() => {}); } picked = e.target.value; fillMailer(); });
-  $("m-send").addEventListener("click", () => {
+  $("m-send").addEventListener("click", async () => {
     const p = chosen(), who = folks(p.left); $("m-error").textContent = "";
+    if (p.welcome) {
+      if (!["m-subject", "m-message", "m-address"].every((id) => $(id).value.trim())) { $("m-error").textContent = "The subject, message and mailing address can't be empty."; return; }
+      try { await post({ action: "save" }); p.changed = false; $("m-saved").textContent = "Saved"; mailState(); } catch (e) { $("m-error").textContent = e.message; } return;
+    }
     if (!$("m-address").value.trim()) { $("m-error").textContent = "Add a mailing address first. The law requires one in emails like this."; $("m-address").focus(); return; }
     confirmBox(`Email ${who}?`, `Everyone on your list gets "${$("m-subject").value.trim()}" from hello@unpuzzlingwords.com. You can't take it back.${p.left > 100 ? " Resend's free plan sends 100 emails a day, so the rest will have to wait until tomorrow." : ""}`, "Send it", "Not yet", async () => {
       const r = await post({ action: "send" }); await openMailer(); $("m-note").textContent = `Sent to ${folks(r.sent)}.`; if (r.stopped) $("m-error").textContent = r.stopped; mailState();

@@ -23,7 +23,7 @@ function site(t, key = "re_test") {
   let auth;
   const mail = async (body) => { auth ||= "Bearer " + (await call("/stats/login", { method: "POST", body: JSON.stringify({ password: "test-only" }) })).body.token; return call("/mail", { headers: { authorization: auth }, ...(body && { method: "POST", body: JSON.stringify(body) }) }); };
   const join = (n, from = 0, at = 1000) => { for (let i = from; i < from + n; i++) db.prepare("INSERT INTO subscribers (email, token, joined) VALUES (?, ?, ?)").run(`p${i}@example.com`, String(i).padStart(48, "0"), at); };
-  const body = JSON.stringify({ name: "Time <Off>", words: ["NAP"], primary: "#e2d6fb", secondary: "#10244f" });
+  const body = JSON.stringify({ name: "Time <Off>", words: ["NAP"], board: { start: "" }, primary: "#e2d6fb", secondary: "#10244f" });
   db.prepare("INSERT INTO puzzles (id, slug, updated, released, body) VALUES ('off', 'time-off', 1, 2, ?), ('nye', NULL, 1, NULL, ?)").run(body, body);
   const click = async (code) => (await worker.fetch(new Request("https://x/click", { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify({ code }) }), env)).status;
   return { db, call, mail, join, resend, click };
@@ -87,4 +87,23 @@ test("each person's own link counts their clicks, and nothing else does", async 
   assert.ok(to.every((x) => x.tracked) && to[0].first && to[0].last >= to[0].first && to.at(-1).first === null);
   assert.deepEqual(puzzles.find((p) => p.id === "nye").to.map((x) => [x.tracked, x.clicks]), [[false, 0]]);
   assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM mail_clicks").get().n, 3);
+});
+
+test("each new person gets one welcome email, and only its saved version", async (t) => {
+  const s = site(t), id = (n) => `00000000-0000-4000-8000-00000000000${n}`, sub = (n, email) => s.call("/subscribe", { method: "POST", body: JSON.stringify({ player: id(n), email }) });
+  assert.equal((await sub(1, "early@example.com")).status, 200); assert.equal(s.resend.inbox.length, 0); // no mailing address yet, so nothing goes out
+  await s.mail({ ...M, id: "nye", action: "save" });
+  await sub(2, "New@Example.com"); await sub(3, "new@example.com"); await sub(1, "early@example.com");
+  assert.deepEqual(s.resend.inbox.map((m) => [m.to[0], m.subject]), [["new@example.com", "Welcome to Unpuzzling Words, by Jake Comito"]]);
+  const m = s.resend.inbox[0], code = m.html.match(/\?from=email&amp;e=([0-9a-f]{24})#play"/)[1], tok = s.db.prepare("SELECT token FROM subscribers WHERE email = 'new@example.com'").get().token;
+  assert.ok(m.html.includes("happy camper") && m.html.includes(`/unsubscribe?t=${tok}`) && m.html.includes("PO Box 1") && m.html.includes("#10244f") && m.text.startsWith("Welcome to Unpuzzling Words, by Jake Comito\n"));
+  await s.click(code);
+  const w = (await s.mail()).body.puzzles.find((p) => p.id === "welcome"); assert.deepEqual([w.sent, w.to[0].clicks, w.welcome], [1, 1, true]);
+  assert.equal((await s.mail({ ...M, id: "welcome", action: "send" })).status, 400); // never goes to the whole list
+  await s.mail({ ...M, id: "welcome", subject: "Hi!", message: "New words", action: "save" }); await sub(4, "later@example.com");
+  assert.equal(s.resend.inbox[1].subject, "Hi!"); assert.ok(s.resend.inbox[1].html.includes("New words")); assert.equal(s.resend.inbox.length, 2);
+  // Leaving and coming back doesn't bring a second one; trouble at Resend doesn't stop the sign-up.
+  s.db.exec("UPDATE subscribers SET stopped = 5 WHERE email = 'new@example.com'"); await sub(2, "new@example.com"); assert.equal(s.resend.inbox.length, 2);
+  s.resend.fail = () => [500, {}]; assert.equal((await sub(5, "unlucky@example.com")).status, 200); assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM subscribers").get().n, 4);
+  assert.equal((await s.mail()).body.puzzles.find((p) => p.id === "welcome").sent, 2);
 });

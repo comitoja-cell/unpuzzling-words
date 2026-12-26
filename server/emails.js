@@ -18,11 +18,13 @@ const HOME = '<a class="b" href="https://unpuzzlingwords.com/">Back to the game<
 
 async function subscribe(env, player, email, now) {
   const token = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  await env.DB.batch([
+  const [had] = await env.DB.batch([
+    env.DB.prepare("SELECT email FROM subscribers WHERE email = ?1").bind(email),
     // Signing up again after unsubscribing puts them back on; signing up twice changes nothing.
     env.DB.prepare("INSERT INTO subscribers (email, token, joined) VALUES (?1, ?2, ?3) ON CONFLICT (email) DO UPDATE SET joined = CASE WHEN stopped IS NULL THEN joined ELSE excluded.joined END, stopped = NULL").bind(email, token, now),
     env.DB.prepare("INSERT INTO subscriber_players (player, email) VALUES (?1, ?2) ON CONFLICT (player) DO UPDATE SET email = excluded.email").bind(player, email)
   ]);
+  return had.results.length ? null : token; // only someone new to the list gets the welcome email
 }
 
 async function people(env, puzzles) {
@@ -47,7 +49,7 @@ async function people(env, puzzles) {
 }
 
 /** Answers /subscribe, /unsubscribe and /subscribers. The rest of the server hands in what it needs. */
-export async function emails({ req, url, env, reply, read, overLimit, signedIn, puzzles, now = Date.now() }) {
+export async function emails({ req, url, env, reply, read, overLimit, signedIn, puzzles, welcome, now = Date.now() }) {
   const post = req.method === "POST";
   if (url.pathname === "/subscribers") {
     if (req.method !== "GET") return reply({ error: "Not allowed" }, 405);
@@ -61,7 +63,8 @@ export async function emails({ req, url, env, reply, read, overLimit, signedIn, 
     if (typeof player !== "string" || !PLAYER.test(player)) return reply({ error: "Bad request" }, 400);
     if (!email) return reply({ error: "That email doesn't look right. Check it and try again." }, 422);
     if (await overLimit("email", PER_HOUR)) return reply({ error: "Too many sign-ups from this connection. Try again in an hour." }, 429);
-    await subscribe(env, player, email, now);
+    const token = await subscribe(env, player, email, now);
+    if (token) await welcome(email, token);
     return reply({ ok: true });
   }
   const token = url.searchParams.get("t") || "";
