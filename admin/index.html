@@ -124,9 +124,6 @@ td b { font-weight: 600; }
 .more { margin-top: 14px; } .link.more { display: block; min-height: 32px; }
 .sort { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 17px; white-space: nowrap; }
 .sums .sorted { color: var(--gold); font-weight: 600; }
-.foot { display: grid; gap: 10px; margin-top: 26px; font-size: 16px; color: var(--dim); max-width: 74ch; }
-.foot label { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 18px; }
-.foot input { width: 20px; height: 20px; accent-color: var(--gold); }
 /* workshop */
 #workshop { margin-top: 24px; font-size: 17px; }
 #workshop .pill, dialog .pill { min-height: 38px; padding: 0 20px; font-size: 17px; }
@@ -408,9 +405,6 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       </div>
       <div class="play" id="w-play" role="dialog" aria-modal="true" aria-label="Test play" hidden><div class="play-bar"><span id="w-play-note"></span><button class="pill" id="w-play-close" type="button">Done</button></div></div>
     </div>
-    <div class="foot" id="foot">
-      <label><input type="checkbox" id="nocount"> Don't count this browser</label>
-    </div>
   </section>
 </main>
 <script src="../config.js?v=1.28.0"></script>
@@ -476,8 +470,6 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   document.addEventListener("click", (e) => { if (!e.target.closest(".title")) info(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("info").hidden) { info(false); $("info-btn").focus(); } });
   $("signout").addEventListener("click", () => { token = null; store.set("uw.stats", null); gate(); });
-  $("nocount").checked = store.get("uw.nocount") === true;
-  $("nocount").addEventListener("change", (e) => store.set("uw.nocount", e.target.checked ? true : null));
 
   let loadedAt = 0;
   // The two long lists: everyone who has played, and everywhere they played from. The server sorts them, most first.
@@ -621,7 +613,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   function show(v) {
     view = v; hash(v === "players" ? "#plays" : v === "workshop" ? "#workshop" : v === "emails" ? "#emails" : v === "people" ? "#players" : v === "places" ? "#locations" : "");
     if (v !== "workshop") closeDraft();
-    $("filters").hidden = $("foot").hidden = $("info-btn").hidden = v === "workshop" || v === "emails"; info(false);
+    $("filters").hidden = $("info-btn").hidden = v === "workshop" || v === "emails"; info(false);
     for (const [name, box] of [["overview", "numbers"], ["players", "everyone"], ["people", "people"], ["places", "places"], ["workshop", "workshop"], ["emails", "emails"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
     load();
   }
