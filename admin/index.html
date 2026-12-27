@@ -301,7 +301,6 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <p id="stop-note"></p>
         <div class="stops" id="stops"></div>
       </div>
-      <div class="card"><h2>Where visits come from</h2><div class="scroll"><table class="sums" id="t-sources"></table></div></div>
     </div>
     <div id="everyone" role="tabpanel" aria-labelledby="tab-players" hidden>
       <div class="card">
@@ -677,7 +676,6 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     table("t-devices", ["Device", ...SUMS], data.devices.map((d) => [text(DEVICES.find((x) => x[0] === d.device)[1]), ...sums(d)]));
     table("t-top", ["Player", ...PLAYER_SUMS], data.top.map((p) => [who(p), text(spent(p.time)), ...sums(p)]), "Nobody has played in this range.");
     $("see-people").textContent = `See all ${many(data.topEntries, "player")}`; $("see-people").hidden = !data.topEntries;
-    table("t-sources", ["Source", "Unique visits", "Total visits"], data.sources.slice(0, 8).map((s) => [text(sourceName(s.source)), ...both(s)]), "No visits in this range.");
   }
 
   // Every play by the most words spelled at once, with finishes at the end.
