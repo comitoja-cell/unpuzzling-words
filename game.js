@@ -107,15 +107,15 @@
     if (/Android/.test(ua) || touchScreen.matches) return side >= 600 ? "tablet" : "phone";
     return "desktop";
   })();
-  // Where this visit came from: a shared result's link (?from=share), an email of ours (?from=email&e=<code>), or the site that linked here.
+  // Where this visit came from: a shared result's link (?from=share), an email of ours (?from=email&e=<code>), a business card (?from=card), or the site that linked here.
   let source = "";
   try { const h = new URL(document.referrer).hostname.toLowerCase(); if (h !== location.hostname) source = h; } catch (e) { /* no referrer */ }
   const asked = new URLSearchParams(location.search), via = asked.get("via"); // via: added when http moved to https (index.html)
   if (via && !source && /^[a-z0-9.-]{1,80}$/i.test(via)) source = via.toLowerCase();
-  const from = asked.get("from"); if (from === "share" || from === "email") source = from;
+  const from = asked.get("from"); if (["share", "email", "card"].includes(from)) source = from;
   if (from === "email" && asked.get("e") && API && !navigator.webdriver) // tells the admin page who opened which email
     fetch(API + "/click", { method: "POST", keepalive: true, headers: { "content-type": "text/plain" }, body: JSON.stringify({ code: asked.get("e") }) }).catch(() => {});
-  if (via || source === "share" || source === "email") {
+  if (via || ["share", "email", "card"].includes(source)) {
     try { window.history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* the tag just stays in the address */ }
   }
   function track(kind, puzzle, { words, moves, ms } = {}) {

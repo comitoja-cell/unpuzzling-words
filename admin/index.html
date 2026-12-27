@@ -905,7 +905,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
      lines: the latest day first, then whichever day was last tapped or slid to. */
   const noHover = window.matchMedia("(hover: none)");
   const NS = "http://www.w3.org/2000/svg", svgEl = (tag, a = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
-  const sourceName = (s) => (s === "share" ? "Shared result" : s === "email" ? "Your emails" : s || "Typed in, texted or unknown");
+  const sourceName = (s) => (s === "share" ? "Shared result" : s === "email" ? "Your emails" : s === "card" ? "Business cards" : s || "Typed in, texted or unknown");
   // Plays split by place, device or puzzle, or visits by where they came from: a pie, with every slice's numbers beside it and every row in a table under it.
   function pie() {
     const visits = split === "source", kind = visits ? "visit" : "play", noun = { place: "Location", device: "Device", puzzle: "Puzzle", source: "Source" }[split];
