@@ -125,7 +125,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
     const rows = (await list(view, sort, PAGE, skip).all()).results;
     return { status: 200, body: { now, entries: rows.length ? rows[0].entries : 0, rows: listed(rows) } };
   }
-  const [totals, before, daily, devices, puzzles, sources, returning, first, stops, plays, devicePlays, placePlays, overall, top, players] = (await env.DB.batch([
+  const [totals, before, daily, devices, puzzles, sources, returning, first, stops, plays, devicePlays, placePlays, overall, top, qr, players] = (await env.DB.batch([
     q(`${SEEN} SELECT kind, ${count} FROM seen WHERE day >= ?1 AND ${only} GROUP BY kind`, from, device),
     // The same stretch one range earlier, up to the same time of day, so a morning isn't compared with a full day.
     q(`${SEEN} SELECT kind, ${count} FROM seen WHERE day >= ?1 AND ${only} AND at < ?3 GROUP BY kind`, days ? addDays(from, -days) : "9999", device, now - days * DAY),
@@ -142,6 +142,10 @@ export async function stats(url, req, env, out, now = Date.now()) {
          FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY puzzle, words`, from, device),
     q(sumOf("puzzle"), from, device), q(sumOf("device"), from, ""), q(sumOf("place"), from, device), q(sumOf("'all'"), from, device),
     list("people", "time", TOP, 0),
+    // From the QR code (?from=card): scans, and what those people went on to play after their first one.
+    q(`WITH ${PLAYED}, c AS (SELECT player, MIN(at) AS first, MAX(at) AS last, COUNT(*) AS n FROM events WHERE kind = 'visit' AND source = 'card' AND day >= ?1 AND ${only} GROUP BY player),
+         g AS (SELECT p.player, SUM(p.kind = 'finish') > 0 AS done, SUM(p.ms) AS ms FROM played p JOIN c ON c.player = p.player GROUP BY p.player, p.puzzle, p.game HAVING MAX(p.at) >= MIN(c.first))
+       SELECT (SELECT COUNT(*) FROM c) AS people, (SELECT SUM(n) FROM c) AS total, (SELECT MAX(last) FROM c) AS last, COUNT(DISTINCT player) AS playPeople, COUNT(*) AS plays, SUM(done) AS finishes, COUNT(DISTINCT CASE WHEN done THEN player END) AS finishPeople, SUM(ms) AS ms FROM g`, from, device),
     playersFrom(env, from, device, 0, RECENT)
   ])).map((r) => r.results);
   // How many games got to 0 words, 1 word and so on; the last one is finished games. No id means every puzzle together.
@@ -166,6 +170,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
     stopped: reached("", Math.max(...out.map((t) => t.words.length))),
     puzzles: out.map((t, i) => ({ number: i + 1, name: t.name, level: globalThis.UW_LEVEL(t), stopped: reached(t.id, t.words.length), ...pick(puzzles.filter((r) => r.puzzle === t.id)), ...summed(plays, t.id) })).reverse(),
     places: placePlays.map((r) => ({ place: r.id, people: r.people, total: r.total })).sort((a, b) => b.total - a.total || (a.place < b.place ? -1 : 1)),
+    qr: { scans: { people: qr[0].people, total: qr[0].total || 0 }, plays: { people: qr[0].playPeople, total: qr[0].plays }, completed: { people: qr[0].finishPeople, total: qr[0].finishes || 0 }, time: qr[0].ms || 0, last: qr[0].last },
     top: listed(top), topEntries: top.length ? top[0].entries : 0,
     ...named(players, out),
     sources

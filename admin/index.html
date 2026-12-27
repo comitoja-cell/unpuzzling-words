@@ -169,6 +169,7 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--accent); 
 .fields input, .fields textarea { width: 100%; min-width: 0; min-height: 44px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); font: inherit; font-size: 18px; line-height: 1.4; resize: vertical; } .fields ::placeholder { color: var(--dim); opacity: 0.7; }
 #m-note { margin-top: 12px; } #m-note:empty, #m-error:empty { display: none; } #m-error { margin-top: 12px; } #m-send { align-self: flex-start; margin-top: 16px; }
 @media (max-width: 900px) { .mailer { grid-template-columns: minmax(0, 1fr); } }
+.qr { display: flex; align-items: center; gap: 28px; margin-top: 14px; } .qr img { flex: none; border-radius: 12px; } .qr .mail-stats { flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 0; margin: 0; padding: 0; border: 0; } .qr .mail-stats div:nth-child(3n + 1) { padding-left: 0; border-left: 0; } .qr dd { white-space: nowrap; }
 .saved { min-height: 24px; margin: 6px 0 0; text-align: right; font-size: 16px; } .saved + .mailer { margin-top: 0; }
 .mail-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px 0 6px; padding: 14px 0; border: solid var(--line); border-width: 1px 0; } .mail-stats div { padding: 0 18px; border-left: 1px solid var(--line); } .mail-stats div:first-child { padding-left: 0; border-left: 0; }
 .mail-stats div, .report dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; } .mail-stats dt, .report dt { color: var(--dim); font-size: 15px; line-height: 1.25; } .mail-stats dd { margin: 0; color: var(--accent); font-size: 32px; font-weight: 600; line-height: 1.1; font-variant-numeric: lining-nums; }
@@ -180,6 +181,8 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--accent); 
 .inside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; padding: 6px 0 22px 28px; } .inside iframe { width: 100%; height: 420px; border: 0; border-radius: 12px; background: #f1efec; } .inside h3 { margin: 18px 0 2px; color: var(--accent); font: 600 17px/1.3 "EB Garamond", Georgia, serif; } .inside h3:first-child { margin-top: 0; } .inside p { margin: 12px 0 0; }
 .inside ul { max-height: 380px; margin: 0; padding: 0; overflow-y: auto; list-style: none; } .inside li { display: flex; justify-content: space-between; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--line); line-height: 1.3; } .inside li:first-child { border-top: 0; } .inside li small { display: block; overflow-wrap: anywhere; } .when { text-align: right; }
 @media (max-width: 760px) { .report summary { grid-template-columns: 14px minmax(0, 1fr); } .report dl { grid-column: 2; grid-template-columns: repeat(4, auto); justify-content: space-between; margin: 10px 0 8px; } .inside { grid-template-columns: minmax(0, 1fr); padding-left: 0; } .mail-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; } .mail-stats div:nth-child(3) { padding-left: 0; border-left: 0; } }
+@media (max-width: 760px) { .qr .mail-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .qr .mail-stats div:nth-child(n) { padding: 0 0 0 14px; border-left: 1px solid var(--line); } .qr .mail-stats div:nth-child(2n + 1) { padding-left: 0; border-left: 0; } .qr .mail-stats dd { font-size: 25px; } }
+@media (max-width: 520px) { .qr { flex-direction: column; align-items: stretch; gap: 18px; } .qr img { align-self: center; } }
 .fields [readonly] { opacity: 0.65; }
 .slots { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
 .slots button { display: flex; align-items: center; gap: 9px; min-height: 40px; margin-bottom: -1px; padding: 0 0 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); cursor: pointer; } .slots button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
@@ -240,6 +243,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <dt>Plays</dt><dd>One row for each play. Someone who comes back to an unfinished play stays on the same row.</dd>
             <dt>Averages</dt><dd>Average moves and time per play include unfinished plays. Average time per finish only counts finishes.</dd>
             <dt>Top players</dt><dd>The 10 players with the most time played. The Players tab has everyone.</dd>
+            <dt>QR code</dt><dd>A scan is a visit from the QR code, so scanning again within 30 minutes counts once. Plays, finishes and time are what those people did after their first scan.</dd>
             <dt>Location</dt><dd>The city their internet connection appears to be in, so it's a rough guide. Phones off Wi-Fi often show a nearby bigger city, and a VPN can show anywhere. Recorded since this column was added.</dd>
             <dt>Player names</dt><dd>Everyone is “No name 1,” “No name 2” and so on from their first move, in the order they started playing. If they add a name after a finish, it shows here and on the leaderboard, and their number isn’t reused.</dd>
             <dt>Words spelled</dt><dd>Every play, by the most words spelled at one time, or as a finish.</dd>
@@ -278,6 +282,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       </div>
       <div class="card"><div class="head"><h2>Latest plays</h2><button class="link" id="see-all" type="button"></button></div><div class="scroll"><table class="plays" id="t-players"></table></div></div>
       <div class="card"><div class="head"><h2>Top players</h2><button class="link" id="see-people" type="button"></button></div><div class="scroll"><table class="sums" id="t-top"></table></div></div>
+      <div class="card" id="qr">
+        <div class="head"><h2>QR code</h2><a class="link" href="../card/qr.png" download="Unpuzzling Words QR code.png">Download</a></div>
+        <div class="qr"><img src="../card/qr.svg" alt="QR code for unpuzzlingwords.com/card" width="132" height="132"><dl class="mail-stats" id="qr-stats"></dl></div>
+      </div>
       <div class="card"><h2>Puzzles</h2><div class="scroll"><table class="sums" id="t-puzzles"></table></div></div>
       <div class="card"><h2>Devices</h2><p class="dim" id="devices-note"></p><div class="scroll"><table class="sums" id="t-devices"></table></div></div>
       <div class="card">
@@ -662,6 +670,9 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       return [name, ...sums(p)];
     }));
     playersTable("t-players", data.players);
+    const { scans, plays, completed, time } = data.qr;
+    $("qr-stats").replaceChildren(...[["Unique scans", num(scans.people)], ["Total scans", num(scans.total)], ["Unique plays", num(plays.people)], ["Total plays", num(plays.total)], ["Total finishes", num(completed.total)], ["Time played", spent(time)]]
+      .map(([label, value]) => el("div", {}, el("dt", { textContent: label }), el("dd", { textContent: value }))));
     $("see-all").textContent = `See all ${many(data.entries, "play")}`; $("see-all").hidden = !data.entries;
     stops();
     $("devices-note").textContent = device ? "Always shows every device." : "";
@@ -905,7 +916,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
      lines: the latest day first, then whichever day was last tapped or slid to. */
   const noHover = window.matchMedia("(hover: none)");
   const NS = "http://www.w3.org/2000/svg", svgEl = (tag, a = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
-  const sourceName = (s) => (s === "share" ? "Shared result" : s === "email" ? "Your emails" : s === "card" ? "Business cards" : s || "Typed in, texted or unknown");
+  const sourceName = (s) => (s === "share" ? "Shared result" : s === "email" ? "Your emails" : s === "card" ? "QR code" : s || "Typed in, texted or unknown");
   // Plays split by place, device or puzzle, or visits by where they came from: a pie, with every slice's numbers beside it and every row in a table under it.
   function pie() {
     const visits = split === "source", kind = visits ? "visit" : "play", noun = { place: "Location", device: "Device", puzzle: "Puzzle", source: "Source" }[split];

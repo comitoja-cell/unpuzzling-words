@@ -221,3 +221,17 @@ test("Instagram's and Facebook's many addresses each count as one source", async
   for (const [who, source] of [[1, "l.instagram.com"], [1, "instagram.com"], [2, "l.facebook.com"], [3, "m.facebook.com"], [4, "notfacebook.com"], [5, "www.google.com"]]) await s.send("visit", who, "phone", { source });
   assert.deepEqual((await s.read()).sources.map((x) => [x.source, x.people, x.total]).sort(), [["Facebook", 2, 2], ["Google", 1, 1], ["Instagram", 1, 2], ["notfacebook.com", 1, 1]]);
 });
+
+test("the QR code: scans, and only what people did after their first one", async () => {
+  const s = site(), id = (w) => `00000000-0000-4000-8000-${String(w).padStart(12, "0")}`; let at = Date.now() - 1e6;
+  const add = (who, kind, { ms = 0, source = "", device = "phone", when = at++ } = {}) => s.db.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)").run(when, dayOf(when), kind, id(who), device, kind === "visit" ? "" : "coffee", source, ms / 1000, ms);
+  assert.deepEqual((await s.read()).qr, { scans: n(0, 0), plays: n(0, 0), completed: n(0, 0), time: 0, last: null });
+  add(1, "start"); add(1, "finish", { ms: 90000 }); // 1 finished a game before ever scanning
+  add(1, "visit", { source: "card" }); add(1, "start"); add(1, "progress", { ms: 20000 }); add(1, "visit", { source: "card" });
+  add(2, "visit", { source: "card", device: "desktop" }); add(2, "start", { device: "desktop" }); add(2, "finish", { ms: 60000, device: "desktop" }); // 2 finished
+  add(3, "visit", { source: "card" }); const last = at - 1; // 3 only looked
+  add(4, "visit", { source: "share" }); add(4, "start"); add(4, "finish", { ms: 5000 }); // 4 came another way
+  assert.deepEqual((await s.read()).qr, { scans: n(3, 4), plays: n(2, 2), completed: n(1, 1), time: 80000, last });
+  assert.deepEqual((await s.read("days=7&device=desktop")).qr.scans, n(1, 1));
+  assert.deepEqual((await s.read()).sources.find((x) => x.source === "card"), { source: "card", people: 3, total: 4 });
+});
