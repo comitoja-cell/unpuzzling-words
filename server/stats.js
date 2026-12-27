@@ -4,6 +4,7 @@
    POST /stats/login { password }  -> 200 { token }                   good for TOKEN_DAYS
    GET  /stats?days=7|30|90|0[&device=phone|tablet|desktop]           needs Authorization: Bearer <token>; 0 = all time
         &view=players[&skip=100]                                   every game, PAGE at a time
+        &view=people|places[&sort=time|puzzles|plays|finishes][&skip=100]   every player or location, added up
 
    "People" are distinct random browser ids: one person on a phone and a laptop counts as two.
    The password is the Worker secret STATS_PASSWORD. Until it's set, nobody can sign in. */
@@ -12,7 +13,11 @@ import { DEVICES, checkEvent } from "./rules.js";
 
 const ZONE = "America/New_York", DAY = 864e5, TOKEN_DAYS = 30, RANGES = [7, 30, 90, 0];
 const COUNTED = ["visit", "start", "finish", "share"]; // the four headline numbers
-const LOGINS_PER_HOUR = 10, RECENT = 50, TOP = 5, PAGE = 100; // rows on the overview; rows at a time in the full list
+const LOGINS_PER_HOUR = 10, RECENT = 10, TOP = 10, PAGE = 100; // rows on the overview; rows at a time in the full list
+// Instagram and Facebook send people from several addresses each (l.instagram.com, m.facebook.com...); they count as one.
+const SITE = `CASE ${[["instagram.com", "Instagram"], ["facebook.com", "Facebook"], ["google.com", "Google"]].map(([d, n]) => `WHEN source = '${d}' OR source LIKE '%.${d}' THEN '${n}'`).join(" ")} ELSE source END`;
+// How the Players and Locations lists can be sorted, always most first. "people" is different puzzles for a player, and different players for a place.
+const SORTS = { time: "s.time DESC, s.total DESC", puzzles: "s.people DESC, s.time DESC", plays: "s.total DESC, s.time DESC", finishes: "s.doneTotal DESC, s.time DESC" };
 const BOTS = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit/i;
 
 export const dayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
@@ -90,7 +95,8 @@ export async function stats(url, req, env, out, now = Date.now()) {
   const days = Number(url.searchParams.get("days") ?? 7), device = url.searchParams.get("device") || "";
   if (!RANGES.includes(days) || (device && !DEVICES.includes(device))) return { status: 400, body: { error: "Bad request" } };
   const today = dayOf(now), from = days ? addDays(today, 1 - days) : "0000-00-00";
-  if (url.searchParams.get("view") === "players") {
+  const view = url.searchParams.get("view") || "";
+  if (view === "players") {
     const skip = Number(url.searchParams.get("skip") || 0);
     if (!Number.isInteger(skip) || skip < 0) return { status: 400, body: { error: "Bad request" } };
     return { status: 200, body: { now, ...named((await playersFrom(env, from, device, skip, PAGE).all()).results, out) } };
@@ -101,10 +107,24 @@ export async function stats(url, req, env, out, now = Date.now()) {
   // The same games, added up for each puzzle, device, place or player ("people" then means different puzzles). A game whose moves haven't come in yet stays out of the averages.
   const sumOf = (by, each = "player") => `WITH ${PLAYED}
        SELECT ${by} AS id, COUNT(*) AS total, COUNT(DISTINCT ${each}) AS people, SUM(done) AS doneTotal, COUNT(DISTINCT CASE WHEN done THEN ${each} END) AS donePeople,
-         AVG(CASE WHEN moves > 0 THEN moves END) AS moves, AVG(CASE WHEN moves > 0 THEN ms END) AS ms, AVG(CASE WHEN done AND moves > 0 THEN ms END) AS doneMs
+         AVG(CASE WHEN moves > 0 THEN moves END) AS moves, AVG(CASE WHEN moves > 0 THEN ms END) AS ms, AVG(CASE WHEN done AND moves > 0 THEN ms END) AS doneMs, SUM(ms) AS time
        FROM (SELECT puzzle, player, MAX(device) AS device, COALESCE(SUBSTR(MAX(CASE WHEN place <> '' THEN printf('%015d', at) || place END), 16), '') AS place,
            SUM(moves) AS moves, SUM(ms) AS ms, SUM(kind = 'finish') > 0 AS done
          FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY id`;
+  const shares = (by, each) => `(SELECT ${by} AS id, COUNT(*) AS shares, COUNT(DISTINCT ${each}) AS shared FROM events WHERE kind = 'share' AND day >= ?1 AND ${only} GROUP BY ${by}) h ON h.id = s.id`;
+  const list = (view, sort, count, skip) => q((view === "people"
+    ? `SELECT s.*, h.shares, h.shared, ids.number, COALESCE((SELECT name FROM wins WHERE player = s.id ORDER BY id DESC LIMIT 1), 'No name ' || ids.number, 'No name') AS name, COUNT(*) OVER () AS entries
+       FROM (${sumOf("player", "puzzle")}) s LEFT JOIN players ids ON ids.player = s.id LEFT JOIN ${shares("player", "puzzle")} ORDER BY ${SORTS[sort]}, ids.number`
+    : `SELECT s.*, h.shares, h.shared, COUNT(*) OVER () AS entries FROM (${sumOf("place")}) s LEFT JOIN ${shares("place", "player")} ORDER BY s.id = '', ${SORTS[sort]}`) + ", s.id LIMIT ?3 OFFSET ?4", from, device, count, skip);
+  const round = (n) => (n == null ? null : Math.round(n));
+  const sums = (p) => ({ plays: { people: p.people || 0, total: p.total || 0 }, completed: { people: p.donePeople || 0, total: p.doneTotal || 0 }, moves: round(p.moves), ms: round(p.ms), doneMs: round(p.doneMs), time: p.time || 0 });
+  const listed = (rows) => rows.map((r) => ({ ...("number" in r ? { number: r.number, name: r.name } : { place: r.id }), ...sums(r), share: { people: r.shared || 0, total: r.shares || 0 } }));
+  if (["people", "places"].includes(view)) {
+    const sort = url.searchParams.get("sort") || "time", skip = Number(url.searchParams.get("skip") || 0);
+    if (!Object.hasOwn(SORTS, sort) || !Number.isInteger(skip) || skip < 0) return { status: 400, body: { error: "Bad request" } };
+    const rows = (await list(view, sort, PAGE, skip).all()).results;
+    return { status: 200, body: { now, entries: rows.length ? rows[0].entries : 0, rows: listed(rows) } };
+  }
   const [totals, before, daily, devices, puzzles, sources, returning, first, stops, plays, devicePlays, placePlays, overall, top, players] = (await env.DB.batch([
     q(`${SEEN} SELECT kind, ${count} FROM seen WHERE day >= ?1 AND ${only} GROUP BY kind`, from, device),
     // The same stretch one range earlier, up to the same time of day, so a morning isn't compared with a full day.
@@ -112,7 +132,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
     q(`${SEEN} SELECT day, kind, ${count}, SUM(ms) AS ms FROM seen WHERE day >= ?1 AND ${only} GROUP BY day, kind`, from, device),
     q(`${SEEN} SELECT device, kind, ${count} FROM seen WHERE day >= ?1 GROUP BY device, kind`, from),
     q(`${SEEN} SELECT puzzle, kind, ${count} FROM seen WHERE day >= ?1 AND ${only} AND kind <> 'visit' GROUP BY puzzle, kind`, from, device),
-    q(`SELECT source, ${count} FROM events WHERE day >= ?1 AND ${only} AND kind = 'visit' GROUP BY source ORDER BY people DESC, total DESC LIMIT 8`, from, device),
+    q(`SELECT ${SITE} AS source, ${count} FROM events WHERE day >= ?1 AND ${only} AND kind = 'visit' GROUP BY 1 ORDER BY people DESC, total DESC, 1 LIMIT 200`, from, device),
     q(`SELECT COUNT(*) AS people, (SELECT SUM(ms) FROM events WHERE day >= ?1 AND ${only}) AS ms, (SELECT COUNT(DISTINCT player) FROM events WHERE day >= ?1 AND ${only} AND ms > 0) AS players
        FROM (SELECT player FROM events WHERE kind = 'visit' AND ${only} GROUP BY player HAVING MAX(day) >= ?1 AND COUNT(DISTINCT day) > 1)`, from, device),
     q("SELECT MIN(day) AS day FROM events"),
@@ -121,10 +141,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
        SELECT puzzle, words, COUNT(*) AS plays FROM (SELECT puzzle, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words
          FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY puzzle, words`, from, device),
     q(sumOf("puzzle"), from, device), q(sumOf("device"), from, ""), q(sumOf("place"), from, device), q(sumOf("'all'"), from, device),
-    q(`SELECT s.*, ids.number, COALESCE((SELECT name FROM wins WHERE player = s.id ORDER BY id DESC LIMIT 1), 'No name ' || ids.number, 'No name') AS name, (SELECT COUNT(*) FROM events WHERE player = s.id AND kind = 'share' AND day >= ?1 AND ${only}) AS shares,
-         (SELECT COUNT(DISTINCT puzzle) FROM events WHERE player = s.id AND kind = 'share' AND day >= ?1 AND ${only}) AS shared
-       FROM (${sumOf("player", "puzzle")}) s LEFT JOIN players ids ON ids.player = s.id
-       ORDER BY s.total DESC, s.doneTotal DESC, s.moves DESC, ids.number LIMIT ${TOP}`, from, device),
+    list("people", "time", TOP, 0),
     playersFrom(env, from, device, 0, RECENT)
   ])).map((r) => r.results);
   // How many games got to 0 words, 1 word and so on; the last one is finished games. No id means every puzzle together.
@@ -137,20 +154,19 @@ export async function stats(url, req, env, out, now = Date.now()) {
     const r = rows.find((x) => x.kind === k); return [k, { total: r ? r.total : 0, people: r ? r.people : 0 }];
   }));
   const summed = (rows, id) => {
-    const p = rows.find((r) => r.id === id) || {}, round = (n) => (n == null ? null : Math.round(n));
-    return { plays: { people: p.people || 0, total: p.total || 0 }, completed: { people: p.donePeople || 0, total: p.doneTotal || 0 }, moves: round(p.moves), ms: round(p.ms), doneMs: round(p.doneMs) };
+    const { time, ...p } = sums(rows.find((r) => r.id === id) || {}); return p;
   };
-  const start = [from, first[0].day || today].sort().at(-1), list = [];
-  for (let d = start; d <= today; d = addDays(d, 1)) { const rows = daily.filter((r) => r.day === d); list.push({ day: d, ...pick(rows), ms: rows.reduce((n, r) => n + r.ms, 0) }); }
+  const start = [from, first[0].day || today].sort().at(-1), calendar = [];
+  for (let d = start; d <= today; d = addDays(d, 1)) { const rows = daily.filter((r) => r.day === d); calendar.push({ day: d, ...pick(rows), ms: rows.reduce((n, r) => n + r.ms, 0) }); }
   return { status: 200, body: {
-    now, today, since: first[0].day, days: list, totals: { ...pick(totals), start: summed(overall, "all").plays, finish: summed(overall, "all").completed }, before: days && first[0].day && first[0].day <= addDays(from, -days) ? pick(before) : null, // only against a full earlier stretch
+    now, today, since: first[0].day, days: calendar, totals: { ...pick(totals), start: summed(overall, "all").plays, finish: summed(overall, "all").completed }, before: days && first[0].day && first[0].day <= addDays(from, -days) ? pick(before) : null, // only against a full earlier stretch
     returning: returning[0].people,
     time: { ms: returning[0].ms || 0, people: returning[0].players },
     devices: DEVICES.map((d) => ({ device: d, ...pick(devices.filter((r) => r.device === d)), ...summed(devicePlays, d) })),
     stopped: reached("", Math.max(...out.map((t) => t.words.length))),
     puzzles: out.map((t, i) => ({ number: i + 1, name: t.name, level: globalThis.UW_LEVEL(t), stopped: reached(t.id, t.words.length), ...pick(puzzles.filter((r) => r.puzzle === t.id)), ...summed(plays, t.id) })).reverse(),
-    places: placePlays.map((r) => ({ place: r.id, total: r.total })).sort((a, b) => b.total - a.total || (a.place < b.place ? -1 : 1)),
-    top: top.map((r) => ({ number: r.number, name: r.name, ...summed(top, r.id), share: { people: r.shared, total: r.shares } })),
+    places: placePlays.map((r) => ({ place: r.id, people: r.people, total: r.total })).sort((a, b) => b.total - a.total || (a.place < b.place ? -1 : 1)),
+    top: listed(top), topEntries: top.length ? top[0].entries : 0,
     ...named(players, out),
     sources
   } };

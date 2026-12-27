@@ -78,6 +78,7 @@ test("people and totals add up, by device, puzzle and source", async () => {
   assert.deepEqual(d.devices.map((x) => [x.device, x.plays, x.completed]), [["phone", n(1, 2), n(1, 1)], ["tablet", n(0, 0), n(0, 0)], ["desktop", n(1, 1), n(0, 0)]]);
   // For a player, "people" is how many different puzzles: Ann played one puzzle twice, finished once and shared it twice.
   assert.deepEqual(d.top.map((x) => [x.number, x.plays, x.completed, x.share]), [[1, n(1, 2), n(1, 1), n(1, 2)], [2, n(1, 1), n(0, 0), n(0, 0)]]);
+  assert.equal(d.topEntries, 2);
   assert.deepEqual((await s.read("days=0&device=desktop")).top.map((x) => x.number), [2]);
   assert.deepEqual(d.sources.map((x) => [x.source, x.people, x.total]).sort(), [["", 1, 2], ["share", 1, 1], ["www.reddit.com", 1, 1]]);
   assert.deepEqual((await s.read("days=7&device=phone")).totals, { visit: n(1, 2), start: n(1, 2), finish: n(1, 1), share: n(1, 2) });
@@ -165,10 +166,10 @@ test("the full list pages through every player exactly once", async () => {
   const s = site();
   for (let i = 1; i <= 130; i++) s.past(i % 5, "start", i, i % 2 ? "phone" : "desktop");
   const overview = await s.read(), one = await s.read("days=0&view=players"), two = await s.read("days=0&view=players&skip=100");
-  assert.deepEqual([overview.players.length, overview.entries], [50, 130]);
+  assert.deepEqual([overview.players.length, overview.entries], [10, 130]);
   assert.deepEqual([one.players.length, two.players.length, two.entries], [100, 30, 130]);
   assert.equal(new Set([...one.players, ...two.players].map((p) => p.number)).size, 130);
-  assert.deepEqual(one.players.slice(0, 50), overview.players);
+  assert.deepEqual(one.players.slice(0, 10), overview.players);
   assert.equal((await s.read("days=0&view=players&device=phone")).entries, 65);
   assert.deepEqual((await site().read("days=0&view=players")).players, []);
   assert.equal((await s.read("days=0&view=players&skip=-1")).error, "Bad request");
@@ -185,6 +186,38 @@ test("each play shows the latest place it was played from, and nothing finer tha
   await from(5, "start", { country: "JP" });
   const d = await s.read();
   assert.deepEqual(d.players.map((p) => [p.number, p.place]).sort(), [[1, "Boston, MA"], [2, "Paris, France"], [3, "Texas"], [4, ""], [5, "Japan"]]);
-  assert.deepEqual(d.places, [{ place: "", total: 1 }, { place: "Boston, MA", total: 1 }, { place: "Japan", total: 1 }, { place: "Paris, France", total: 1 }, { place: "Texas", total: 1 }]); // for the pie
+  assert.deepEqual(d.places, [{ place: "", people: 1, total: 1 }, { place: "Boston, MA", people: 1, total: 1 }, { place: "Japan", people: 1, total: 1 }, { place: "Paris, France", people: 1, total: 1 }, { place: "Texas", people: 1, total: 1 }]); // for the pie
   assert.ok(!/40\.7|07302|203\.0/.test(JSON.stringify([d, s.db.prepare("SELECT * FROM events").all()])));
+});
+
+test("Players and Locations: every one, added up by hand, in each order", async () => {
+  const s = site(), id = (who) => `00000000-0000-4000-8000-${String(who).padStart(12, "0")}`; let at = Date.now() - 1e6;
+  const add = (who, kind, puzzle, place, ms = 0, device = "phone", when = at++) => { s.db.prepare("INSERT OR IGNORE INTO players (player) VALUES (?)").run(id(who)); s.db.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms, place) VALUES (?, ?, ?, ?, ?, ?, '', 1, ?, ?, ?)").run(when, dayOf(when), kind, id(who), device, puzzle, ms / 1000, ms, place); };
+  // 1: longest, one puzzle, no finish. 2: two puzzles, one play each, one finish. 3: three quick plays, two finishes, two shares. 4: only looked.
+  add(1, "start", "coffee", "Paris, France"); add(1, "progress", "coffee", "Paris, France", 900000);
+  add(2, "start", "coffee", "Austin, TX"); add(2, "finish", "coffee", "Austin, TX", 200000); add(2, "start", "other", "Paris, France"); add(2, "progress", "other", "Paris, France", 100000);
+  for (const done of [1, 1, 0]) { add(3, "start", "coffee", "Austin, TX", 0, "desktop"); add(3, done ? "finish" : "progress", "coffee", "Austin, TX", 50000, "desktop"); }
+  add(3, "share", "coffee", "Austin, TX", 0, "desktop"); add(3, "share", "coffee", "Austin, TX", 0, "desktop"); add(4, "visit", "", "Rome, Italy");
+  add(5, "start", "coffee", ""); add(5, "progress", "coffee", "", 5000000); // from before places were kept
+  const get = (q) => { s.db.exec("DELETE FROM throttle"); return s.read(`days=0&${q}`); }, order = async (sort) => (await get(`view=people&sort=${sort}`)).rows.map((r) => r.number);
+  assert.deepEqual([await order("time"), await order("puzzles"), await order("plays"), await order("finishes")], [[5, 1, 2, 3], [2, 5, 1, 3], [3, 2, 5, 1], [3, 2, 5, 1]]);
+  const p = await get("view=people"), three = p.rows.find((r) => r.number === 3); assert.equal(p.entries, 4);
+  assert.deepEqual(three, { number: 3, name: "No name 3", plays: n(1, 3), completed: n(1, 2), moves: 50, ms: 50000, doneMs: 50000, time: 150000, share: n(1, 2) });
+  const places = async (sort) => (await get(`view=places&sort=${sort}`)).rows.map((r) => [r.place, r.time / 1000, r.plays.people, r.plays.total, r.completed.total, r.share.total]);
+  const paris = ["Paris, France", 1000, 2, 2, 0, 0], austin = ["Austin, TX", 350, 2, 4, 3, 2], none = ["", 5000, 1, 1, 0, 0]; // "not recorded" is always last
+  assert.deepEqual(await places("time"), [paris, austin, none]); assert.deepEqual(await places("plays"), [austin, paris, none]); assert.deepEqual(await places("finishes"), [austin, paris, none]);
+  assert.deepEqual((await get("view=people&device=desktop")).rows.map((r) => r.number), [3]);
+  const o = await get(""); assert.deepEqual(o.top, p.rows); assert.equal(o.topEntries, 4); assert.equal(p.rows.reduce((t, r) => t + r.time, 0), o.time.ms);
+  assert.ok(!JSON.stringify([p, await get("view=places")]).includes("00000000-0000-4000"));
+  for (const bad of ["view=people&sort=name", "view=places&sort=constructor", "view=people&skip=-1"]) assert.equal((await get(bad)).error, "Bad request");
+  assert.equal((await s.call("/stats?view=people")).status, 401);
+  const empty = await site().read("days=0&view=places"); assert.deepEqual([empty.entries, empty.rows], [0, []]);
+  const big = site(); for (let i = 1; i <= 130; i++) big.past(1, "start", i, "phone"); const a = await big.read("days=0&view=people"), b = await big.read("days=0&view=people&skip=100");
+  assert.equal(new Set([...a.rows, ...b.rows].map((r) => r.number)).size, 130); assert.equal(b.entries, 130); assert.equal((await big.read()).top.length, 10);
+});
+
+test("Instagram's and Facebook's many addresses each count as one source", async () => {
+  const s = site();
+  for (const [who, source] of [[1, "l.instagram.com"], [1, "instagram.com"], [2, "l.facebook.com"], [3, "m.facebook.com"], [4, "notfacebook.com"], [5, "www.google.com"]]) await s.send("visit", who, "phone", { source });
+  assert.deepEqual((await s.read()).sources.map((x) => [x.source, x.people, x.total]).sort(), [["Facebook", 2, 2], ["Google", 1, 1], ["Instagram", 1, 2], ["notfacebook.com", 1, 1]]);
 });

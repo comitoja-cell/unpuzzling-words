@@ -121,7 +121,9 @@ td b { font-weight: 600; }
 .tabs { display: flex; gap: 22px; margin-top: 18px; border-bottom: 1px solid var(--line); }
 .tabs button { min-height: 44px; margin-bottom: -1px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--dim); font-size: 20px; cursor: pointer; }
 .tabs button[aria-selected="true"] { border-color: var(--gold); color: var(--text); font-weight: 600; }
-.more { margin-top: 14px; }
+.more { margin-top: 14px; } .link.more { display: block; min-height: 32px; }
+.sort { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 17px; white-space: nowrap; }
+.sums .sorted { color: var(--gold); font-weight: 600; }
 .foot { display: grid; gap: 10px; margin-top: 26px; font-size: 16px; color: var(--dim); max-width: 74ch; }
 .foot label { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 18px; }
 .foot input { width: 20px; height: 20px; accent-color: var(--gold); }
@@ -169,7 +171,18 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--gold); }
 .fields input, .fields textarea { width: 100%; min-width: 0; min-height: 44px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--brown); color: var(--text); font: inherit; font-size: 18px; line-height: 1.4; resize: vertical; } .fields ::placeholder { color: var(--dim); opacity: 0.7; }
 #m-note { margin-top: 12px; } #m-note:empty, #m-error:empty { display: none; } #m-error { margin-top: 12px; } #m-send { align-self: flex-start; margin-top: 16px; }
 @media (max-width: 900px) { .mailer { grid-template-columns: minmax(0, 1fr); } }
-.who { margin-top: 26px; } .who h2 { font-size: 20px; } .fields [readonly] { opacity: 0.65; }
+.saved { min-height: 24px; margin: 6px 0 0; text-align: right; font-size: 16px; } .saved + .mailer { margin-top: 0; }
+.mail-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px 0 6px; padding: 14px 0; border: solid var(--line); border-width: 1px 0; } .mail-stats div { padding: 0 18px; border-left: 1px solid var(--line); } .mail-stats div:first-child { padding-left: 0; border-left: 0; }
+.mail-stats div, .report dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; } .mail-stats dt, .report dt { color: var(--dim); font-size: 15px; line-height: 1.25; } .mail-stats dd { margin: 0; color: var(--gold); font-size: 32px; font-weight: 600; line-height: 1.1; font-variant-numeric: lining-nums; }
+.report { margin: 0; border-top: 1px solid var(--line); font-size: inherit; } .report:first-child { border-top: 0; } .report summary { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 14px 0; color: var(--text); list-style: none; } .report summary::-webkit-details-marker { display: none; }
+.report summary::before { content: ""; width: 7px; height: 7px; border: solid var(--gold); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 0.12s; } .report[open] summary::before { transform: rotate(45deg); }
+.report strong { font-weight: 600; } .what strong { display: block; font-size: 19px; line-height: 1.25; } .report small { color: var(--dim); font-size: 15.5px; } .what small { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 9px; margin-top: 5px; } .what em { padding: 1px 10px 2px; border-radius: 99px; background: var(--gold); color: var(--brown); font-size: 14px; font-style: normal; font-weight: 600; } .what em.auto { background: none; box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold); }
+.report dl { display: grid; grid-template-columns: 62px 88px 82px 82px; gap: 0 14px; margin: 0; } .report dl div { position: relative; } .report dd { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.2; font-variant-numeric: lining-nums; }
+.bar { position: absolute; left: 0; right: 0; bottom: -9px; height: 4px; border-radius: 9px; background: var(--line); overflow: hidden; } .bar b { display: block; height: 100%; border-radius: 9px; background: var(--gold); }
+.inside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; padding: 6px 0 22px 28px; } .inside iframe { width: 100%; height: 420px; border: 0; border-radius: 12px; background: #f1efec; } .inside h3 { margin: 18px 0 2px; color: var(--gold); font: 600 17px/1.3 "EB Garamond", Georgia, serif; } .inside h3:first-child { margin-top: 0; } .inside p { margin: 12px 0 0; }
+.inside ul { max-height: 380px; margin: 0; padding: 0; overflow-y: auto; list-style: none; } .inside li { display: flex; justify-content: space-between; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--line); line-height: 1.3; } .inside li:first-child { border-top: 0; } .inside li small { display: block; overflow-wrap: anywhere; } .when { text-align: right; }
+@media (max-width: 760px) { .report summary { grid-template-columns: 14px minmax(0, 1fr); } .report dl { grid-column: 2; grid-template-columns: repeat(4, auto); justify-content: space-between; margin: 10px 0 8px; } .inside { grid-template-columns: minmax(0, 1fr); padding-left: 0; } .mail-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; } .mail-stats div:nth-child(3) { padding-left: 0; border-left: 0; } }
+.fields [readonly] { opacity: 0.65; }
 .slots { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
 .slots button { display: flex; align-items: center; gap: 9px; min-height: 40px; margin-bottom: -1px; padding: 0 0 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); cursor: pointer; } .slots button[aria-pressed="true"] { border-color: var(--gold); color: var(--text); }
 .slots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(243, 227, 195, 0.35); } .slots b { font-weight: 600; }
@@ -226,9 +239,9 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
           <h2>The finer details</h2>
           <dl>
             <dt>Moves and time played</dt><dd>They arrive when someone leaves the page, finishes, or goes a minute without a move. Until then a play says “Not in yet.”</dd>
-            <dt>Individual plays</dt><dd>One row for each play. Someone who comes back to an unfinished play stays on the same row.</dd>
+            <dt>Plays</dt><dd>One row for each play. Someone who comes back to an unfinished play stays on the same row.</dd>
             <dt>Averages</dt><dd>Average moves and time per play include unfinished plays. Average time per finish only counts finishes.</dd>
-            <dt>Top players</dt><dd>The 5 players with the most plays. Ties go to whoever has more finishes.</dd>
+            <dt>Top players</dt><dd>The 10 players with the most time played. The Players tab has everyone.</dd>
             <dt>Location</dt><dd>The city their internet connection appears to be in, so it's a rough guide. Phones off Wi-Fi often show a nearby bigger city, and a VPN can show anywhere. Recorded since this column was added.</dd>
             <dt>Player names</dt><dd>Everyone is “No name 1,” “No name 2” and so on from their first move, in the order they started playing. If they add a name after a finish, it shows here and on the leaderboard, and their number isn’t reused.</dd>
             <dt>Words spelled</dt><dd>Every play, by the most words spelled at one time, or as a finish.</dd>
@@ -240,8 +253,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     </div>
     <p class="error" id="page-error" role="alert" hidden></p>
     <div class="tabs" role="tablist" aria-label="Pages">
-      <button type="button" role="tab" id="tab-overview" aria-controls="numbers">Summary statistics</button>
-      <button type="button" role="tab" id="tab-players" aria-controls="everyone">Individual plays</button>
+      <button type="button" role="tab" id="tab-overview" aria-controls="numbers">Summary</button>
+      <button type="button" role="tab" id="tab-players" aria-controls="everyone">Plays</button>
+      <button type="button" role="tab" id="tab-people" aria-controls="people">Players</button>
+      <button type="button" role="tab" id="tab-places" aria-controls="places">Locations</button>
       <button type="button" role="tab" id="tab-workshop" aria-controls="workshop">Workshop</button>
       <button type="button" role="tab" id="tab-emails" aria-controls="emails">Emails</button>
     </div>
@@ -274,10 +289,12 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       <div class="card">
         <div class="head"><h2 id="pie-title"></h2><select class="pick" id="pie-pick" aria-label="What the pie shows"></select></div>
         <div class="pie" id="pie"></div>
+        <details id="pie-more"><summary id="pie-summary"></summary><div class="scroll"><table class="sums" id="t-pie"></table></div></details>
+        <button class="link more" id="see-places" type="button" hidden></button>
       </div>
       <div class="card"><h2>Puzzles</h2><div class="scroll"><table class="sums" id="t-puzzles"></table></div></div>
       <div class="card"><h2>Devices</h2><p class="dim" id="devices-note"></p><div class="scroll"><table class="sums" id="t-devices"></table></div></div>
-      <div class="card"><h2>Top players</h2><div class="scroll"><table class="sums" id="t-top"></table></div></div>
+      <div class="card"><div class="head"><h2>Top players</h2><button class="link" id="see-people" type="button"></button></div><div class="scroll"><table class="sums" id="t-top"></table></div></div>
       <div class="card"><div class="head"><h2>Latest plays</h2><button class="link" id="see-all" type="button"></button></div><div class="scroll"><table class="plays" id="t-players"></table></div></div>
       <div class="card">
         <div class="head"><h2>Words spelled</h2><select class="pick" id="stop-pick" aria-label="Puzzle"></select></div>
@@ -288,15 +305,36 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     </div>
     <div id="everyone" role="tabpanel" aria-labelledby="tab-players" hidden>
       <div class="card">
-        <div class="head"><h2>Individual plays</h2><p class="dim" id="all-note"></p></div>
+        <div class="head"><h2>Plays</h2><p class="dim" id="all-note"></p></div>
         <div class="scroll"><table class="plays" id="t-all"></table></div>
         <button class="pill more" id="all-more" type="button" hidden>Show more</button>
+      </div>
+    </div>
+    <div id="people" role="tabpanel" aria-labelledby="tab-people" hidden>
+      <div class="card">
+        <div class="head"><h2>Players</h2><label class="sort">Sort by <select class="pick" id="people-sort"></select></label></div>
+        <p class="dim" id="people-note"></p>
+        <div class="scroll"><table class="sums" id="t-people"></table></div>
+        <button class="pill more" id="people-more" type="button" hidden>Show more</button>
+      </div>
+    </div>
+    <div id="places" role="tabpanel" aria-labelledby="tab-places" hidden>
+      <div class="card">
+        <div class="head"><h2>Locations</h2><label class="sort">Sort by <select class="pick" id="places-sort"></select></label></div>
+        <p class="dim" id="places-note"></p>
+        <div class="scroll"><table class="sums" id="t-places"></table></div>
+        <button class="pill more" id="places-more" type="button" hidden>Show more</button>
       </div>
     </div>
     <dialog id="w-ask"><h2 id="w-ask-title"></h2><p id="w-ask-text"></p><p class="error" id="w-ask-error" role="alert"></p><div class="ask-row"><button class="link" id="w-ask-no" type="button"></button><button class="pill" id="w-ask-yes" type="button"></button></div></dialog>
     <div id="emails" role="tabpanel" aria-labelledby="tab-emails" hidden>
       <div class="card">
-        <div class="head"><h2>Send an email</h2><span class="dim" id="m-saved" role="status"></span></div>
+        <div class="head"><h2>Subscribers</h2><button class="link" id="copy-emails" type="button" hidden>Copy all emails</button></div>
+        <p id="emails-note" role="status"></p>
+        <div class="scroll"><table class="plays" id="t-emails"></table></div>
+      </div>
+      <details class="card key" id="send-email"><summary>Send an email</summary>
+        <p class="dim saved"><span id="m-saved" role="status"></span></p>
         <div class="mailer">
           <div class="fields">
             <label for="m-puzzle">Email</label><select class="pick" id="m-puzzle"></select>
@@ -308,17 +346,11 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
           </div>
           <iframe id="m-preview" title="What the email looks like" sandbox=""></iframe>
         </div>
-      </div>
+      </details>
       <div class="card" id="past-emails" hidden>
         <h2>Past emails</h2>
-        <div class="scroll"><table class="plays" id="t-past"></table></div>
-        <div class="head who"><h2>Who clicked</h2><select class="pick" id="p-puzzle" aria-label="Which email"></select></div>
-        <div class="scroll"><table class="plays" id="t-who"></table></div>
-      </div>
-      <div class="card">
-        <div class="head"><h2>Everyone on the list</h2><button class="link" id="copy-emails" type="button" hidden>Copy all emails</button></div>
-        <p id="emails-note" role="status"></p>
-        <div class="scroll"><table class="plays" id="t-emails"></table></div>
+        <dl class="mail-stats" id="p-stats"></dl>
+        <div class="reports" id="p-list"></div>
       </div>
     </div>
     <div id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden>
@@ -392,11 +424,11 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const $ = (id) => document.getElementById(id), API = globalThis.UW_API || "";
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } } };
   // Slices, in this order; checked for color blindness and against the card's brown. Grays are for what isn't one place.
-  const SLICES = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#9085e9"], PIES = [["place", "Location"], ["device", "Device"], ["puzzle", "Puzzle"]];
+  const SLICES = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#9085e9"], MORE = ["#9cc6f5", "#f2ab8b", "#86d9bd", "#eccd72", "#f0aac6", "#cfcaf8"], PIES = [["place", "Location"], ["device", "Device"], ["puzzle", "Puzzle"], ["source", "Where visits come from"]];
   const METRICS = [["visit", "Visits"], ["start", "Plays"], ["finish", "Finishes"], ["share", "Shares"]], CHARTS = [...METRICS, ["time", "Time played"]];
   const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
   let token = store.get("uw.stats"), days = 0, device = "", metric = "time", split = "place", stopAt = null, data = null, call = 0;
-  let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : location.hash === "#emails" ? "emails" : "overview", everyone = null; // everyone = { entries, players } so far
+  let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : location.hash === "#emails" ? "emails" : location.hash === "#players" ? "people" : location.hash === "#locations" ? "places" : "overview", everyone = null; // everyone = { entries, players } so far
 
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const num = (n) => n.toLocaleString("en-US"), many = (n, one, more = one + "s") => `${num(n)} ${n === 1 ? one : more}`;
@@ -449,16 +481,22 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   $("nocount").addEventListener("change", (e) => store.set("uw.nocount", e.target.checked ? true : null));
 
   let loadedAt = 0;
+  // The two long lists: everyone who has played, and everywhere they played from. The server sorts them, most first.
+  const LISTS = {
+    people: { one: "player", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Puzzles played"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Player", ...PLAYER_SUMS]; }, name: (r) => who(r) },
+    places: { one: "location", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Unique plays"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Location", "Time played", ...SUMS]; }, name: (r) => text(r.place || "Not recorded") }
+  };
   async function load(more = false) {
     if (!token) return gate();
     if (view === "workshop") return openWorkshop();
-    const mine = ++call, all = view === "players", mail = view === "emails", box = $(all ? "everyone" : mail ? "emails" : "numbers"); box.classList.add("loading");
+    const mine = ++call, all = view === "players", mail = view === "emails", list = LISTS[view], box = $(all ? "everyone" : mail ? "emails" : list ? view : "numbers"); box.classList.add("loading");
     try {
-      const skip = all && more && everyone ? everyone.players.length : 0;
-      const d = await ask(mail ? "/subscribers" : `/stats?days=${days}&device=${device}${all ? `&view=players&skip=${skip}` : ""}`, { headers: { authorization: "Bearer " + token } });
+      const skip = !more ? 0 : all && everyone ? everyone.players.length : list ? list.rows.length : 0;
+      const d = await ask(mail ? "/subscribers" : `/stats?days=${days}&device=${device}${all ? `&view=players&skip=${skip}` : list ? `&view=${view}&sort=${list.sort}&skip=${skip}` : ""}`, { headers: { authorization: "Bearer " + token } });
       if (mine !== call) return;
       $("gate").hidden = true; $("page").hidden = false; $("page-error").hidden = true;
       if (all) { everyone = skip ? { ...d, players: everyone.players.concat(d.players) } : d; renderEveryone(); }
+      else if (list) { list.rows = skip ? list.rows.concat(d.rows) : d.rows; list.entries = d.entries; renderList(view); }
       else if (mail) { listed = d.people; renderEmails(listed); await openMailer(); }
       else { data = d; render(); }
       loadedAt = Date.now();
@@ -482,7 +520,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const table = (id, heads, rows, none) => $(id).replaceChildren(el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { scope: "col", textContent: h })))),
     el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, ...r)) : [el("tr", {}, el("td", { colSpan: heads.length, textContent: none }))])));
   const text = (s) => el("td", { textContent: s });
-  // One row per game: the latest in Summary statistics, every one in Individual plays.
+  // One row per game: the latest 10 in Summary, every one in Plays.
   // The same name as on the leaderboard. The tooltip tells apart two people who picked the same one.
   const who = (p) => el("td", { textContent: p.name, title: p.number ? `Joined as No name ${p.number}` : "" });
   const playersTable = (id, rows) => { table(id, ["Player", "Puzzle", "Moves", "Time played", "Words", "Device", "Location", "Last played"], rows.map((r) => [
@@ -526,21 +564,30 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     $("m-subject").value = p.subject || `New unpuzzle: ${p.name}`; $("m-message").value = p.message || `Hey, it's Jake!\n\nThere's a new unpuzzle, and it's called ${p.name}. See how fast you can unpuzzle it.\n\nHave fun!\nJake`; $("m-address").value = mailer.address;
     $("m-saved").textContent = p.changed ? "Not saved yet" : ""; $("m-error").textContent = $("m-note").textContent = ""; mailState(); look();
   }
-  // How each email did. A click is a visit from the Play now button in someone's own copy.
+  // How each email did: totals for all of them, then a row for each that opens into its report. A click is a visit from
+  // the Play now button in someone's own copy.
   function renderPast() {
     const past = mailer.puzzles.filter((p) => p.sent).sort((a, b) => b.at - a.at); $("past-emails").hidden = !past.length; if (!past.length) return;
-    table("t-past", ["Email", "Sent", "Sent to", "Unique clicks", "Total clicks", "Click rate"], past.map((p) => {
-      const on = p.to.filter((x) => x.tracked), hit = on.filter((x) => x.clicks);
-      return [p.subject, p.welcome ? "When people sign up" : when(p.at), num(p.sent), ...(on.length ? [num(hit.length), num(on.reduce((n, x) => n + x.clicks, 0)), `${Math.round((100 * hit.length) / on.length)}%`] : ["Not tracked", "Not tracked", "Not tracked"])].map(text);
-    }), "");
-    if (!past.some((p) => p.id === opened)) opened = past[0].id;
-    $("p-puzzle").replaceChildren(...past.map((p) => el("option", { value: p.id, textContent: p.name }))); $("p-puzzle").value = opened; renderWho();
+    const tracked = past.flatMap((p) => p.to.filter((x) => x.tracked)), hits = tracked.filter((x) => x.clicks), rate = (hit, all) => (all ? `${Math.round((100 * hit) / all)}%` : "–");
+    const stat = (value, label, more) => el("div", {}, el("dt", { textContent: label }), el("dd", {}, value, ...(more ? [more] : [])));
+    $("p-stats").replaceChildren(stat(num(past.reduce((n, p) => n + p.sent, 0)), "Emails sent"), stat(num(hits.length), "Unique clicks"), stat(rate(hits.length, tracked.length), "Click rate"), stat(num(listed.filter((x) => x.stopped).length), "Unsubscribed"));
+    $("p-list").replaceChildren(...past.map((p) => {
+      const on = p.to.filter((x) => x.tracked), hit = on.filter((x) => x.clicks), missed = on.filter((x) => !x.clicks), old = p.to.filter((x) => !x.tracked), pc = on.length ? (100 * hit.length) / on.length : 0;
+      const bar = el("i", { className: "bar" }, el("b")); bar.firstChild.style.width = `${pc}%`; bar.setAttribute("aria-hidden", "true");
+      const person = (x) => el("li", {}, el("span", {}, el("strong", { textContent: listed.find((l) => l.email === x.email)?.name || "Hasn't played" }), el("small", { textContent: x.email })),
+        ...(x.clicks ? [el("span", { className: "when" }, el("span", { textContent: many(x.clicks, "click") }), el("small", { textContent: x.clicks > 1 ? `First ${when(x.first)}, last ${when(x.last)}` : when(x.first) }))] : []));
+      const group = (label, people) => (people.length ? [el("h3", { textContent: `${label} (${num(people.length)})` }), el("ul", {}, ...people.map(person))] : []);
+      const frame = el("iframe", { title: `The email: ${p.subject}` }); frame.setAttribute("sandbox", "");
+      const report = el("details", { className: "report", open: opened === p.id },
+        el("summary", {}, el("span", { className: "what" }, el("strong", { textContent: p.subject }), el("small", {}, el("em", { className: p.welcome ? "auto" : "", textContent: p.welcome ? "Automatic" : "Sent" }), p.welcome ? "To each person who signs up" : when(p.at))),
+          el("dl", {}, stat(num(p.sent), "Sent to"), stat(on.length ? num(hit.length) : "–", "Unique clicks"), stat(on.length ? num(on.reduce((n, x) => n + x.clicks, 0)) : "–", "Total clicks"), stat(rate(hit.length, on.length), "Click rate", on.length ? bar : null))),
+        el("div", { className: "inside" }, el("div", {}, ...group("Clicked", hit), ...group("Didn't click", missed),
+          ...(old.length ? [...group("Sent to", old), el("p", { className: "dim", textContent: "Clicks weren't tracked yet when this one went out." })] : [])), frame));
+      const see = async () => { if (!report.open || frame.srcdoc) return; try { frame.srcdoc = (await post({ action: "preview", id: p.id, subject: p.subject, message: p.message })).html; } catch (e) { /* opening it again tries again */ } };
+      report.addEventListener("toggle", () => { if (report.open) { opened = p.id; for (const x of $("p-list").children) if (x !== report) x.open = false; } else if (opened === p.id) opened = null; see(); }); see();
+      return report;
+    }));
   }
-  function renderWho() {
-    table("t-who", ["Email", "Name", "Clicked", "First click", "Last click", "Total clicks"], mailer.puzzles.find((p) => p.id === opened).to.map((x) => [
-      x.email, listed.find((l) => l.email === x.email)?.name || "Hasn't played", !x.tracked ? "Not tracked" : x.clicks ? "Yes" : "No", x.first ? when(x.first) : "–", x.last ? when(x.last) : "–", x.tracked ? num(x.clicks) : "–"].map(text)), "");
-  }
-  $("p-puzzle").addEventListener("change", (e) => { opened = e.target.value; renderWho(); });
   function mailState() {
     const p = chosen(), done = !p.welcome && p.sent && !p.left;
     for (const id of ["m-subject", "m-message", "m-address"]) $(id).readOnly = !!done; // what went out stays as it was
@@ -573,10 +620,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   });
   const hash = (h) => { try { window.history.replaceState(null, "", h || location.pathname + location.search); } catch (e) { /* not allowed in a preview */ } };
   function show(v) {
-    view = v; hash(v === "players" ? "#plays" : v === "workshop" ? "#workshop" : v === "emails" ? "#emails" : "");
+    view = v; hash(v === "players" ? "#plays" : v === "workshop" ? "#workshop" : v === "emails" ? "#emails" : v === "people" ? "#players" : v === "places" ? "#locations" : "");
     if (v !== "workshop") closeDraft();
     $("filters").hidden = $("foot").hidden = $("info-btn").hidden = v === "workshop" || v === "emails"; info(false);
-    for (const [name, box] of [["overview", "numbers"], ["players", "everyone"], ["workshop", "workshop"], ["emails", "emails"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
+    for (const [name, box] of [["overview", "numbers"], ["players", "everyone"], ["people", "people"], ["places", "places"], ["workshop", "workshop"], ["emails", "emails"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
     load();
   }
   $("tab-overview").addEventListener("click", () => show("overview"));
@@ -585,8 +632,29 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   $("tab-workshop").addEventListener("click", () => { closeDraft(); show("workshop"); });
   $("pie-pick").addEventListener("change", (e) => { split = e.target.value; pie(); });
   $("chart-pick").addEventListener("change", (e) => { metric = e.target.value; render(); });
-  $("see-all").addEventListener("click", () => { show("players"); $("tab-players").focus(); });
+  // From a summary to its own tab, at the top of the page.
+  for (const [id, tab] of [["see-all", "players"], ["see-people", "people"], ["see-places", "places"]]) $(id).addEventListener("click", () => { show(tab); $("tab-" + tab).focus({ preventScroll: true }); window.scrollTo(0, 0); });
+  for (const k of ["people", "places"]) {
+    $("tab-" + k).addEventListener("click", () => show(k)); $(k + "-more").addEventListener("click", () => load(true));
+    $(k + "-sort").append(...LISTS[k].sorts.map(([value, textContent]) => el("option", { value, textContent })));
+    $(k + "-sort").addEventListener("change", (e) => { LISTS[k].sort = e.target.value; load(); });
+  }
   $("all-more").addEventListener("click", () => load(true));
+
+  // Puzzles, Devices, Players and Locations share their columns, added up the same way. One player is one browser, so for
+  // them these count the different puzzles in place of "unique".
+  const SUMS = ["Unique plays", "Total plays", "Unique finishes", "Total finishes", "Finish rate", "Average moves per play", "Average time per play", "Average time per finish", "Unique shares", "Total shares", "Plays per player"];
+  const PLAYER_SUMS = ["Time played", ...SUMS.map((x) => ({ "Unique plays": "Puzzles played", "Unique finishes": "Puzzles finished", "Unique shares": "Puzzles shared", "Plays per player": "Plays per puzzle" })[x] || x)];
+  const sums = (p) => { const time = (ms) => (ms == null ? "–" : clock(ms)); return [num(p.plays.people), num(p.plays.total), num(p.completed.people), num(p.completed.total), pct(p.completed.total, p.plays.total) || "–", p.moves == null ? "–" : num(p.moves), time(p.ms), time(p.doneMs),
+    num(p.share.people), num(p.share.total), p.plays.people ? (p.plays.total / p.plays.people).toFixed(1) : "–"].map(text); };
+  function renderList(k) {
+    const { heads, name, one, sort, sorts, rows, entries } = LISTS[k];
+    table("t-" + k, heads, rows.map((r) => [name(r), text(spent(r.time)), ...sums(r)]), "Nobody has played in this range.");
+    const at = heads.indexOf(sorts.find((s) => s[0] === sort)[1]); // the sorted column stands out
+    for (const r of $("t-" + k).rows) r.cells[at]?.classList.add("sorted"); $("t-" + k).tHead.rows[0].cells[at].setAttribute("aria-sort", "descending");
+    $(k + "-sort").value = sort; $(k + "-more").hidden = rows.length >= entries;
+    $(k + "-note").textContent = !entries ? "" : rows.length < entries ? `Showing ${num(rows.length)} of ${many(entries, one)}` : many(entries, one);
+  }
 
   function render() {
     const t = data.totals;
@@ -597,23 +665,19 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     $("chart-title").textContent = `${CHARTS.find((m) => m[0] === metric)[1]} by day`;
     chart(); pie();
     table("t-days", ["Day", ...METRICS.flatMap(([, name]) => [`Unique ${name.toLowerCase()}`, `Total ${name.toLowerCase()}`]), "Time played"], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), ...METRICS.flatMap(([k]) => both(d[k])), text(spent(d.ms))]));
-    // Puzzles and Devices share their columns: one row each, added up the same way.
-    const SUMS = ["Unique plays", "Total plays", "Unique finishes", "Total finishes", "Finish rate", "Average moves per play", "Average time per play", "Average time per finish", "Unique shares", "Total shares", "Plays per player"];
-    const sums = (p) => { const time = (ms) => (ms == null ? "–" : clock(ms)); return [num(p.plays.people), num(p.plays.total), num(p.completed.people), num(p.completed.total), pct(p.completed.total, p.plays.total) || "–", p.moves == null ? "–" : num(p.moves), time(p.ms), time(p.doneMs),
-      num(p.share.people), num(p.share.total), p.plays.people ? (p.plays.total / p.plays.people).toFixed(1) : "–"].map(text); };
     table("t-puzzles", ["Puzzle", ...SUMS], data.puzzles.map((p) => {
       const name = el("td", {}, `${p.number}: ${p.name}`), level = el("span", { className: "level", textContent: p.level }); level.dataset.level = p.level; name.append(level);
       return [name, ...sums(p)];
     }));
     playersTable("t-players", data.players);
-    $("see-all").textContent = `See all ${num(data.entries)}`; $("see-all").hidden = !data.entries;
+    $("see-all").textContent = `See all ${many(data.entries, "play")}`; $("see-all").hidden = !data.entries;
     stops();
     $("devices-note").textContent = device ? "Always shows every device." : "";
     $("devices-note").hidden = !device;
     table("t-devices", ["Device", ...SUMS], data.devices.map((d) => [text(DEVICES.find((x) => x[0] === d.device)[1]), ...sums(d)]));
-    // One player is one browser, so in place of "unique" this counts the different puzzles.
-    table("t-top", ["Player", ...SUMS.map((x) => ({ "Unique plays": "Puzzles played", "Unique finishes": "Puzzles finished", "Unique shares": "Puzzles shared", "Plays per player": "Plays per puzzle" })[x] || x)], data.top.map((p) => [who(p), ...sums(p)]), "Nobody has played in this range.");
-    table("t-sources", ["Source", "Unique visits", "Total visits"], data.sources.map((s) => [text(s.source === "share" ? "Shared result" : s.source === "email" ? "Your emails" : s.source || "Typed in, texted or unknown"), ...both(s)]), "No visits in this range.");
+    table("t-top", ["Player", ...PLAYER_SUMS], data.top.map((p) => [who(p), text(spent(p.time)), ...sums(p)]), "Nobody has played in this range.");
+    $("see-people").textContent = `See all ${many(data.topEntries, "player")}`; $("see-people").hidden = !data.topEntries;
+    table("t-sources", ["Source", "Unique visits", "Total visits"], data.sources.slice(0, 8).map((s) => [text(sourceName(s.source)), ...both(s)]), "No visits in this range.");
   }
 
   // Every play by the most words spelled at once, with finishes at the end.
@@ -850,27 +914,45 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
      lines: the latest day first, then whichever day was last tapped or slid to. */
   const noHover = window.matchMedia("(hover: none)");
   const NS = "http://www.w3.org/2000/svg", svgEl = (tag, a = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
-  // Plays split by place, device or puzzle: a pie, with every slice's numbers beside it.
+  const sourceName = (s) => (s === "share" ? "Shared result" : s === "email" ? "Your emails" : s || "Typed in, texted or unknown");
+  // Plays split by place, device or puzzle, or visits by where they came from: a pie, with every slice's numbers beside it and every row in a table under it.
   function pie() {
-    $("pie-title").textContent = `Plays by ${PIES.find((p) => p[0] === split)[1].toLowerCase()}`;
+    const visits = split === "source", kind = visits ? "visit" : "play", noun = { place: "Location", device: "Device", puzzle: "Puzzle", source: "Source" }[split];
+    $("pie-title").textContent = visits ? "Where visits come from" : `Plays by ${noun.toLowerCase()}`;
     $("pie-pick").replaceChildren(...PIES.map(([value, textContent]) => el("option", { value, textContent }))); $("pie-pick").value = split;
-    let rows = split === "place" ? data.places.filter((p) => p.place).map((p) => [p.place, p.total])
-      : split === "device" ? data.devices.map((d) => [DEVICES.find((x) => x[0] === d.device)[1], !device || d.device === device ? d.plays.total : 0])
-        : data.puzzles.slice().reverse().map((p) => [p.name, p.plays.total]);
-    rows = rows.map(([name, n], i) => ({ name, n, i })).filter((r) => r.n);
+    const none = { people: 0, total: 0 };
+    let rows = (split === "place" ? data.places.map((p) => [p.place, p])
+      : split === "device" ? data.devices.map((d) => [DEVICES.find((x) => x[0] === d.device)[1], !device || d.device === device ? d.plays : none])
+        : visits ? data.sources.map((s) => [sourceName(s.source), s]) : data.puzzles.slice().reverse().map((p) => [p.name, p.plays])).map(([name, c], i) => ({ name, n: c.total, people: c.people, i })).filter((r) => r.n);
+    // Every row, before small ones are put together for the pie.
+    const every = rows.slice().sort((a, b) => !a.name - !b.name || b.n - a.n || a.i - b.i), total = every.reduce((n, r) => n + r.n, 0), part = (n) => { const p = Math.round((100 * n) / total); return p ? `${p}%` : "<1%"; };
+    $("pie-more").hidden = !total; $("pie-summary").textContent = `Show every ${noun.toLowerCase()} as a table`;
+    table("t-pie", [noun, `Unique ${kind}s`, `Total ${kind}s`, `Share of ${kind}s`], every.map((r) => [r.name || "Not recorded", num(r.people), num(r.n), part(r.n)].map(text)), "");
+    if (split === "place") rows = rows.filter((r) => r.name);
     if (rows.length > SLICES.length) rows.sort((a, b) => b.n - a.n || a.i - b.i);
-    const rest = rows.slice(SLICES.length).reduce((n, r) => n + r.n, 0), unknown = split === "place" ? (data.places.find((p) => !p.place) || { total: 0 }).total : 0;
-    rows = rows.slice(0, SLICES.length).map((r, i) => ({ ...r, c: SLICES[split === "place" || rest ? i : r.i % SLICES.length] }));
+    const unknown = split === "place" ? (data.places.find((p) => !p.place) || { total: 0 }).total : 0, left = (from) => rows.slice(from).reduce((n, r) => n + r.n, 0), colors = [...SLICES, ...MORE];
+    // The biggest get their own slice, and "Everywhere else" is never more than 35% of the total (Jake).
+    let shown = SLICES.length; const most = 0.35 * (left(0) + unknown);
+    while (left(shown) > most && shown < colors.length) shown++;
+    // Too many small cities for that? The rest go in by state or country, biggest first.
+    if (left(shown) > most) {
+      const by = new Map(); for (const r of rows.slice(shown)) { const area = r.name.split(", ").at(-1); by.set(area, (by.get(area) || 0) + r.n); }
+      rows = [...rows.slice(0, shown), ...[...by].map(([area, n], i) => ({ name: `Elsewhere in ${area}`, n, i })).sort((a, b) => b.n - a.n || a.i - b.i)];
+      while (left(shown) > most) shown++;
+    }
+    const rest = left(shown);
+    rows = rows.slice(0, shown).map((r, i) => ({ ...r, c: colors[(split === "place" || rest ? i : r.i) % colors.length] }));
+    const cities = split === "place" ? data.places.filter((p) => p.place).length : 0; $("see-places").hidden = !cities; $("see-places").textContent = `See all ${many(cities, "location")}`;
     if (rest) rows.push({ name: split === "place" ? "Everywhere else" : "Everything else", n: rest, c: "#a08c78" });
     if (unknown) rows.push({ name: "Not recorded", n: unknown, c: "#6b5444" });
     const box = $("pie"), sum = rows.reduce((n, r) => n + r.n, 0); box.classList.remove("on");
-    if (!sum) { box.replaceChildren(el("p", { className: "dim", textContent: "No plays in this range." })); return; }
-    const svg = svgEl("svg", { viewBox: "-101 -101 202 202", role: "img", "aria-label": `${$("pie-title").textContent}. The list beside it has every number.` }), list = el("ul");
+    if (!sum) { box.replaceChildren(el("p", { className: "dim", textContent: `No ${kind}s in this range.` })); return; }
+    const svg = svgEl("svg", { viewBox: "-101 -101 202 202", role: "img", "aria-label": `${$("pie-title").textContent}. The table under it has every number.` }), list = el("ul");
     let from = 0;
     rows.forEach((r) => {
       const to = from + r.n / sum, at = (f) => `${100 * Math.sin(2 * Math.PI * f)} ${-100 * Math.cos(2 * Math.PI * f)}`;
       const slice = r.n === sum ? svgEl("circle", { r: 100, fill: r.c }) : svgEl("path", { d: `M0 0L${at(from)}A100 100 0 ${to - from > 0.5 ? 1 : 0} 1 ${at(to)}Z`, fill: r.c });
-      const share = Math.round((100 * r.n) / sum), li = el("li", {}, el("span", { textContent: r.name }), el("b", { textContent: many(r.n, "play") }), el("span", { textContent: share ? `${share}%` : "<1%" }));
+      const li = el("li", {}, el("span", { textContent: r.name }), el("b", { textContent: many(r.n, kind) }), el("span", { textContent: part(r.n) }));
       li.style.setProperty("--c", r.c); from = to;
       for (const e of [slice, li]) {
         const pick = (on) => { box.querySelectorAll(".on").forEach((x) => x.classList.remove("on")); for (const x of [box, slice, li]) x.classList.toggle("on", on); };
