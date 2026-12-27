@@ -284,12 +284,12 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <div class="head"><h2 id="chart-title"></h2><select class="pick" id="chart-pick" aria-label="What the chart shows"></select></div>
         <p class="legend" id="chart-legend"><span style="--c:var(--people)">Unique</span><span style="--c:var(--total)">Total</span></p>
         <div class="plot" id="plot"></div>
-        <details><summary>Show every day as a table</summary><div class="scroll"><table class="sums" id="t-days"></table></div></details>
+        <details><summary>Data</summary><div class="scroll"><table class="sums" id="t-days"></table></div></details>
       </div>
       <div class="card">
         <div class="head"><h2 id="pie-title"></h2><select class="pick" id="pie-pick" aria-label="What the pie shows"></select></div>
         <div class="pie" id="pie"></div>
-        <details id="pie-more"><summary id="pie-summary"></summary><div class="scroll"><table class="sums" id="t-pie"></table></div></details>
+        <details id="pie-more"><summary>Data</summary><div class="scroll"><table class="sums" id="t-pie"></table></div></details>
         <button class="link more" id="see-places" type="button" hidden></button>
       </div>
       <div class="card"><h2>Puzzles</h2><div class="scroll"><table class="sums" id="t-puzzles"></table></div></div>
@@ -924,7 +924,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         : visits ? data.sources.map((s) => [sourceName(s.source), s]) : data.puzzles.slice().reverse().map((p) => [p.name, p.plays])).map(([name, c], i) => ({ name, n: c.total, people: c.people, i })).filter((r) => r.n);
     // Every row, before small ones are put together for the pie.
     const every = rows.slice().sort((a, b) => !a.name - !b.name || b.n - a.n || a.i - b.i), total = every.reduce((n, r) => n + r.n, 0), part = (n) => { const p = Math.round((100 * n) / total); return p ? `${p}%` : "<1%"; };
-    $("pie-more").hidden = !total; $("pie-summary").textContent = `Show every ${noun.toLowerCase()} as a table`;
+    $("pie-more").hidden = !total;
     table("t-pie", [noun, `Unique ${kind}s`, `Total ${kind}s`, `Share of ${kind}s`], every.map((r) => [r.name || "Not recorded", num(r.people), num(r.n), part(r.n)].map(text)), "");
     if (split === "place") rows = rows.filter((r) => r.name);
     if (rows.length > SLICES.length) rows.sort((a, b) => b.n - a.n || a.i - b.i);
