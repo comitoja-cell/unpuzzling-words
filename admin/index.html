@@ -209,7 +209,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
 @media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); gap: 36px; } .views { position: static; } }
 @media (max-width: 520px) { .tabs { justify-content: space-between; gap: 0; } .tabs button { padding: 0; font-size: clamp(14px, 4.3vw, 18px); white-space: nowrap; } .theme { font-size: 27px; } .paints { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 0; } .scale { grid-template-columns: repeat(4, minmax(0, 1fr)); } .counts { grid-template-columns: repeat(7, minmax(0, 1fr)); } .scale li { font-size: 14px; } .scale small { font-size: 13px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
 @media (max-width: 980px) { .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } .tile { grid-column: span 2; } .tile:nth-child(n + 4) { grid-column: span 3; } .key dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .tiles .tile { grid-column: span 3; } .tiles .tile:last-child { grid-column: 1 / -1; } .key dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .tiles .tile { grid-column: span 3; } .tiles .tile:first-child { grid-column: 1 / -1; } .key dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .wrap { padding-left: 14px; padding-right: 14px; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 4px; font-size: 17px; } .tile { padding: 12px; } .tile .big { font-size: 30px; } .tile .big small { font-size: 16px; } .card { padding: 14px; } }
 </style>
 </head>
@@ -419,7 +419,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } } };
   // Slices run from the brightest to the deepest blue, biggest first, in the same order as the list beside them.
   const SLICES = 6, MOST_SLICES = 12, RAMP = [[255, 255, 255], [150, 180, 255], [79, 126, 242], [42, 78, 176], [28, 50, 112]], PIES = [["place", "Location"], ["device", "Device"], ["puzzle", "Puzzle"], ["source", "Where visits come from"]];
-  const METRICS = [["visit", "Visits"], ["start", "Plays"], ["finish", "Finishes"], ["share", "Shares"]], CHARTS = [...METRICS, ["time", "Time played"]];
+  const METRICS = [["visit", "Visits"], ["start", "Plays"], ["finish", "Finishes"], ["share", "Shares"]], CHARTS = [["time", "Time played"], ...METRICS];
   const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
   let token = store.get("uw.stats"), days = 0, device = "", metric = "time", split = "puzzle", stopAt = null, data = null, call = 0;
   let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : location.hash === "#emails" ? "emails" : location.hash === "#players" ? "people" : location.hash === "#locations" ? "places" : "overview", everyone = null; // everyone = { entries, players } so far
@@ -650,13 +650,13 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
 
   function render() {
     const t = data.totals;
-    $("tiles").replaceChildren(...METRICS.map(([k, label]) => tile(k, el("span", { className: "name", textContent: label }),
-      el("span", { className: "big" }, num(t[k].people), el("small", { textContent: " unique" })), el("span", { className: "note", textContent: `${num(t[k].total)} total` }))), playTime(data.time));
+    $("tiles").replaceChildren(playTime(data.time), ...METRICS.map(([k, label]) => tile(k, el("span", { className: "name", textContent: label }),
+      el("span", { className: "big" }, num(t[k].people), el("small", { textContent: " unique" })), el("span", { className: "note", textContent: `${num(t[k].total)} total` }))));
     $("chart-pick").replaceChildren(...CHARTS.map(([value, textContent]) => el("option", { value, textContent }))); $("chart-pick").value = metric;
     $("chart-legend").hidden = metric === "time";
     $("chart-title").textContent = `${CHARTS.find((m) => m[0] === metric)[1]} by day`;
     chart(); pie();
-    table("t-days", ["Day", ...METRICS.flatMap(([, name]) => [`Unique ${name.toLowerCase()}`, `Total ${name.toLowerCase()}`]), "Time played"], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), ...METRICS.flatMap(([k]) => both(d[k])), text(spent(d.ms))]));
+    table("t-days", ["Day", "Time played", ...METRICS.flatMap(([, name]) => [`Unique ${name.toLowerCase()}`, `Total ${name.toLowerCase()}`])], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), text(spent(d.ms)), ...METRICS.flatMap(([k]) => both(d[k]))]));
     table("t-puzzles", ["Puzzle", ...SUMS], data.puzzles.map((p) => {
       const name = el("td", {}, `${p.number}: ${p.name}`), level = el("span", { className: "level", textContent: p.level }); level.dataset.level = p.level; name.append(level);
       return [name, ...sums(p)];
