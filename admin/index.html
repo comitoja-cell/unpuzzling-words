@@ -266,20 +266,6 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     </div>
     <div id="numbers" role="tabpanel" aria-labelledby="tab-overview">
       <div class="tiles" id="tiles" role="group" aria-label="Choose what the chart shows"></div>
-      <details class="card key"><summary>Key</summary>
-        <dl>
-          <div><dt>Visit</dt><dd>One trip to the site. Coming back after 30 minutes away counts as a new visit.</dd></div>
-          <div><dt>Move</dt><dd>A letter slid into an open space.</dd></div>
-          <div><dt>Play</dt><dd>A game with at least one move. Starting over makes a new play.</dd></div>
-          <div><dt>Finish</dt><dd>A play where every word was spelled.</dd></div>
-          <div><dt>Share</dt><dd>The Share button was clicked.</dd></div>
-          <div><dt>Time played</dt><dd>How long people spent playing. Pauses don’t count.</dd></div>
-          <div><dt>Unique</dt><dd>How many different browsers did something. Two plays in one browser count as one.</dd></div>
-          <div><dt>Total</dt><dd>How many times something happened. Two plays in one browser count as two.</dd></div>
-          <div><dt>Finish rate</dt><dd>Total finishes out of total plays.</dd></div>
-          <div><dt>Player</dt><dd>A browser with at least one play. One person on a phone and a laptop is two players.</dd></div>
-        </dl>
-      </details>
       <div class="card">
         <div class="head"><h2 id="chart-title"></h2><select class="pick" id="chart-pick" aria-label="What the chart shows"></select></div>
         <p class="legend" id="chart-legend"><span style="--c:var(--people)">Unique</span><span style="--c:var(--total)">Total</span></p>
@@ -301,6 +287,20 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <p id="stop-note"></p>
         <div class="stops" id="stops"></div>
       </div>
+      <details class="card key"><summary>Key</summary>
+        <dl>
+          <div><dt>Visit</dt><dd>One trip to the site. Coming back after 30 minutes away counts as a new visit.</dd></div>
+          <div><dt>Move</dt><dd>A letter slid into an open space.</dd></div>
+          <div><dt>Play</dt><dd>A game with at least one move. Starting over makes a new play.</dd></div>
+          <div><dt>Finish</dt><dd>A play where every word was spelled.</dd></div>
+          <div><dt>Share</dt><dd>The Share button was clicked.</dd></div>
+          <div><dt>Time played</dt><dd>How long people spent playing. Pauses don’t count.</dd></div>
+          <div><dt>Unique</dt><dd>How many different browsers did something. Two plays in one browser count as one.</dd></div>
+          <div><dt>Total</dt><dd>How many times something happened. Two plays in one browser count as two.</dd></div>
+          <div><dt>Finish rate</dt><dd>Total finishes out of total plays.</dd></div>
+          <div><dt>Player</dt><dd>A browser with at least one play. One person on a phone and a laptop is two players.</dd></div>
+        </dl>
+      </details>
     </div>
     <div id="everyone" role="tabpanel" aria-labelledby="tab-players" hidden>
       <div class="card">
