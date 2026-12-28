@@ -196,7 +196,6 @@
     cursor = null;
     const startTile = (restore && restore.cursor != null && tileAt[restore.cursor]) || movableTiles()[0] || tiles[0];
     setCursor(startTile);
-    sound.cast(theme);
     buildWordList();
     renderHudAverage(); loadAverage(theme.id);
     showLevel($("puzzle-level"), theme); $("words-label").textContent = wordsText(theme);
@@ -743,6 +742,7 @@
         if (!AC) return null;
         ac = new AC();
         master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
+        ready();
       } catch (e) { ac = null; }
       return ac;
     }
@@ -849,6 +849,7 @@
       const p = RELEASED.find((t) => t.id === play[1]) || CURRENT;
       setColors(p); requestAnimationFrame(fitName);
       if (p !== theme || won) newGame(savedGame(p) || { theme: p.id });
+      sound.cast(theme);
       if (moves === 0 && clock() === 0 && !TESTING) openHelp(); // only a fresh game starts with the instructions
       else { resume(); focusBoard(); }
     } else {
