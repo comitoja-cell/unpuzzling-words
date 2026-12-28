@@ -159,7 +159,7 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--accent); 
 .az { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 34px; } .az table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: lining-nums tabular-nums; } .az :is(thead, tbody) :is(th, td) { padding: 0; border: 0; text-align: center; vertical-align: middle; } .az td { font-weight: 400; } .az thead tr th { padding-bottom: 6px; font-weight: 400; color: var(--dim); font-size: 14px; line-height: 1.2; white-space: nowrap; } .az :is(thead, tbody) tr > :first-child { width: 30px; text-align: left; } .az tr > :nth-child(3) { width: 104px; }
 .az tbody tr { height: 34px; border-top: 1px solid var(--line); } .az tbody th { color: var(--accent); font: 700 16px/1 Cinzel, Georgia, serif; } .az .step { display: flex; align-items: center; justify-content: space-between; } .az .step b { min-width: 24px; font-weight: 600; } .az .none > :not(:nth-child(3)), .az .none .step b { opacity: 0.4; }
 .az button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; } .az button:hover:enabled { background: var(--hover); } .az button:disabled { opacity: 0.25; cursor: default; } .az svg { width: 12px; height: 12px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; }
-.az .mine .step b { min-width: 26px; padding: 1px 4px; border-radius: 6px; background: var(--accent); color: var(--on); } .az .zero { color: var(--dim); opacity: 0.6; } .az.wait .step b, .az.wait td:last-child { opacity: 0.55; }
+.az .mine .step b { min-width: 26px; padding: 1px 4px; border-radius: 6px; background: var(--accent); color: var(--on); } .az .zero { color: var(--dim); opacity: 0.6; } .az-foot #w-swap { flex-basis: 100%; margin: 0; color: #f0b35a; } .v-board.old { opacity: 0.35; } .az.wait .step b, .az.wait td:last-child { opacity: 0.55; }
 .az-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 30px; margin-top: 8px; font-size: 16px; } .az-foot p:empty, .az-foot [hidden] { display: none; } #w-all { display: none; }
 .sim { margin-top: 18px; } #w-result:empty { display: none; } #w-result { margin-top: 14px; } #w-result .yes { display: flex; align-items: center; gap: 8px; } #w-result .yes svg { flex: none; width: 13px; height: 13px; fill: none; stroke: #6cbf70; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #w-result p + p { margin-top: 4px; }
 .meter { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin: 16px 0 12px; color: var(--dim); font-size: 15px; } .meter span::before { content: ""; display: block; height: 6px; margin-bottom: 8px; border-radius: 4px; background: var(--c); } .meter span[aria-current] { color: var(--text); font-weight: 600; } .meter i { position: absolute; top: -5px; width: 16px; height: 16px; margin-left: -8px; border: 3px solid var(--bg); border-radius: 50%; background: var(--text); }
@@ -378,7 +378,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
               <div id="w-tiles" hidden>
                 <dl class="sums" id="w-sums"></dl>
                 <div class="az" id="w-az"></div>
-                <div class="az-foot"><button class="link" id="w-all" type="button"></button><button class="link" id="w-reset" type="button">Reset letters</button><p class="dim" id="w-swap" role="status"></p></div>
+                <div class="az-foot"><button class="link" id="w-all" type="button"></button><button class="link" id="w-reset" type="button">Reset letters</button><p id="w-swap" role="status"></p></div>
                 <p class="warn" id="w-advice" role="status" hidden></p>
                 <div class="sim"><button class="pill line" id="w-sim" type="button">Simulate</button><div id="w-result" role="status"></div></div>
               </div>
@@ -414,7 +414,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
 <script src="../config.js?v=1.28.0"></script>
 <script src="../palette.js?v=1.28.0"></script>
 <script src="../themes.js?v=1.28.0"></script>
-<script src="builder.js?v=1.31.0"></script>
+<script src="builder.js?v=1.31.1"></script>
 <script>
 (() => {
   "use strict";
@@ -727,9 +727,9 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   function openDraft(p) {
     draft = p; hash("#workshop/" + p.id);
     $("shelf").hidden = true; $("bench").hidden = false; $("w-saved").textContent = p.updated ? "Saved" : ""; $("w-error").textContent = ""; $("w-word").value = "";
-    $("w-name").value = p.name; slot = "primary"; boardState = ""; tiles = null; kept = p.set || {}; swapped = ""; sim = null;
-    if (p.board && B.problem(p.words, p.board)) p.board = null; // never keep a board that can't be won: a new one is made below
-    drawDraft(); if (!p.board) plan(0); window.scrollTo(0, 0);
+    $("w-name").value = p.name; slot = "primary"; boardState = ""; sim = null;
+    if (p.board && !byHand(p) && B.problem(p.words, p.board)) p.board = null; // never keep a board that can't be won: a new one is made below
+    drawDraft(); if (!fits(p)) plan(0); window.scrollTo(0, 0);
   }
   function closeDraft() {
     if (!draft) return;
@@ -796,26 +796,28 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   }
 
   /* the board: made quietly whenever the words change */
-  // draft.set = { O: 14 }: how many tiles the letters chosen by hand get. The Workshop picks the rest.
-  // tiles: every letter's count while a changed board is being made. kept: draft.set as of the last board that worked.
-  let boardState = "", tiles = null, kept = {}, swapped = "", sim = null;
+  // The Workshop picks the letters for the first board. From the first letter Jake changes, they're all his: draft.set = { O: 14 }
+  // holds the ones he changed, draft.board the rest, and nothing is added or taken out for him. Until his letters come to 60
+  // and make a winnable board, draft.board is the last one that worked, and the draft can't be tested or released.
+  // boardState: "building", "few" words, "count" (not 60 letters, or too few of one), "none" (no board fits), "" (ready).
+  let boardState = "", sim = null;
   const boardOf = (p) => p.board || globalThis.UW_THEMES.filter((t) => t.id === p.id).map((t) => ({ start: t.start }))[0]; // Coffee's isn't in the database
-  const ALPHABET = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"], an = (c) => ("AEFHILMNORSX".includes(c) ? "an " : "a ") + c;
-  const tilesNow = () => tiles || (draft.board ? B.tilesOf(draft.board.start) : null);
+  const ALPHABET = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"], byHand = (p) => Object.keys(p.set || {}).length > 0;
+  const tilesNow = (p = draft) => (p.board ? { ...B.tilesOf(p.board.start), ...p.set } : null), onBoard = (have) => Object.values(have).reduce((a, b) => a + b, 0);
+  // Whether the draft's board is the one its words and letters ask for.
+  const fits = (p) => { if (!p.board || B.problem(p.words, p.board)) return false; const has = B.tilesOf(p.board.start); return Object.entries(p.set || {}).every(([c, n]) => (has[c] || 0) === n); };
   const sharedIn = (words, have) => ALPHABET.reduce((n, c) => n + Math.max(0, words.join("").split(c).length - 1 - (have[c] || 0)), 0);
-  // New words keep the letters chosen by hand, as far as the words can do with them.
-  function newWords() {
-    draft.board = tiles = null; swapped = "";
-    draft.set = Object.fromEntries(Object.entries(draft.set || {}).map(([c, n]) => [c, Math.max(n, B.fewest(draft.words, c))]));
+  // What's left to do before a board can be made: "" when nothing is.
+  function toDo(words, have) {
+    const extra = onBoard(have) - B.TILES, lacks = ALPHABET.map((c) => [c, B.fewest(words, c) - (have[c] || 0)]).filter(([, n]) => n > 0).map(([c, n]) => `${n} more ${c}`);
+    return [extra > 0 ? `Take out ${many(extra, "letter")} to get back to ${B.TILES}.` : extra < 0 ? `Add ${many(-extra, "letter")} to get back to ${B.TILES}.` : "", lacks.length ? `Your words need ${list(lacks)}.` : ""].filter(Boolean).join(" ");
   }
-  // One more or one fewer of a letter. The board always has 60 tiles, so another letter makes room or fills in. The old
-  // board stays until the new one is ready, in case the words can't be spelled with those letters.
+  // New words get new letters, unless the letters are Jake's.
+  function newWords() { sim = null; if (!draft.words.length) draft.set = {}; if (!byHand(draft)) draft.board = null; }
   function step(c, by) {
-    const next = B.swap(draft.words, tilesNow(), c, by, draft.set); if (!next) return;
-    tiles = next.tiles; draft.set = { ...draft.set, [c]: tiles[c] || 0 }; swapped = by > 0 ? `Added ${an(c)}, took out ${an(next.other)}.` : `Took out ${an(c)}, added ${an(next.other)}.`;
-    $("w-error").textContent = ""; plan(350);
+    draft.set = { ...draft.set, [c]: (tilesNow()[c] || 0) + by }; $("w-error").textContent = ""; plan(350); changed();
   }
-  $("w-reset").addEventListener("click", () => { draft.set = {}; tiles = null; swapped = ""; $("w-error").textContent = ""; plan(0); });
+  $("w-reset").addEventListener("click", () => { draft.set = {}; draft.board = null; $("w-error").textContent = ""; plan(0); changed(); });
   let few = true; // phones start with only the letters in use
   $("w-all").addEventListener("click", () => { few = !few; drawDraft(); });
   /* how hard it plays */
@@ -855,17 +857,15 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   function plan(delay = 900) {
     clearTimeout(buildTimer); const run = ++building, p = draft;
     if (p.words.length < B.MIN_WORDS) { boardState = "few"; return drawDraft(); }
+    const have = tilesNow(p);
+    if (have && fits(p)) { boardState = ""; return drawDraft(); }
+    if (have && toDo(p.words, have)) { boardState = "count"; return drawDraft(); }
     boardState = "building"; drawDraft();
     buildTimer = setTimeout(async () => {
-      const set = tiles ? Object.fromEntries(ALPHABET.map((c) => [c, tiles[c] || 0])) : p.set || {};
-      const board = await B.build(p.words, { set, seconds: p.board ? 10 : 15, stop: () => run !== building });
+      const set = have ? Object.fromEntries(ALPHABET.map((c) => [c, have[c] || 0])) : p.set || {};
+      const board = await B.build(p.words, { set, seconds: 15, stop: () => run !== building });
       if (run !== building || draft !== p) return;
-      tiles = null; boardState = board || p.board ? "" : "none";
-      if (!board && p.board) { // only the letters changed, so the board from before still works
-        p.set = kept; swapped = ""; $("w-error").textContent = "Couldn't find a winnable board with those letters, so they're back to how they were."; return drawDraft();
-      }
-      if (board) kept = p.set || {};
-      p.board = board; board ? changed() : drawDraft();
+      boardState = board ? "" : "none"; if (board) { p.board = board; changed(); } else drawDraft();
     }, delay);
   }
   function drawDraft() {
@@ -876,32 +876,34 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     $("w-scale").replaceChildren(...B.LEVELS.map((l) => { const li = el("li", {}, l.name, el("small", { textContent: l.to === Infinity ? `${l.from} or more` : `${l.from} to ${l.to}` })); li.dataset.level = l.name; if (l.name === level) li.setAttribute("aria-current", "true"); return li; }));
     // every letter: how many the words use, how many tiles it has, and the difference
     const ready = !!d.board && !boardState, have = tilesNow(), used = d.words.join(""), inWords = (c) => used.split(c).length - 1, over = (c) => (have[c] || 0) - inWords(c);
-    const won = ready && !B.problem(d.words, d.board), shared = have ? sharedIn(d.words, have) : 0, spare = B.TILES - n + shared, signed = (k) => (k > 0 ? `+${k}` : k < 0 ? `\u2212${-k}` : "0");
+    const won = ready && !B.problem(d.words, d.board), all = have ? onBoard(have) : 0, shared = have ? sharedIn(d.words, have) : 0, spare = all - n + shared, todo = have ? toDo(d.words, have) : "", signed = (k) => (k > 0 ? `+${k}` : k < 0 ? `\u2212${-k}` : "0");
     $("w-tiles").hidden = !used;
-    $("w-sums").replaceChildren(...[["In the words", num(n)], ["On the board", have ? num(B.TILES) : "–"], ["Difference", have ? signed(B.TILES - n) : "–", have ? `${num(spare)} spare, ${num(shared)} shared` : boardState === "building" ? "Making the board…" : ""]].map(([dt, dd, more]) => el("div", {}, el("dt", { textContent: dt }), el("dd", {}, dd, ...(more ? [el("small", { textContent: more })] : [])))));
+    $("w-sums").replaceChildren(...[["In the words", num(n)], ["On the board", have ? num(all) : "–", have && all !== B.TILES ? (all > B.TILES ? `${num(all - B.TILES)} too many` : `${num(B.TILES - all)} too few`) : ""], ["Difference", have ? signed(all - n) : "–", have ? `${num(spare)} spare, ${num(shared)} shared` : boardState === "building" ? "Making the board…" : ""]].map(([dt, dd, more]) => el("div", {}, el("dt", { textContent: dt }), el("dd", {}, dd, ...(more ? [el("small", { textContent: more })] : [])))));
     const focused = document.activeElement?.dataset?.step, unused = ALPHABET.filter((c) => !inWords(c) && !have?.[c]);
     const stepper = (c, by) => {
-      const b = el("button", { type: "button", onclick: () => step(c, by) }), next = have && B.swap(d.words, have, c, by, d.set); b.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${by > 0 ? "M2 6h8M6 2v8" : "M2 6h8"}"/></svg>`;
+      const b = el("button", { type: "button", onclick: () => step(c, by) }), next = have && (by > 0 ? (have[c] || 0) < B.TILES : (have[c] || 0) > B.fewest(d.words, c)); b.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${by > 0 ? "M2 6h8M6 2v8" : "M2 6h8"}"/></svg>`;
       b.dataset.step = c + by; b.disabled = !next; b.setAttribute("aria-label", by > 0 ? `One more ${c}` : `One fewer ${c}`);
-      b.title = !have || next ? "" : by < 0 ? (have[c] ? `One word needs ${have[c] === 1 ? "it" : `all ${have[c]}`}.` : "") : "Every other letter is set by you or needed."; return b;
+      b.title = have?.[c] && !next && by < 0 ? `One word needs ${have[c] === 1 ? "it" : `all ${have[c]}`}.` : ""; return b;
     };
     $("w-az").replaceChildren(...[ALPHABET.slice(0, 13), ALPHABET.slice(13)].map((half) => el("table", {}, el("thead", {}, el("tr", {}, ...["", "Words", "Board", "Diff."].map((h) => el("th", { scope: "col", textContent: h })))),
       el("tbody", {}, ...half.map((c) => el("tr", { className: `${unused.includes(c) ? "none" : ""} ${c in (d.set || {}) ? "mine" : ""}` }, el("th", { scope: "row", textContent: c }), text(inWords(c)), el("td", {}, el("div", { className: "step" }, stepper(c, -1), el("b", { textContent: have ? have[c] || 0 : "–" }), stepper(c, 1))), el("td", { className: have && over(c) ? "" : "zero", textContent: have ? signed(over(c)) : "–" })))))));
     if (focused) $("w-az").querySelector(`[data-step="${focused}"]`)?.focus();
     $("w-az").classList.toggle("wait", boardState === "building"); $("w-az").classList.toggle("few", few);
     $("w-all").hidden = !unused.length; $("w-all").textContent = few ? "Show unused letters" : "Hide unused letters";
-    $("w-reset").hidden = !Object.keys(d.set || {}).length; $("w-swap").textContent = swapped;
+    $("w-reset").hidden = !byHand(d); $("w-swap").textContent = todo;
     drawSim(ready, won);
-    $("w-advice").textContent = have && !sim?.level ? advice(d.words, shared) : ""; $("w-advice").hidden = !$("w-advice").textContent;
+    $("w-advice").textContent = ready && !sim?.level ? advice(d.words, shared) : ""; $("w-advice").hidden = !$("w-advice").textContent;
     drawColors();
     const pair = B.hidden(d.words); $("w-hidden").hidden = !pair; $("w-hidden").textContent = pair ? `${B.hiddenText(pair)} Remove one of them to release this unpuzzle.` : "";
-    if (boardState === "none") $("w-error").textContent = "These words don't fit on one board. Remove one, or swap a long one for something shorter." + (Object.keys(d.set || {}).length ? " Reset letters can help too." : "");
+    if (boardState === "none") $("w-error").textContent = byHand(d) ? "" : "These words don't fit on one board. Remove one, or swap a long one for something shorter.";
+    if (boardState === "none" && byHand(d)) $("w-swap").textContent = "Couldn't find a winnable board with these letters. Try swapping one for a letter with a minus.";
     $("w-test").disabled = !ready;
     $("w-release").disabled = !(d.name.trim() && level && won && !pair && P.works(d.primary, d.secondary));
     // the two mini screens
     for (const [k, v] of Object.entries(P.palette(d.primary, d.secondary))) $("w-views").style.setProperty(k, v);
     $("v-name").textContent = d.name.trim() || "Your theme"; $("v-level").textContent = level; $("v-level").dataset.level = level; $("v-level").hidden = !level;
     $("v-words").replaceChildren(...d.words.slice().sort().map((w) => el("li", { textContent: w })));
+    $("v-board").classList.toggle("old", !!d.board && !ready);
     $("v-board").replaceChildren(...[...(d.board ? d.board.start : " ".repeat(64))].map((c) => el("i", { className: c === "." ? "gap" : "", textContent: c === "." ? "" : c })));
   }
 

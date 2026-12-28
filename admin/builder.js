@@ -54,29 +54,10 @@
     for (const [f, t] of board.solution) { if (!beside(f)?.includes(t) || b[f] === "." || b[t] !== ".") return "The solution has a slide that isn't allowed."; b[t] = b[f]; b[f] = "."; }
     return spelled(b, words).length === words.length ? "" : "The solution doesn't spell every word.";
   }
-  const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   /** How many tiles of each letter a board has: { A: 4, ... }. */
   const tilesOf = (start) => count(start.replace(/\./g, ""));
   /** The fewest tiles of a letter these words can do with: as many as the word that uses it most. */
   const fewest = (words, c) => Math.max(0, ...words.map((w) => w.split(c).length - 1));
-  /** One more (by = 1) or one fewer (by = -1) tile of a letter. A board always has 60, so another letter gives its place
-      up or takes the free one: { tiles, other }, or null if none can. Letters in `mine` were set by hand and stay as they are. */
-  function swap(words, tiles, c, by, mine = {}) {
-    const need = count(words.join("")), have = (x) => tiles[x] || 0, over = (x) => have(x) - (need[x] || 0);
-    if (by < 0 && have(c) <= fewest(words, c)) return null;
-    const free = [...new Set([...Object.keys(tiles), ...Object.keys(need)])].filter((x) => x !== c && !(x in mine)).sort();
-    const best = (list, by) => list.reduce((a, x) => (a === null || by(x) > by(a) ? x : a), null);
-    let other;
-    if (by > 0) { const can = free.filter((x) => have(x) > fewest(words, x)); other = best(can.filter((x) => over(x) > 0), over) ?? best(can, over); } // a spare one first, then one that can be shared
-    else {
-      const short = free.filter((x) => over(x) < 0), missing = Object.keys(need).reduce((n, x) => n + Math.max(0, -over(x)), 0);
-      other = (over(c) > 0 && missing > shortFor(words) ? best(short, (x) => -over(x)) : null) ?? best(free.filter((x) => need[x] && over(x) >= 0), (x) => -over(x)) ?? best(free, (x) => -over(x));
-    }
-    if (other == null) return null;
-    const next = { ...tiles, [c]: have(c) + by, [other]: have(other) - by };
-    for (const x in next) if (!next[x]) delete next[x];
-    return { tiles: next, other };
-  }
 
   const slidesFor = (words) => ({ "": 200, Easy: 200, Medium: 400 })[levelOf(words)] || 6000; // 6000 is a full scramble
 
@@ -227,5 +208,5 @@
     return { effort: Math.log10(Math.max(1, tries / Math.max(1, solved))), solved };
   }
 
-  globalThis.UW_BUILDER = { N, TILES, GAPS, MIN_WORDS, MIN_LETTERS, MIN_LEN, MAX_LEN, LEVELS, letters, levelOf, hidden, hiddenText, shortFor, adviceFor, canShare, sharedLimits, sharedLetters, spareLetters, problem, readWord, spelled, build, tilesOf, fewest, swap, simulate, playsLike, placeOf };
+  globalThis.UW_BUILDER = { N, TILES, GAPS, MIN_WORDS, MIN_LETTERS, MIN_LEN, MAX_LEN, LEVELS, letters, levelOf, hidden, hiddenText, shortFor, adviceFor, canShare, sharedLimits, sharedLetters, spareLetters, problem, readWord, spelled, build, tilesOf, fewest, simulate, playsLike, placeOf };
 })();

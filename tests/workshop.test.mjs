@@ -250,21 +250,16 @@ test("a word hidden inside another, forward or backward, can't be added or relea
 
 const NOISE = "BOOM BOING SPLOOSH WHOOSH ZOOM OINK HONK CROAK KNOCK GONG PLOP".split(" ");
 const total = (tiles) => Object.values(tiles).reduce((a, b) => a + b, 0);
-test("any letter can be added or taken away, the board keeps 60 tiles, and it can still be won", async () => {
+test("a board is made with exactly the letters asked for, and it can be won", async () => {
   assert.equal(B.levelOf(NOISE), "Medium");
   const some = await B.build(NOISE, { set: { O: 19 }, seconds: 60 });
   assert.equal(B.tilesOf(some.start).O, 19); assert.equal(B.problem(NOISE, some), "");
-  let tiles = B.tilesOf(some.start); const mine = { O: 19 };
-  for (const [c, by] of [["O", 1], ["Q", 1], ["K", -1], ["H", -1], ["N", 1], ["Q", -1]]) {
-    const was = tiles[c] || 0, next = B.swap(NOISE, tiles, c, by, mine); tiles = next.tiles; mine[c] = tiles[c] || 0;
-    assert.equal(tiles[c] || 0, was + by); assert.equal(total(tiles), 60); assert.notEqual(next.other, c);
-    for (const x in mine) assert.equal(tiles[x] || 0, mine[x], x); // what was set by hand stays
-    for (const x of new Set(NOISE.join(""))) assert.ok(tiles[x] >= B.fewest(NOISE, x), x);
-  }
+  const tiles = { ...B.tilesOf(some.start) }; // a Q in, and one of the letters there are most spare of out
+  const spare = B.spareLetters(NOISE, some.start).find((c) => c !== "O"); tiles.Q = 1; tiles[spare]--; assert.equal(total(tiles), 60);
   const all = Object.fromEntries([..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((c) => [c, tiles[c] || 0])), exact = await B.build(NOISE, { set: all, seconds: 60 });
   assert.deepEqual(B.tilesOf(exact.start), Object.fromEntries(Object.entries(tiles))); assert.equal(B.problem(NOISE, exact), "");
   assert.ok(solved({ size: 8, words: NOISE, tiles: exact.tiles, start: exact.start }, exact.solution));
-  assert.equal(B.swap(NOISE, { ...tiles, K: 2 }, "K", -1), null); // KNOCK needs both
+  assert.equal(B.fewest(NOISE, "K"), 2); // KNOCK needs both
   assert.equal(await B.build(NOISE, { set: { ...all, O: 1 }, seconds: 1 }), null); // SPLOOSH needs two
 });
 
