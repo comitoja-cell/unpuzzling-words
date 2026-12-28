@@ -93,7 +93,7 @@ kbd {
 .pill-solid { background: var(--brown); color: var(--gold); }
 .pill-solid:hover { background: var(--tile); }
 
-#view-leaderboard, #view-unpuzzles { place-items: start center; }
+#view-leaderboard, #view-unpuzzles { place-items: start center; grid-template-columns: minmax(0, 1fr); }
 .scores { width: min(100%, 680px); }
 .scores-back { display: inline-block; padding: 10px 0; color: inherit; text-underline-offset: 4px; }
 .scores-title { margin: 16px 0 0; font-family: var(--font-display); font-weight: 900; font-size: clamp(32px, 7vw, 52px); line-height: 1.05; }
@@ -536,6 +536,8 @@ kbd {
 
 /* ---------- responsive ---------- */
 /* controls get their own row under the title; board and list sit side by side, centered together */
+/* narrow computer windows: no room for the shortcut keys beside the controls (How to play lists them) */
+@media (max-width: 1119px) { .tool kbd { display: none; } }
 @media (max-width: 999px) {
   .page { --chrome: 322px; --list: 146px; --board: clamp(320px, min(100vh - var(--chrome), 100vw - 202px), 680px); }
   .masthead { grid-template: "menu brand ." auto "tools tools tools" auto / 44px 1fr 44px; gap: 6px 0; }

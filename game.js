@@ -621,7 +621,7 @@
     $("win-moves").textContent = `${finished.moves.length} move${finished.moves.length === 1 ? "" : "s"}`;
     renderAverage();
     renderPlace();
-    $("btn-next").hidden = TESTING || !nextUp(finished.puzzle);
+    if ($("btn-next")) $("btn-next").hidden = TESTING || !nextUp(finished.puzzle);
     $("name-error").textContent = ""; $("name-submit").disabled = false;
     $("admire-bar").hidden = true;
     $("win").hidden = false;
@@ -1010,8 +1010,9 @@
   $("emails-close").addEventListener("click", closeOverlays);
   $("btn-admire").addEventListener("click", admire);
   $("btn-share").addEventListener("click", shareResult);
-  $("btn-next").addEventListener("click", playNext);
-  $("btn-ranks").addEventListener("click", () => showLeaderboard(finished.puzzle));
+  // ?. : a phone can hold the last version's page for a while, without these two. The game must still start.
+  $("btn-next")?.addEventListener("click", playNext);
+  $("btn-ranks")?.addEventListener("click", () => showLeaderboard(finished.puzzle));
   $("admire-share").addEventListener("click", shareResult);
   $("admire-add").addEventListener("click", () => showWin());
   $("name-form").addEventListener("submit", submitName);
