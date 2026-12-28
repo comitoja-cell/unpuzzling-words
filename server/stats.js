@@ -90,6 +90,19 @@ const named = (rows, puzzles) => ({
   players: rows.map(({ puzzle, entries, place, ...r }) => { const t = puzzles.find((x) => x.id === puzzle); return { ...r, place: place ? place.slice(15) : "", puzzle: t ? t.name : puzzle, of: t ? t.words.length : r.words }; })
 });
 
+// For the pie: plays by state inside the US, and by country everywhere else.
+const STATES = Object.fromEntries("AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,DC Washington DC,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming".split(",").map((s) => [s.slice(0, 2), s.slice(3)]));
+// The state (as two letters) or country at the end of a saved place: "NJ" from "Jersey City, NJ", "France" from "Paris, France".
+const AREA = "CASE WHEN instr(place, ', ') THEN substr(place, instr(place, ', ') + 2) ELSE place END";
+function areasOf(rows) {
+  const by = new Map();
+  for (const r of rows) {
+    const name = STATES[r.id] || (r.id === "Georgia" ? "Georgia (country)" : r.id), had = by.get(name) || { people: 0, total: 0 };
+    by.set(name, { area: name, people: had.people + r.people, total: had.total + r.total });
+  }
+  return [...by.values()].sort((a, b) => b.total - a.total || (a.area < b.area ? -1 : 1));
+}
+
 export async function stats(url, req, env, out, now = Date.now()) {
   if (!(await signedIn(req, env, now))) return { status: 401, body: { error: "Sign in again." } };
   const days = Number(url.searchParams.get("days") ?? 7), device = url.searchParams.get("device") || "";
@@ -136,7 +149,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
     const rows = (await list(view, sort, PAGE, skip).all()).results;
     return { status: 200, body: { now, entries: rows.length ? rows[0].entries : 0, rows: listed(rows) } };
   }
-  const [totals, before, daily, devices, puzzles, sources, returning, first, stops, plays, devicePlays, placePlays, overall, top, qr, players] = (await env.DB.batch([
+  const [totals, before, daily, devices, puzzles, sources, returning, first, stops, plays, devicePlays, placePlays, areaPlays, overall, top, qr, players] = (await env.DB.batch([
     q(`${SEEN} SELECT kind, ${count} FROM seen WHERE day >= ?1 AND ${only} GROUP BY kind`, from, device),
     // The same stretch one range earlier, up to the same time of day, so a morning isn't compared with a full day.
     q(`${SEEN} SELECT kind, ${count} FROM seen WHERE day >= ?1 AND ${only} AND at < ?3 GROUP BY kind`, days ? addDays(from, -days) : "9999", device, now - days * DAY),
@@ -151,7 +164,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
     q(`WITH ${PLAYED}
        SELECT puzzle, words, COUNT(*) AS plays FROM (SELECT puzzle, CASE WHEN SUM(kind = 'finish') > 0 THEN -1 ELSE MAX(words) END AS words
          FROM played GROUP BY player, puzzle, game HAVING MAX(day) >= ?1 AND (?2 = '' OR MAX(device) = ?2)) GROUP BY puzzle, words`, from, device),
-    q(sumOf("puzzle"), from, device), q(sumOf("device"), from, ""), q(sumOf("place"), from, device), q(sumOf("'all'"), from, device),
+    q(sumOf("puzzle"), from, device), q(sumOf("device"), from, ""), q(sumOf("place"), from, device), q(sumOf(AREA), from, device), q(sumOf("'all'"), from, device),
     list("people", "time", TOP, 0),
     // From the QR code (?from=card): scans, and what those people went on to play after their first one.
     q(`WITH ${PLAYED}, c AS (SELECT player, MIN(at) AS first, MAX(at) AS last, COUNT(*) AS n FROM events WHERE kind = 'visit' AND source = 'card' AND day >= ?1 AND ${only} GROUP BY player),
@@ -181,6 +194,7 @@ export async function stats(url, req, env, out, now = Date.now()) {
     stopped: reached("", Math.max(...out.map((t) => t.words.length))),
     puzzles: out.map((t, i) => ({ number: i + 1, name: t.name, level: globalThis.UW_LEVEL(t), stopped: reached(t.id, t.words.length), ...pick(puzzles.filter((r) => r.puzzle === t.id)), ...summed(plays, t.id) })).reverse(),
     places: placePlays.map((r) => ({ place: r.id, people: r.people, total: r.total })).sort((a, b) => b.total - a.total || (a.place < b.place ? -1 : 1)),
+    areas: areasOf(areaPlays),
     qr: { scans: { people: qr[0].people, total: qr[0].total || 0 }, plays: { people: qr[0].playPeople, total: qr[0].plays }, completed: { people: qr[0].finishPeople, total: qr[0].finishes || 0 }, time: qr[0].ms || 0, last: qr[0].last },
     top: listed(top), topEntries: top.length ? top[0].entries : 0,
     ...named(players, out),

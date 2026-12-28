@@ -440,7 +440,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const $ = (id) => document.getElementById(id), API = globalThis.UW_API || "";
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } } };
   // Slices run from the brightest to the deepest blue, biggest first, in the same order as the list beside them.
-  const SLICES = 6, MOST_SLICES = 12, RAMP = [[255, 255, 255], [150, 180, 255], [79, 126, 242], [42, 78, 176], [28, 50, 112]], PIES = [["place", "Location"], ["device", "Device"], ["puzzle", "Puzzle"], ["source", "Where visits come from"]];
+  const SLICES = 6, RAMP = [[255, 255, 255], [150, 180, 255], [79, 126, 242], [42, 78, 176], [28, 50, 112]], PIES = [["place", "State or country"], ["device", "Device"], ["puzzle", "Puzzle"], ["source", "Where visits come from"]];
   const METRICS = [["visit", "Visits"], ["start", "Plays"], ["finish", "Finishes"], ["share", "Shares"]], CHARTS = [["time", "Time played"], ...METRICS];
   const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
   let token = store.get("uw.stats"), days = 0, device = "", metric = "time", split = "puzzle", stopAt = null, data = null, call = 0;
@@ -970,13 +970,13 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const noHover = window.matchMedia("(hover: none)");
   const NS = "http://www.w3.org/2000/svg", svgEl = (tag, a = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
   const sourceName = (s) => (s === "share" ? "Shared result" : s === "email" ? "Your emails" : s === "card" ? "QR code" : s || "Typed in, texted or unknown");
-  // Plays split by place, device or puzzle, or visits by where they came from: a pie, with every slice's numbers beside it and every row in a table under it.
+  // Plays split by state or country, device or puzzle, or visits by where they came from: a pie, with every slice's numbers beside it and every row in a table under it.
   function pie() {
-    const visits = split === "source", kind = visits ? "visit" : "play", noun = { place: "Location", device: "Device", puzzle: "Puzzle", source: "Source" }[split];
+    const visits = split === "source", kind = visits ? "visit" : "play", noun = { place: "State or country", device: "Device", puzzle: "Puzzle", source: "Source" }[split];
     $("pie-title").textContent = visits ? "Where visits come from" : `Plays by ${noun.toLowerCase()}`;
     $("pie-pick").replaceChildren(...PIES.map(([value, textContent]) => el("option", { value, textContent }))); $("pie-pick").value = split;
     const none = { people: 0, total: 0 };
-    let rows = (split === "place" ? data.places.map((p) => [p.place, p])
+    let rows = (split === "place" ? data.areas.map((p) => [p.area, p])
       : split === "device" ? data.devices.map((d) => [DEVICES.find((x) => x[0] === d.device)[1], !device || d.device === device ? d.plays : none])
         : visits ? data.sources.map((s) => [sourceName(s.source), s]) : data.puzzles.slice().reverse().map((p) => [p.name, p.plays])).map(([name, c], i) => ({ name, n: c.total, people: c.people, i })).filter((r) => r.n);
     // Every row, before small ones are put together for the pie.
@@ -985,16 +985,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     table("t-pie", [noun, `Unique ${kind}s`, `Total ${kind}s`, `Share of ${kind}s`], every.map((r) => [r.name || "Not recorded", num(r.people), num(r.n), part(r.n)].map(text)), "");
     if (split === "place") rows = rows.filter((r) => r.name);
     if (rows.length > SLICES) rows.sort((a, b) => b.n - a.n || a.i - b.i);
-    const unknown = split === "place" ? (data.places.find((p) => !p.place) || { total: 0 }).total : 0, left = (from) => rows.slice(from).reduce((n, r) => n + r.n, 0);
+    const unknown = split === "place" ? (data.areas.find((p) => !p.area) || { total: 0 }).total : 0, left = (from) => rows.slice(from).reduce((n, r) => n + r.n, 0);
     // The biggest get their own slice, and "Everywhere else" is never more than 35% of the total (Jake).
     let shown = SLICES; const most = 0.35 * (left(0) + unknown);
-    while (left(shown) > most && shown < MOST_SLICES) shown++;
-    // Too many small cities for that? The rest go in by state or country, biggest first.
-    if (left(shown) > most) {
-      const by = new Map(); for (const r of rows.slice(shown)) { const area = r.name.split(", ").at(-1); by.set(area, (by.get(area) || 0) + r.n); }
-      rows = [...rows.slice(0, shown), ...[...by].map(([area, n], i) => ({ name: `Elsewhere in ${area}`, n, i })).sort((a, b) => b.n - a.n || a.i - b.i)];
-      while (left(shown) > most) shown++;
-    }
+    while (left(shown) > most) shown++;
     const rest = left(shown);
     rows = rows.slice(0, shown).sort((a, b) => b.n - a.n || a.i - b.i).map((r, i, all) => {
       const at = (i / Math.max(all.length - 1, 3)) * (RAMP.length - 1), k = Math.min(Math.floor(at), RAMP.length - 2);

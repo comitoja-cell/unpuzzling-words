@@ -187,6 +187,8 @@ test("each play shows the latest place it was played from, and nothing finer tha
   const d = await s.read();
   assert.deepEqual(d.players.map((p) => [p.number, p.place]).sort(), [[1, "Boston, MA"], [2, "Paris, France"], [3, "Texas"], [4, ""], [5, "Japan"]]);
   assert.deepEqual(d.places, [{ place: "", people: 1, total: 1 }, { place: "Boston, MA", people: 1, total: 1 }, { place: "Japan", people: 1, total: 1 }, { place: "Paris, France", people: 1, total: 1 }, { place: "Texas", people: 1, total: 1 }]); // for the pie
+  const area = (area, people, total) => ({ area, people, total }); // the same plays, by state in the US and country elsewhere
+  assert.deepEqual(d.areas, [area("", 1, 1), area("France", 1, 1), area("Japan", 1, 1), area("Massachusetts", 1, 1), area("Texas", 1, 1)]);
   assert.ok(!/40\.7|07302|203\.0/.test(JSON.stringify([d, s.db.prepare("SELECT * FROM events").all()])));
 });
 
@@ -217,6 +219,10 @@ test("Players and Locations: every one, added up by hand, in each order", async 
   { const v = (await boards("&sort=released")).rows.map((r) => r.number); assert.deepEqual(v, v.slice().sort((x, y) => y - x)); }
   for (const sort of ["fresh", "onward"]) { assert.equal((await boards("&sort=" + sort)).rows[0].name, "Coffee"); assert.equal((await get(`view=people&sort=${sort}`)).error, "Bad request"); }
   assert.equal((await boards("&skip=100")).rows.length, 0); assert.equal((await boards("&device=tablet")).rows[0].plays.total, 0); assert.equal((await boards("&sort=name")).error, "Bad request");
+  // One person playing from two towns in a state is one person there. Georgia the state and Georgia the country stay apart.
+  { const t = site(), at = (i, place) => t.db.prepare("INSERT INTO events (at, day, kind, player, device, puzzle, source, words, moves, ms, place) VALUES (?, '2026-12-20', 'start', ?, 'phone', ?, '', 0, 1, 0, ?)").run(1e12 + i, `00000000-0000-4000-8000-00000000000${i % 3}`, "p" + i, place);
+    ["Hoboken, NJ", "Atlanta, GA", "Tbilisi, Georgia", "Nutley, NJ"].forEach((x, i) => at(i, x));
+    assert.deepEqual((await t.read("days=0")).areas, [{ area: "New Jersey", people: 1, total: 2 }, { area: "Georgia", people: 1, total: 1 }, { area: "Georgia (country)", people: 1, total: 1 }]); }
   const o = await get(""); assert.deepEqual(o.top, p.rows); assert.equal(o.topEntries, 4); assert.equal(p.rows.reduce((t, r) => t + r.time, 0), o.time.ms);
   assert.ok(!JSON.stringify([p, await get("view=places")]).includes("00000000-0000-4000"));
   for (const bad of ["view=people&sort=name", "view=places&sort=constructor", "view=people&skip=-1"]) assert.equal((await get(bad)).error, "Bad request");
