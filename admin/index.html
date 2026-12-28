@@ -103,6 +103,7 @@ td b { font-weight: 600; }
 .sums th { min-width: 66px; padding-right: 12px; font-size: 15px; line-height: 1.2; white-space: normal; }
 .sums td { padding-right: 12px; font-variant-numeric: lining-nums; }
 .sums :is(th, td):first-child { position: sticky; left: 0; min-width: 96px; background: var(--card); }
+#puzzles-sort { max-width: 190px; } #t-puzzles th:nth-child(5) { min-width: 84px; }
 #t-newest .level, #t-puzzles .level { display: block; width: fit-content; margin: 3px 0 0; }
 .level { display: inline-block; margin-left: 8px; padding: 0 9px; border-radius: 999px; color: #fff7e6; font-size: 14px; font-weight: 600; line-height: 20px; vertical-align: 1px; }
 .level[data-level="Easy"] { background: #3a7a3c; } .level[data-level="Medium"] { background: #b55400; } .level[data-level="Hard"] { background: #cb2c20; } .level[data-level="Extra hard"] { background: #86121a; }
@@ -242,7 +243,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <dt>Plays</dt><dd>One row for each play. Someone who comes back to an unfinished play stays on the same row.</dd>
             <dt>Averages</dt><dd>Average moves and time per play include unfinished plays. Average time per finish only counts finishes.</dd>
             <dt>Top players</dt><dd>The 10 players with the most time played. The Players tab has everyone.</dd>
-            <dt>New players</dt><dd>People whose first puzzle ever was this one. Went on to another puzzle is how many of them have played a different one since.</dd>
+            <dt>New players</dt><dd>People whose first puzzle ever was this one. Went on to another is how many of them have played a different one since.</dd>
             <dt>QR code</dt><dd>A scan is a visit from the QR code, so scanning again within 30 minutes counts once. Plays, finishes and time are what those people did after their first scan.</dd>
             <dt>Location</dt><dd>The city their internet connection appears to be in, so it's a rough guide. Phones off Wi-Fi often show a nearby bigger city, and a VPN can show anywhere. Recorded since this column was added.</dd>
             <dt>Player names</dt><dd>Everyone is “No name 1,” “No name 2” and so on from their first move, in the order they started playing. If they add a name after a finish, it shows here and on the leaderboard, and their number isn’t reused.</dd>
@@ -489,7 +490,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   // The long lists: everyone who has played, every puzzle, and everywhere people played from. The server sorts them, most first.
   const LISTS = {
     people: { one: "player", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Puzzles played"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Player", ...PLAYER_SUMS]; }, name: (r) => who(r) },
-    puzzles: { one: "puzzle", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Unique players"], ["fresh", "New players"], ["onward", "Went on to another puzzle"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Puzzle", "Time played", "Unique players", "New players", "Went on to another puzzle", ...SUMS.slice(1)]; }, name: (r) => puzzleName(r),
+    puzzles: { one: "puzzle", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Unique players"], ["fresh", "New players"], ["onward", "Went on to another"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Puzzle", "Time played", "Unique players", "New players", "Went on to another", ...SUMS.slice(1)]; }, name: (r) => puzzleName(r),
       cells: (r) => { const [players, ...rest] = sums(r); return [players, text(num(r.fresh)), text(num(r.onward) + (r.fresh ? ` (${pct(r.onward, r.fresh)})` : "")), ...rest]; } },
     places: { one: "location", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Unique plays"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Location", "Time played", ...SUMS]; }, name: (r) => text(r.place || "Not recorded") }
   };
