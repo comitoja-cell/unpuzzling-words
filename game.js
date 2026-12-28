@@ -196,6 +196,7 @@
     cursor = null;
     const startTile = (restore && restore.cursor != null && tileAt[restore.cursor]) || movableTiles()[0] || tiles[0];
     setCursor(startTile);
+    sound.cast(theme);
     buildWordList();
     renderHudAverage(); loadAverage(theme.id);
     showLevel($("puzzle-level"), theme); $("words-label").textContent = wordsText(theme);
@@ -425,9 +426,8 @@
     $("stat-words").textContent = `${found.size} / ${theme.words.length}`;
     $("stat-moves").textContent = moves.toLocaleString("en-US"); $("stat-moves-word").textContent = moves === 1 ? "move" : "moves";
 
-    let newlySpelled = 0;
-    found.forEach((w) => { if (!prev.has(w)) newlySpelled++; });
-    if (newlySpelled && moves > 0) sound.word();
+    const fresh = [...found].filter((w) => !prev.has(w));
+    if (fresh.length && moves > 0) sound.word(fresh);
 
     if (!won && found.size === theme.words.length) win();
     else if (moves) saveGame();
@@ -723,12 +723,19 @@
     })(t0);
   }
 
-  /* ---------- sound (tiny synthesized cues, no files) ----------
+  /* ---------- sound (tiny synthesized cues) ----------
+     A puzzle in VOICES says its words out loud instead of chiming: voices/<puzzle id>/<WORD>.mp3. A word with no clip,
+     or one that didn't load, still chimes. Nothing is downloaded for any other puzzle.
      Browsers keep audio suspended until the page gets a real user gesture, so the engine is
      unlocked on the first pointer/key event (capture phase, before any game handler runs).
      Every cue waits for the context to be running, so nothing is scheduled into a dead engine. */
+  const VOICES = { onomatopoeia: ["VROOM", "BUZZ", "KABOOM", "POOF", "KERPLUNK", "SPLASH", "WHOOSH", "ZAP", "THUD", "BEEP"] };
   const sound = (() => {
-    let ac = null, master = null;
+    let ac = null, master = null, cast = "", busy = 0; // busy: when the last voice is done talking
+    const clips = new Map(); // word -> { bytes } once downloaded, { buffer } once it can play
+    function ready() { // turns downloads into something the engine can play
+      if (ac) for (const c of clips.values()) if (c.bytes) { const b = c.bytes; c.bytes = null; try { ac.decodeAudioData(b, (x) => { c.buffer = x; }, () => {}); } catch (e) { /* it chimes */ } }
+    }
     function ensure() {
       if (ac) return ac;
       try {
@@ -741,6 +748,7 @@
     }
     function unlock() {
       const a = ensure(); if (!a) return;
+      ready();
       if (a.state !== "running") {
         a.resume().catch(() => {});
         // iOS needs an actual (silent) buffer played inside the gesture
@@ -764,7 +772,17 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.03);
     };
+    const chime = (a, t) => { tone(a, 659, t, 0.2, "sine", 0.14); tone(a, 988, t + 0.1, 0.3, "sine", 0.14); };
     return {
+      /** Gets a puzzle's voices, if it has any. In the Workshop's test play the draft goes by its name. */
+      cast(puzzle) {
+        const key = TESTING ? puzzle.name.toLowerCase().trim() : puzzle.id; if (key === cast) return;
+        cast = key; clips.clear(); busy = 0;
+        for (const w of Object.hasOwn(VOICES, key) ? VOICES[key] : []) if (puzzle.words.includes(w)) {
+          const c = {}; clips.set(w, c);
+          fetch(`voices/${key}/${w}.mp3?v=1`).then((res) => (res.ok ? res.arrayBuffer() : null)).then((b) => { c.bytes = b; ready(); }).catch(() => {});
+        }
+      },
       state: () => (ac ? ac.state : "not created"),
       slide() { withCtx((a) => {
         // a short filtered noise burst: a tile sliding on wood
@@ -777,8 +795,18 @@
       }); },
       tick() { withCtx((a) => tone(a, 1300, a.currentTime, 0.035, "square", 0.025)); },
       thud() { withCtx((a) => tone(a, 100, a.currentTime, 0.09, "triangle", 0.08)); },
-      word() { withCtx((a) => { const t = a.currentTime; tone(a, 659, t, 0.2, "sine", 0.14); tone(a, 988, t + 0.1, 0.3, "sine", 0.14); }); },
-      win() { withCtx((a) => { const t = a.currentTime; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(a, f, t + i * 0.11, 0.5, "sine", 0.12)); }); },
+      // Two words in one move are said one after the other. More than a few seconds behind, a word is skipped.
+      word(words) { withCtx((a) => {
+        let chimed = false;
+        for (const w of words) {
+          const buffer = clips.get(w)?.buffer, t = Math.max(a.currentTime, busy);
+          if (!buffer) { if (!chimed) chime(a, a.currentTime); chimed = true; continue; }
+          if (t - a.currentTime > 3) continue;
+          const src = a.createBufferSource(); src.buffer = buffer; src.connect(master); src.start(t); busy = t + buffer.duration;
+        }
+      }); },
+      // The tune waits for the last word to be said.
+      win() { withCtx((a) => { const t = Math.max(a.currentTime, busy); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(a, f, t + i * 0.11, 0.5, "sine", 0.12)); }); },
       confirm() { withCtx((a) => { const t = a.currentTime; tone(a, 784, t, 0.12, "sine", 0.12); tone(a, 1175, t + 0.08, 0.18, "sine", 0.12); }); }
     };
   })();
