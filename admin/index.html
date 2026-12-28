@@ -49,7 +49,7 @@ button, select, input { font: inherit; color: inherit; }
 .info dl { margin: 10px 0 0; }
 .info dt { margin-top: 10px; font-weight: 600; }
 .info dd { margin: 0; color: var(--dim); font-size: 17px; line-height: 1.35; }
-.filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 16px; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 16px; } #measure { margin-left: auto; } @media (max-width: 760px) { #measure { margin-left: 0; } }
 .seg { display: inline-flex; padding: 2px; border: 2px solid var(--line); border-radius: 999px; }
 .seg button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--dim); cursor: pointer; white-space: nowrap; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on); font-weight: 600; }
@@ -275,6 +275,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     <div class="filters" id="filters">
       <div class="seg" id="ranges" role="group" aria-label="Time range"></div>
       <div class="seg" id="devices" role="group" aria-label="Device"></div>
+      <div class="seg" id="measure" role="group" aria-label="What the boxes show"></div>
     </div>
     <div id="numbers" role="tabpanel" aria-labelledby="tab-overview">
       <div class="tiles" id="tiles" role="group" aria-label="Choose what the chart shows"></div>
@@ -314,6 +315,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
           <div><dt>Unique</dt><dd>How many different browsers did something. Two plays in one browser count as one.</dd></div>
           <div><dt>Total</dt><dd>How many times something happened. Two plays in one browser count as two.</dd></div>
           <div><dt>Finish rate</dt><dd>Total finishes out of total plays.</dd></div>
+          <div><dt>Per day</dt><dd>The average over the finished days in the range. Today isn’t over yet, so it’s left out.</dd></div>
           <div><dt>Player</dt><dd>A browser with at least one play. One person on a phone and a laptop is two players.</dd></div>
         </dl>
       </details>
@@ -443,7 +445,8 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const SLICES = 6, RAMP = [[255, 255, 255], [150, 180, 255], [79, 126, 242], [42, 78, 176], [28, 50, 112]], PIES = [["place", "State or country"], ["device", "Device"], ["puzzle", "Puzzle"], ["source", "Where visits come from"]];
   const METRICS = [["visit", "Visits"], ["start", "Plays"], ["finish", "Finishes"], ["share", "Shares"]], CHARTS = [["time", "Time played"], ...METRICS];
   const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
-  let token = store.get("uw.stats"), days = 0, device = "", metric = "time", split = "puzzle", stopAt = null, data = null, call = 0;
+  const MEASURES = [["total", "Total"], ["unique", "Unique"], ["day", "Per day"]]; // what the boxes at the top show, one at a time (Jake)
+  let token = store.get("uw.stats"), measure = "total", days = 0, device = "", metric = "time", split = "puzzle", stopAt = null, data = null, call = 0;
   let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : location.hash === "#emails" ? "emails" : location.hash === "#players" ? "people" : location.hash === "#puzzles" ? "puzzles" : location.hash === "#locations" ? "places" : "overview", everyone = null; // everyone = { entries, players } so far
 
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -455,12 +458,17 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     return (h ? [[h, "hr"], [m % 60, "min"]] : [[m, "min"]]).filter(([n], i) => n || !i);
   };
   const spent = (ms) => duration(ms).map(([n, unit]) => `${num(n)} ${unit}`).join(" ");
-  const playTime = ({ ms }) => {
-    const hours = Math.floor(Math.round(ms / 60000) / 60); // from a day up, whole hours are enough for the box
-    const e = tile("time", el("span", { className: "name", textContent: "Time played" }),
-      el("span", { className: "big" }, ...(hours >= 24 ? [[hours, "hours"]] : duration(ms)).flatMap(([n, unit]) => [num(n), el("small", { textContent: ` ${unit} ` })])));
-    return e;
-  };
+  // The boxes. Per day is the average over the finished days in the range: today isn't over yet, so it's left out.
+  function boxes() {
+    const done = data.days.filter((d) => d.day !== data.today), list = done.length ? done : data.days, perDay = (of) => list.reduce((n, d) => n + of(d), 0) / Math.max(1, list.length);
+    const time = (ms) => { const hours = Math.floor(Math.round(ms / 60000) / 60); return hours >= 24 ? [[num(hours), "hours"]] : duration(ms).map(([n, unit]) => [num(n), unit]); }; // from a day up, whole hours are enough
+    const { ms, people } = data.time, average = (n) => (n && n < 10 ? n.toFixed(1).replace(/\.0$/, "") : num(Math.round(n)));
+    const show = (k, label, parts) => tile(k, el("span", { className: "name", textContent: label }), el("span", { className: "big" }, ...parts.flatMap(([n, unit]) => [n, el("small", { textContent: ` ${unit} ` })])));
+    const last = (parts, more) => parts.map(([n, unit], i) => [n, i === parts.length - 1 ? `${unit} ${more}` : unit]);
+    $("tiles").replaceChildren(
+      show("time", "Time played", measure === "total" ? time(ms) : measure === "unique" ? last(time(people ? ms / people : 0), "per player") : last(time(perDay((d) => d.ms)), "per day")),
+      ...METRICS.map(([k, label]) => show(k, label, [measure === "total" ? [num(data.totals[k].total), "total"] : measure === "unique" ? [num(data.totals[k].people), "unique"] : [average(perDay((d) => d[k].total)), "per day"]])));
+  }
   // A box at the top; choosing one shows it on the chart, the same as the chart's own filter.
   const tile = (k, ...inside) => {
     const e = el("button", { type: "button", className: "tile", onclick: () => { metric = k; render(); $("tiles").children[CHARTS.findIndex((m) => m[0] === k)].focus(); } }, ...inside);
@@ -531,6 +539,8 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   function controls() {
     segments($("ranges"), RANGES, () => days, (v) => { days = v; controls(); load(); });
     segments($("devices"), DEVICES, () => device, (v) => { device = v; controls(); load(); });
+    segments($("measure"), MEASURES, () => measure, (v) => { measure = v; controls(); if (data) boxes(); $("measure").querySelector('[aria-pressed="true"]').focus(); });
+    $("measure").hidden = view !== "overview";
   }
 
   const both = (d) => [num(d.people), num(d.total)].map(text); // unique, then total, each in its own column
@@ -639,7 +649,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   function show(v) {
     view = v; hash(v === "players" ? "#plays" : v === "workshop" ? "#workshop" : v === "emails" ? "#emails" : v === "people" ? "#players" : v === "puzzles" ? "#puzzles" : v === "places" ? "#locations" : "");
     if (v !== "workshop") closeDraft();
-    $("filters").hidden = $("info-btn").hidden = v === "workshop" || v === "emails"; info(false);
+    $("filters").hidden = $("info-btn").hidden = v === "workshop" || v === "emails"; $("measure").hidden = v !== "overview"; info(false);
     for (const [name, box] of [["overview", "numbers"], ["players", "everyone"], ["people", "people"], ["puzzles", "puzzles"], ["places", "places"], ["workshop", "workshop"], ["emails", "emails"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
     load();
   }
@@ -677,9 +687,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   }
 
   function render() {
-    const t = data.totals;
-    $("tiles").replaceChildren(playTime(data.time), ...METRICS.map(([k, label]) => tile(k, el("span", { className: "name", textContent: label }),
-      el("span", { className: "big" }, num(t[k].people), el("small", { textContent: " unique" })), el("span", { className: "note", textContent: `${num(t[k].total)} total` }))));
+    boxes();
     $("chart-pick").replaceChildren(...CHARTS.map(([value, textContent]) => el("option", { value, textContent }))); $("chart-pick").value = metric;
     $("chart-legend").hidden = metric === "time";
     $("chart-title").textContent = `${CHARTS.find((m) => m[0] === metric)[1]} by day`;
