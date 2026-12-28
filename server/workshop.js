@@ -48,7 +48,10 @@ function tidy(p) {
   if (!HEX.test(p.primary) || !HEX.test(p.secondary)) return null;
   const b = p.board;
   if (b !== null && !(b && typeof b.start === "string" && /^[A-Z.]{64}$/.test(b.start) && Array.isArray(b.solution) && b.solution.length <= 10000)) return null;
-  return { name: p.name, words: p.words, primary: p.primary, secondary: p.secondary, board: b && { start: b.start, solution: b.solution } };
+  // How many tiles some letters should have, chosen by hand: { O: 14 }. Only the Workshop uses it, to make the next board.
+  const set = Object.entries(p.set ?? {});
+  if (set.length > 26 || !set.every(([c, n]) => /^[A-Z]$/.test(c) && Number.isInteger(n) && n >= 0 && n <= 60)) return null;
+  return { name: p.name, words: p.words, primary: p.primary, secondary: p.secondary, board: b && { start: b.start, solution: b.solution }, ...(set.length && { set: Object.fromEntries(set) }) };
 }
 // Words count in any direction, so a word inside another one, forward or backward, would be spelled for free.
 const hidden = (words) => words.some((a) => words.some((b) => a !== b && (b.includes(a) || b.includes([...a].reverse().join("")))));

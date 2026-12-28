@@ -247,3 +247,39 @@ test("a word hidden inside another, forward or backward, can't be added or relea
   await s.admin({ action: "save", puzzle: await draft(1, { words, board: { start: board.start, solution: board.solution } }) });
   const r = await s.admin({ action: "release", id: id(1) }); assert.equal(r.status, 422); assert.match(r.body.error, /hidden inside another/);
 });
+
+const NOISE = "BOOM BOING SPLOOSH WHOOSH ZOOM OINK HONK CROAK KNOCK GONG PLOP".split(" ");
+const total = (tiles) => Object.values(tiles).reduce((a, b) => a + b, 0);
+test("any letter can be added or taken away, the board keeps 60 tiles, and it can still be won", async () => {
+  assert.equal(B.levelOf(NOISE), "Medium");
+  const some = await B.build(NOISE, { set: { O: 19 }, seconds: 60 });
+  assert.equal(B.tilesOf(some.start).O, 19); assert.equal(B.problem(NOISE, some), "");
+  let tiles = B.tilesOf(some.start); const mine = { O: 19 };
+  for (const [c, by] of [["O", 1], ["Q", 1], ["K", -1], ["H", -1], ["N", 1], ["Q", -1]]) {
+    const was = tiles[c] || 0, next = B.swap(NOISE, tiles, c, by, mine); tiles = next.tiles; mine[c] = tiles[c] || 0;
+    assert.equal(tiles[c] || 0, was + by); assert.equal(total(tiles), 60); assert.notEqual(next.other, c);
+    for (const x in mine) assert.equal(tiles[x] || 0, mine[x], x); // what was set by hand stays
+    for (const x of new Set(NOISE.join(""))) assert.ok(tiles[x] >= B.fewest(NOISE, x), x);
+  }
+  const all = Object.fromEntries([..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((c) => [c, tiles[c] || 0])), exact = await B.build(NOISE, { set: all, seconds: 60 });
+  assert.deepEqual(B.tilesOf(exact.start), Object.fromEntries(Object.entries(tiles))); assert.equal(B.problem(NOISE, exact), "");
+  assert.ok(solved({ size: 8, words: NOISE, tiles: exact.tiles, start: exact.start }, exact.solution));
+  assert.equal(B.swap(NOISE, { ...tiles, K: 2 }, "K", -1), null); // KNOCK needs both
+  assert.equal(await B.build(NOISE, { set: { ...all, O: 1 }, seconds: 1 }), null); // SPLOOSH needs two
+});
+
+test("simulating tells an easy board from a hard one", async () => {
+  const coffee = globalThis.UW_THEMES[0], easy = await B.build(NYE, { short: 0, seconds: 60 }), a = await B.simulate(NYE, easy.start), b = await B.simulate(coffee.words, coffee.start, { seconds: 30 });
+  assert.equal(B.playsLike(a.effort), "Easy"); assert.equal(B.playsLike(b.effort), "Medium"); assert.ok(a.solved && b.solved);
+  assert.equal(B.placeOf(0), 0); assert.equal(B.placeOf(99), 4); assert.ok(B.placeOf(a.effort) < 1 && B.placeOf(b.effort) > 1 && B.placeOf(b.effort) < 2);
+  assert.equal(await B.simulate(NYE, easy.start, { stop: () => true }), null);
+});
+
+test("the letters chosen by hand are kept with the draft and never reach players", async () => {
+  const s = site(), d = await draft(1);
+  assert.equal((await s.admin({ action: "save", puzzle: { ...d, set: { O: 14, Q: 0 } } })).status, 200);
+  assert.ok((await s.admin()).body.puzzles.some((p) => p.set?.O === 14));
+  for (const set of [{ o: 1 }, { O: -1 }, { O: 1.5 }, { O: "1" }, { O: 61 }, { OO: 1 }]) assert.equal((await s.admin({ action: "save", puzzle: { ...d, set } })).status, 400);
+  assert.equal((await s.admin({ action: "release", id: d.id })).status, 200);
+  assert.ok(!("set" in (await s.latest())[0]));
+});

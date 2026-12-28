@@ -54,6 +54,30 @@
     for (const [f, t] of board.solution) { if (!beside(f)?.includes(t) || b[f] === "." || b[t] !== ".") return "The solution has a slide that isn't allowed."; b[t] = b[f]; b[f] = "."; }
     return spelled(b, words).length === words.length ? "" : "The solution doesn't spell every word.";
   }
+  const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  /** How many tiles of each letter a board has: { A: 4, ... }. */
+  const tilesOf = (start) => count(start.replace(/\./g, ""));
+  /** The fewest tiles of a letter these words can do with: as many as the word that uses it most. */
+  const fewest = (words, c) => Math.max(0, ...words.map((w) => w.split(c).length - 1));
+  /** One more (by = 1) or one fewer (by = -1) tile of a letter. A board always has 60, so another letter gives its place
+      up or takes the free one: { tiles, other }, or null if none can. Letters in `mine` were set by hand and stay as they are. */
+  function swap(words, tiles, c, by, mine = {}) {
+    const need = count(words.join("")), have = (x) => tiles[x] || 0, over = (x) => have(x) - (need[x] || 0);
+    if (by < 0 && have(c) <= fewest(words, c)) return null;
+    const free = [...new Set([...Object.keys(tiles), ...Object.keys(need)])].filter((x) => x !== c && !(x in mine)).sort();
+    const best = (list, by) => list.reduce((a, x) => (a === null || by(x) > by(a) ? x : a), null);
+    let other;
+    if (by > 0) { const can = free.filter((x) => have(x) > fewest(words, x)); other = best(can.filter((x) => over(x) > 0), over) ?? best(can, over); } // a spare one first, then one that can be shared
+    else {
+      const short = free.filter((x) => over(x) < 0), missing = Object.keys(need).reduce((n, x) => n + Math.max(0, -over(x)), 0);
+      other = (over(c) > 0 && missing > shortFor(words) ? best(short, (x) => -over(x)) : null) ?? best(free.filter((x) => need[x] && over(x) >= 0), (x) => -over(x)) ?? best(free, (x) => -over(x));
+    }
+    if (other == null) return null;
+    const next = { ...tiles, [c]: have(c) + by, [other]: have(other) - by };
+    for (const x in next) if (!next[x]) delete next[x];
+    return { tiles: next, other };
+  }
+
   const slidesFor = (words) => ({ "": 200, Easy: 200, Medium: 400 })[levelOf(words)] || 6000; // 6000 is a full scramble
 
   /** Two words where spelling one spells the other for free, forward or backward: [shorter, longer], or null. BALL is in BALLOON, POTS is STOP backward. */
@@ -85,20 +109,21 @@
   const spelled = (cells, words) => { const l = lines(cells); return words.filter((w) => l.some((x) => x.includes(w))); };
 
   /** One attempt at fitting the words: simulated annealing. Returns 64 cells ("." = free) or null. */
-  function arrange(words, short, must, steps, random) {
+  function arrange(words, short, must, set, steps, random, tried = () => {}) {
     const at = [], cell = range(CELLS).map(() => new Uint8Array(26)), total = new Uint8Array(CELLS), codes = words.map((w) => [...w].map((c) => c.charCodeAt(0) - 65));
-    const all = letters(words), need = count(words.join("")), wanted = Object.entries(count(must)).map(([c, n]) => [c.charCodeAt(0) - 65, need[c] - n]), tiles = new Uint8Array(26); // tiles[c]: spots holding letter c
-    let clash = 0, used = 0;
-    const bad = (i) => { if (total[i] < 2) return 0; let m = 0; for (const x of cell[i]) if (x > m) m = x; return total[i] - m; };
+    const all = letters(words), need = count(words.join("")), tiles = new Uint8Array(26), most = new Uint8Array(26).fill(CELLS); // tiles[c]: spots holding letter c, most[c]: how many there can be
+    for (const [c, n] of [...Object.entries(count(must)).map(([c, n]) => [c, need[c] - n]), ...Object.entries(set)]) most[c.charCodeAt(0) - 65] = n;
+    let clash = 0, used = 0, over = 0; // over: spots beyond what their letter can have
+    const bad = (i) => { if (total[i] < 2) return 0; let m = 0; const at = cell[i]; for (let c = 0; c < 26; c++) if (at[c] > m) m = at[c]; return total[i] - m; };
     const place = () => { const d = random() * 4 | 0; return d; };
     const spot = (w) => { const L = codes[w].length, d = place(), line = random() * N | 0, off = random() * (N - L + 1) | 0; return { d, line, off }; };
     const index = (p, L, k) => { const j = p.off + (p.d & 1 ? L - 1 - k : k); return p.d & 2 ? j * N + p.line : p.line * N + j; };
-    const change = (w, p, by) => { const c = codes[w]; for (let k = 0; k < c.length; k++) { const i = index(p, c.length, k); clash -= bad(i); if (!total[i]) used++; if (by > 0 ? !cell[i][c[k]]++ : !--cell[i][c[k]]) tiles[c[k]] += by; total[i] += by; if (!total[i]) used--; clash += bad(i); } };
+    const change = (w, p, by) => { const c = codes[w]; for (let k = 0; k < c.length; k++) { const i = index(p, c.length, k); clash -= bad(i); if (!total[i]) used++; const x = c[k]; if (by > 0) { if (!cell[i][x]++ && tiles[x]++ >= most[x]) over++; } else if (!--cell[i][x] && --tiles[x] >= most[x]) over--; total[i] += by; if (!total[i]) used--; clash += bad(i); } };
     words.forEach((_, w) => { at[w] = spot(w); change(w, at[w], 1); });
-    const cost = () => { let n = Math.max(0, short - (all - used)); for (const [c, most] of wanted) if (tiles[c] > most) n += tiles[c] - most; return 2 * clash + n; };
+    const cost = () => 2 * clash + Math.max(0, short - (all - used)) + over;
     let now = cost();
     for (let s = 0; s < steps; s++) {
-      if (!now) return range(CELLS).map((i) => (total[i] ? String.fromCharCode(65 + cell[i].findIndex((x) => x)) : "."));
+      if (!now) { tried(s); return range(CELLS).map((i) => (total[i] ? String.fromCharCode(65 + cell[i].findIndex((x) => x)) : ".")); }
       const heat = 1.1 * (1 - s / steps) + 0.18, w = random() * words.length | 0, old = at[w];
       let p = spot(w);
       if (random() < 0.35) { const L = codes[w].length; p = { ...old, off: random() * (N - L + 1) | 0, d: old.d ^ (random() < 0.5 ? 1 : 0) }; }
@@ -106,23 +131,32 @@
       const next = cost();
       if (next <= now || random() < Math.exp((now - next) / heat)) { now = next; at[w] = p; } else { change(w, p, -1); change(w, old, 1); }
     }
+    tried(steps);
     return null;
   }
 
   const shuffle = (a, random) => { for (let i = a.length - 1; i > 0; i--) { const j = random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  /** Adds the tiles no word needs, so the board has 60 tiles and exactly `short` shared letters, the ones in `must` among them. */
-  function pickTiles(cells, words, short, must, random) {
+  /** Adds the tiles no word needs, so the board has 60 tiles and exactly `short` shared letters, the ones in `must` among them.
+      `set` holds the letters whose number of tiles was chosen by hand. */
+  function pickTiles(cells, words, short, must, set, random) {
     const need = count(words.join("")), have = count(cells.filter((c) => c !== ".")), missing = [];
     for (const c in need) for (let i = have[c] || 0; i < need[c]; i++) missing.push(c);
+    const out = cells.slice(), free = shuffle(range(CELLS).filter((i) => out[i] === "."), random), want = TILES - (CELLS - free.length), extra = [];
+    for (const c in set) { // these first, exactly as asked
+      const more = set[c] - (have[c] || 0); if (more < 0) return null;
+      extra.push(...Array(more).fill(c)); short -= Math.max(0, (need[c] || 0) - set[c]);
+      for (let i = missing.length; i--;) if (missing[i] === c) missing.splice(i, 1);
+    }
+    if (short < 0) return null;
     shuffle(missing, random);
     for (const c of must) { const i = missing.indexOf(c); if (i < 0) return null; missing.push("*" + missing.splice(i, 1)[0]); } // to the end, where they stay shared
     missing.forEach((c, i) => { missing[i] = c.at(-1); });
-    const extra = missing.splice(0, Math.max(0, missing.length - short)), want = TILES - cells.filter((c) => c !== ".").length;
+    extra.push(...missing.splice(0, Math.max(0, missing.length - short)));
     if (missing.length !== short || extra.length > want) return null;
-    const safe = Object.keys(need).filter((c) => !missing.includes(c)), pool = safe.length ? safe : [..."EAIONRTLSUDGHMCPBYFWKVXZJQ"].filter((c) => !missing.includes(c));
+    const open = (c) => !missing.includes(c) && !(c in set), safe = Object.keys(need).filter(open), pool = safe.length ? safe : [..."EAIONRTLSUDGHMCPBYFWKVXZJQ"].filter(open);
+    if (!pool.length && extra.length < want) return null;
     while (extra.length < want) extra.push(...shuffle(pool.slice(), random).slice(0, want - extra.length));
-    const out = cells.slice(), free = shuffle(range(CELLS).filter((i) => out[i] === "."), random);
     extra.forEach((c, k) => { out[free[k]] = c; });
     return out;
   }
@@ -152,17 +186,46 @@
     return best;
   }
 
-  /** Builds a board with `short` shared letters. `must` names the ones that have to be among them. Gives the page a moment to breathe between attempts. Resolves to a board, or null if none fits. */
-  async function build(words, { must = [], short = Math.max(must.length, shortFor(words)), seconds = 20, random = Math.random, stop = () => false, wait = () => new Promise((r) => setTimeout(r)) } = {}) {
+  // How many letters end up shared: what the level needs, or more if the letters set by hand leave no other way.
+  function shortWith(words, set, must) {
+    const need = count(words.join("")), all = Object.keys(need).every((c) => c in set), mine = Object.keys(need).reduce((n, c) => n + (c in set ? Math.max(0, need[c] - set[c]) : 0), 0);
+    const spare = Object.keys(set).reduce((n, c) => n + Math.max(0, set[c] - (need[c] || 0)), 0);
+    return all ? mine : Math.max(must.length, shortFor(words), mine, letters(words) + spare - TILES);
+  }
+
+  /** Builds a board with `short` shared letters. `must` names the ones that have to be among them. `set` says how many tiles
+      some letters (or all of them) get, { O: 14 }, and the rest are up to the Workshop. Gives the page a moment to breathe between attempts. Resolves to a board, or null if none fits. */
+  async function build(words, { must = [], set = {}, short = shortWith(words, set, must), seconds = 20, random = Math.random, stop = () => false, wait = () => new Promise((r) => setTimeout(r)) } = {}) {
     const slides = slidesFor(words), end = Date.now() + seconds * 1000;
     while (Date.now() < end && !stop()) {
-      const cells = arrange(words, short, must, 60000, random);
-      const done = cells && pickTiles(cells, words, short, must, random), open = done && scramble(done, words, slides, random);
+      const cells = arrange(words, short, must, set, 60000, random);
+      const done = cells && pickTiles(cells, words, short, must, set, random), open = done && scramble(done, words, slides, random);
       if (open && !problem(words, open)) return { size: N, gaps: GAPS, start: open.start, tiles: open.start.replace(/\./g, "").split("").sort().join(""), short, slides, solution: open.solution };
       await wait();
     }
     return null;
   }
 
-  globalThis.UW_BUILDER = { N, TILES, GAPS, MIN_WORDS, MIN_LETTERS, MIN_LEN, MAX_LEN, LEVELS, letters, levelOf, hidden, hiddenText, shortFor, adviceFor, canShare, sharedLimits, sharedLetters, spareLetters, problem, readWord, spelled, build };
+  /* ---------- how hard a board is ----------
+     Solves the board from scratch, many times over, and counts the tries it takes: move a word, see whether everything fits
+     using only the tiles on the board, repeat. Few shared letters and lots of spare ones leave many ways to finish, so it
+     goes quickly. Released puzzles come out in the same order as the times people take on them. */
+  // Tries, as a power of ten, where each level starts, measured on boards the Workshop makes for that level.
+  const EFFORT = [[1.9, "Easy"], [3.3, "Medium"], [4.9, "Hard"], [6, "Extra hard"], [7, ""]];
+  const playsLike = (effort) => EFFORT.slice(0, 4).findLast(([from], i) => !i || effort >= from)[1];
+  /** Where an effort falls on the four level bands: 0 is the start of Easy, 4 the end of Extra hard. */
+  const placeOf = (effort) => { const e = Math.min(EFFORT[4][0], Math.max(EFFORT[0][0], effort)), i = Math.min(3, EFFORT.findLastIndex(([from]) => e >= from)); return i + (e - EFFORT[i][0]) / (EFFORT[i + 1][0] - EFFORT[i][0]); };
+  /** Solves a board over and over. Resolves to { effort, solved }, or null if stopped. */
+  async function simulate(words, start, { times = 40, seconds = 10, random = Math.random, stop = () => false, wait = () => new Promise((r) => setTimeout(r)) } = {}) {
+    const caps = tilesOf(start), end = Date.now() + seconds * 1000, all = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", set = Object.fromEntries([...all].map((c) => [c, caps[c] || 0]));
+    let tries = 0, solved = 0, last = Date.now();
+    while (solved < times && Date.now() < end) {
+      if (stop()) return null;
+      const done = arrange(words, 0, [], set, 60000, random, (n) => { tries += n; }); if (done) solved++;
+      if (Date.now() - last > 40) { await wait(); last = Date.now(); }
+    }
+    return { effort: Math.log10(Math.max(1, tries / Math.max(1, solved))), solved };
+  }
+
+  globalThis.UW_BUILDER = { N, TILES, GAPS, MIN_WORDS, MIN_LETTERS, MIN_LEN, MAX_LEN, LEVELS, letters, levelOf, hidden, hiddenText, shortFor, adviceFor, canShare, sharedLimits, sharedLetters, spareLetters, problem, readWord, spelled, build, tilesOf, fewest, swap, simulate, playsLike, placeOf };
 })();
