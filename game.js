@@ -516,6 +516,7 @@
     const known = readJSON("uw.name"), f = finished;
     $("name-input").value = typeof known === "string" ? known : "";
     track("finish", theme.id, sinceReport());
+    writeJSON("uw.done", [...new Set([...doneIds(), theme.id])]);
     showWin(true);
     confetti();
     const kept = { puzzle: f.puzzle, ms: f.ms, moves: f.moves };
@@ -533,13 +534,9 @@
   }
   // Under the time and moves: the rank, the name it's under, and the box to add or change the name.
   function renderPlace(renaming = false) {
-    const p = finished.placed, line = $("win-added"); line.textContent = "";
-    if (p) {
-      const a = document.createElement("a");
-      a.href = "#leaderboard"; a.textContent = "View here";
-      a.addEventListener("click", (e) => { e.preventDefault(); showLeaderboard(finished.puzzle); });
-      line.append(`Woohoo! You're number ${p.rank.toLocaleString("en-US")} on this puzzle's leaderboard. `, a, ".");
-    } else line.textContent = finished.failed ? "We couldn't reach the leaderboard. Add your name to try again." : "Adding you to the leaderboard…";
+    const p = finished.placed, line = $("win-added");
+    if (p) line.textContent = `Woohoo! You're number ${p.rank.toLocaleString("en-US")} on this puzzle's leaderboard.`;
+    else line.textContent = finished.failed ? "We couldn't reach the leaderboard. Add your name to try again." : "Adding you to the leaderboard…";
     $("win-listed").hidden = !p;
     $("win-listed-as").textContent = p && p.name ? `Good looks, ${p.name}.` : `You're listed as \u201c${(p && p.listed) || "No name"}\u201d for now.`;
     $("btn-rename").hidden = !(p && p.name) || renaming;
@@ -607,6 +604,15 @@
   }
 
   let finished = null; // the latest win: { puzzle, name, ms, moves, placed, failed, average }
+  // Play another: the newest unpuzzle this browser hasn't finished yet, or none once they're all done. The list of finished ones
+  // stays in this browser and is only used here.
+  const doneIds = () => { const l = readJSON("uw.done"); return Array.isArray(l) ? l : []; };
+  const nextUp = (id) => RELEASED.slice().reverse().find((t) => t.id !== id && !doneIds().includes(t.id));
+  let straightIn = false; // they've just finished one, so the next opens without How to play
+  function playNext() {
+    const t = finished && nextUp(finished.puzzle);
+    if (t) { straightIn = true; location.hash = playHash(t); }
+  }
   // The win window. Admire my work closes it and leaves a bar under the board to come back.
   function showWin(fresh) {
     clearTimeout(shareTimer); $("share-label").textContent = "Share my result"; $("btn-share").classList.remove("done");
@@ -615,9 +621,11 @@
     $("win-moves").textContent = `${finished.moves.length} move${finished.moves.length === 1 ? "" : "s"}`;
     renderAverage();
     renderPlace();
+    $("btn-next").hidden = TESTING || !nextUp(finished.puzzle);
     $("name-error").textContent = ""; $("name-submit").disabled = false;
     $("admire-bar").hidden = true;
     $("win").hidden = false;
+    fitWinName();
     // A second tap meant for the board mustn't press a button that has just appeared under the finger.
     if (fresh) { $("win").style.pointerEvents = "none"; setTimeout(() => { $("win").style.pointerEvents = ""; }, 500); }
     // Desktop: put the cursor in the name box once the last keystroke is over. Phones: don't pop the keyboard.
@@ -822,8 +830,16 @@
     const size = Math.floor(full * room / a.width);
     if (size >= 18) s.fontSize = size + "px"; else Object.assign(s, { fontSize: "18px", lineHeight: "1.05", whiteSpace: "normal", maxWidth: room + "px" });
   }
+  // In the finish pop-up a name can wrap between words, but a word too long for the window shrinks instead of breaking.
+  function fitWinName() {
+    const s = $("win-name").style; s.fontSize = ""; s.overflowWrap = "normal";
+    const el = $("win-name"), room = el.clientWidth, need = el.scrollWidth;
+    if (need > room) s.fontSize = Math.max(20, Math.floor(parseFloat(getComputedStyle(el).fontSize) * room / need) - 1) + "px";
+    s.overflowWrap = "";
+  }
   { const watch = new ResizeObserver(fitName); watch.observe($("hud")); watch.observe($("board-wrap")); }
   document.fonts?.ready.then(fitName);
+  addEventListener("resize", () => { if (!$("win").hidden) fitWinName(); });
 
   /* ---------- colors ---------- */
   // Every puzzle keeps its own two colors, on its board and its leaderboard. Everywhere else wears the newest puzzle's.
@@ -850,13 +866,14 @@
       setColors(p); requestAnimationFrame(fitName);
       if (p !== theme || won) newGame(savedGame(p) || { theme: p.id });
       sound.cast(theme);
-      if (moves === 0 && clock() === 0 && !TESTING) openHelp(); // only a fresh game starts with the instructions
+      if (moves === 0 && clock() === 0 && !TESTING && !straightIn) openHelp(); // only a fresh game starts with the instructions
       else { resume(); focusBoard(); }
     } else {
       setColors(CURRENT); // the leaderboard then switches to its puzzle's
       if (view === "unpuzzles") renderPast();
       if (view === "leaderboard") { shownPuzzle = nextShown || CURRENT.id; nextShown = null; renderScores(); }
     }
+    straightIn = false;
     renderMail();
     window.scrollTo(0, 0);
   }
@@ -993,6 +1010,8 @@
   $("emails-close").addEventListener("click", closeOverlays);
   $("btn-admire").addEventListener("click", admire);
   $("btn-share").addEventListener("click", shareResult);
+  $("btn-next").addEventListener("click", playNext);
+  $("btn-ranks").addEventListener("click", () => showLeaderboard(finished.puzzle));
   $("admire-share").addEventListener("click", shareResult);
   $("admire-add").addEventListener("click", () => showWin());
   $("name-form").addEventListener("submit", submitName);

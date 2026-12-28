@@ -391,7 +391,6 @@ kbd {
 .name-row button:disabled { opacity: 0.6; cursor: default; }
 .name-error { margin: 8px 0 0; min-height: 1.4em; white-space: pre-line; color: var(--gold); font-size: 16px; }
 .win-added { margin: 20px 0 0; font-size: 19px; line-height: 1.4; font-variant-numeric: lining-nums; }
-.win-added a { color: var(--gold); text-underline-offset: 3px; }
 .name-error:empty { min-height: 0; margin: 0; }
 .win-listed { margin: 4px 0 0; color: var(--text-dim); font-size: 17px; }
 .win-listed button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -415,6 +414,14 @@ kbd {
 .win-share svg, .admire-share svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .win-share.done { border-color: var(--gold); color: var(--gold); }
 .win-buttons { display: grid; gap: 10px; margin-top: 18px; }
+/* Four buttons, each with an icon (Jake): Share leads, and the next unpuzzle, Leaderboard and Admire share the row under it. */
+.win-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.win-buttons:has(#btn-next[hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.win-buttons .win-share { flex-direction: column; gap: 5px; min-height: 64px; padding: 8px 4px; border-radius: 18px; font-size: clamp(13px, 4.1vw, 16px); line-height: 1.1; }
+.win-buttons .win-share[hidden] { display: none; }
+.win-buttons .win-main { flex-direction: row; gap: 10px; grid-row: 1; grid-column: 1 / -1; min-height: 54px; border-color: var(--gold); background: var(--gold); color: var(--brown); font-size: 21px; }
+.win-buttons .win-share:not(.win-main) { grid-row: 2; }
+.win-buttons .win-main:hover { border-color: var(--text); background: var(--text); color: var(--brown); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* while admiring: a slim bar just under the board leads back */
 /* The same size and shape as the board above it and the email box below it. */
@@ -640,7 +647,7 @@ kbd {
   .win-added { margin-top: 4px; font-size: 18px; line-height: 1.3; }
   .name-form { margin-top: 10px; }
   .name-row button { padding: 0 15px; }
-  .win-buttons { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .win-share { min-height: 44px; padding: 0 6px; font-size: 17px; } .win-share svg { display: none; }
+  .win-buttons { margin-top: 10px; } .win-buttons .win-share { min-height: 52px; padding: 4px 0; gap: 3px; border-radius: 15px; font-size: clamp(12.5px, 2.2vw, 15px); } .win-buttons .win-main { min-height: 42px; font-size: 19px; }
   .splash { padding-top: 16px; padding-bottom: 16px; }
   .home-logo { width: 64px; }
   .home-title { margin-top: 12px; font-size: clamp(30px, 6vw, 48px); }
@@ -676,8 +683,8 @@ kbd {
 
 /* test play from the Workshop: only the game itself */
 .testing .menu-button { visibility: hidden; width: 0; min-width: 0; padding: 0; margin: 0; }
-.testing .footer, .testing .name-form, .testing .win-added, .testing .win-listed, .testing #btn-share, .testing .mail, .testing #admire-add, .testing #admire-share { display: none !important; }
+.testing .footer, .testing .name-form, .testing .win-added, .testing .win-listed, .testing #btn-share, .testing #btn-ranks, .testing .mail, .testing #admire-add, .testing #admire-share { display: none !important; }
 
 /* the narrowest phones: keep the finish time clear of the share button */
-@media (max-width: 379px) { .admire-bar { font-size: 16px; } }
+@media (max-width: 379px) { .admire-bar { font-size: 16px; } .win-buttons .win-share { padding: 8px 2px; } .win-buttons .win-main { font-size: 20px; } }
 @media (max-width: 339px) { .tool .icon { display: none; } }
