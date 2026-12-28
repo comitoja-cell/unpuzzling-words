@@ -563,7 +563,9 @@ kbd {
   .count .stat-label { line-height: 1.1; }
   .wordlist { width: 100%; height: auto; display: flex; flex-wrap: wrap; }
   .wordlist li { flex: 1 0 auto; justify-content: center; min-height: 24px; padding: 0 8px; font-size: 13px; }
-  .wordlist li.done::after { width: 4px; height: 8px; margin-left: 6px; border-width: 0 2px 2px 0; }
+  /* the check takes its 10px from the padding, so a spelled word stays the same width: otherwise the list can wrap and push the board down */
+  .wordlist li.done { padding: 0 3px; }
+  .wordlist li.done::after { flex: none; width: 4px; height: 8px; margin: -3px 0 0 4px; border-width: 0 2px 2px 0; }
   .dialog { padding: 22px 20px; }
   .how-list li { grid-template: "keys demo" auto "text text" auto / minmax(0, 1fr) auto; gap: 8px 12px; }
   .demo { --s: 36px; }
@@ -614,7 +616,9 @@ kbd {
   .stat-value { font-size: 19px; line-height: 1.1; }
   .wordlist { justify-self: stretch; width: auto; height: auto; display: flex; flex-wrap: wrap; align-content: start; }
   .wordlist li { flex: 1 0 auto; justify-content: center; min-height: 24px; padding: 0 8px; font-size: 13px; }
-  .wordlist li.done::after { width: 4px; height: 8px; margin-left: 6px; border-width: 0 2px 2px 0; }
+  /* the check takes its 10px from the padding, so a spelled word stays the same width: otherwise the list can wrap and push the board down */
+  .wordlist li.done { padding: 0 3px; }
+  .wordlist li.done::after { flex: none; width: 4px; height: 8px; margin: -3px 0 0 4px; border-width: 0 2px 2px 0; }
   .board-wrap { align-self: start; padding: 5px; border-radius: 10px; }
   .toast { margin: 0; min-height: 0; font-size: 16px; line-height: 1.2; }
   .footer { grid-area: foot; margin-top: 8px; }
