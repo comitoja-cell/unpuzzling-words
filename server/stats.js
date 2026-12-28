@@ -4,7 +4,7 @@
    POST /stats/login { password }  -> 200 { token }                   good for TOKEN_DAYS
    GET  /stats?days=7|30|90|0[&device=phone|tablet|desktop]           needs Authorization: Bearer <token>; 0 = all time
         &view=players[&skip=100]                                   every game, PAGE at a time
-        &view=people|puzzles|places[&sort=time|puzzles|plays|finishes][&skip=100]   every player, puzzle or location, added up
+        &view=people|puzzles|places[&sort=time|puzzles|plays|finishes][&skip=100]   every player, puzzle or location, added up (puzzles also sort by fresh|onward)
 
    "People" are distinct random browser ids: one person on a phone and a laptop counts as two.
    The password is the Worker secret STATS_PASSWORD. Until it's set, nobody can sign in. */
@@ -121,11 +121,16 @@ export async function stats(url, req, env, out, now = Date.now()) {
   const listed = (rows) => rows.map((r) => ({ ...("number" in r ? { number: r.number, name: r.name } : { place: r.id }), ...sums(r), share: { people: r.shared || 0, total: r.shares || 0 } }));
   if (["people", "puzzles", "places"].includes(view)) {
     const sort = url.searchParams.get("sort") || "time", skip = Number(url.searchParams.get("skip") || 0);
-    if (!Object.hasOwn(SORTS, sort) || !Number.isInteger(skip) || skip < 0) return { status: 400, body: { error: "Bad request" } };
+    if (!(Object.hasOwn(SORTS, sort) || (view === "puzzles" && ["fresh", "onward"].includes(sort))) || !Number.isInteger(skip) || skip < 0) return { status: 400, body: { error: "Bad request" } };
     if (view === "puzzles") { // every released one, also those nobody played in this range; ties go to the newest
-      const played = (await q(`SELECT s.*, h.shares, h.shared FROM (${sumOf("puzzle")}) s LEFT JOIN ${shares("puzzle", "player")}`, from, device).all()).results;
-      const all = out.map((t, i) => { const r = played.find((x) => x.id === t.id) || {}; return { number: i + 1, name: t.name, level: globalThis.UW_LEVEL(t), ...sums(r), share: { people: r.shared || 0, total: r.shares || 0 } }; });
-      const by = { time: (r) => r.time, puzzles: (r) => r.plays.people, plays: (r) => r.plays.total, finishes: (r) => r.completed.total }[sort];
+      const [played, firsts] = (await env.DB.batch([
+        q(`SELECT s.*, h.shares, h.shared FROM (${sumOf("puzzle")}) s LEFT JOIN ${shares("puzzle", "player")}`, from, device),
+        // New players: this was the first puzzle they ever played, and that was in this range. Went on: how many of them have played another since.
+        q(`SELECT puzzle AS id, COUNT(*) AS fresh, SUM(tried > 1) AS onward FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY player ORDER BY at, puzzle) AS n, COUNT(*) OVER (PARTITION BY player) AS tried
+             FROM (SELECT player, puzzle, day, device, MIN(at) AS at FROM events WHERE kind IN ('start', 'progress', 'finish') GROUP BY player, puzzle)) WHERE n = 1 AND day >= ?1 AND ${only} GROUP BY puzzle`, from, device)
+      ])).map((r) => r.results);
+      const all = out.map((t, i) => { const r = played.find((x) => x.id === t.id) || {}, f = firsts.find((x) => x.id === t.id) || {}; return { number: i + 1, name: t.name, level: globalThis.UW_LEVEL(t), ...sums(r), share: { people: r.shared || 0, total: r.shares || 0 }, fresh: f.fresh || 0, onward: f.onward || 0 }; });
+      const by = { time: (r) => r.time, puzzles: (r) => r.plays.people, plays: (r) => r.plays.total, finishes: (r) => r.completed.total, fresh: (r) => r.fresh, onward: (r) => r.onward }[sort];
       return { status: 200, body: { now, entries: all.length, rows: all.sort((a, b) => by(b) - by(a) || b.time - a.time || b.number - a.number).slice(skip, skip + PAGE) } };
     }
     const rows = (await list(view, sort, PAGE, skip).all()).results;

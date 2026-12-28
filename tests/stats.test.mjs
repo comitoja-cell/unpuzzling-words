@@ -210,8 +210,11 @@ test("Players and Locations: every one, added up by hand, in each order", async 
   // Puzzles: the same sums, for every released puzzle, with its number and level.
   const boards = async (q) => (await get(`view=puzzles${q}`)), all = await boards(""), sum = await get("");
   assert.equal(all.entries, sum.puzzles.length); assert.equal(all.rows[0].name, "Coffee"); assert.equal(all.rows.reduce((t, r) => t + r.time, 0) + 100000, sum.time.ms); // "other" was never released
-  for (const r of all.rows) { const { stopped, start, finish, visit, plays, ...same } = sum.puzzles.find((x) => x.number === r.number), { time, ...row } = r; assert.deepEqual(row, { ...same, plays }); }
+  for (const r of all.rows) { const { stopped, start, finish, visit, plays, ...same } = sum.puzzles.find((x) => x.number === r.number), { time, fresh, onward, ...row } = r; assert.deepEqual(row, { ...same, plays }); }
   for (const [sort, of] of [["time", (r) => r.time], ["puzzles", (r) => r.plays.people], ["plays", (r) => r.plays.total], ["finishes", (r) => r.completed.total]]) { const v = (await boards("&sort=" + sort)).rows.map(of); assert.deepEqual(v, v.slice().sort((x, y) => y - x), sort); }
+  // Everyone starts somewhere once. 2 went on to "other"; 3 starting Coffee again is not another puzzle.
+  const coffee = all.rows[0]; assert.deepEqual([coffee.fresh, coffee.onward], [4, 1]); assert.equal((await boards("&device=desktop")).rows[0].fresh, 1);
+  for (const sort of ["fresh", "onward"]) { assert.equal((await boards("&sort=" + sort)).rows[0].name, "Coffee"); assert.equal((await get(`view=people&sort=${sort}`)).error, "Bad request"); }
   assert.equal((await boards("&skip=100")).rows.length, 0); assert.equal((await boards("&device=tablet")).rows[0].plays.total, 0); assert.equal((await boards("&sort=name")).error, "Bad request");
   const o = await get(""); assert.deepEqual(o.top, p.rows); assert.equal(o.topEntries, 4); assert.equal(p.rows.reduce((t, r) => t + r.time, 0), o.time.ms);
   assert.ok(!JSON.stringify([p, await get("view=places")]).includes("00000000-0000-4000"));

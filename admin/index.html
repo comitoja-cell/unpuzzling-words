@@ -242,6 +242,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
             <dt>Plays</dt><dd>One row for each play. Someone who comes back to an unfinished play stays on the same row.</dd>
             <dt>Averages</dt><dd>Average moves and time per play include unfinished plays. Average time per finish only counts finishes.</dd>
             <dt>Top players</dt><dd>The 10 players with the most time played. The Players tab has everyone.</dd>
+            <dt>New players</dt><dd>People whose first puzzle ever was this one. Went on to another puzzle is how many of them have played a different one since.</dd>
             <dt>QR code</dt><dd>A scan is a visit from the QR code, so scanning again within 30 minutes counts once. Plays, finishes and time are what those people did after their first scan.</dd>
             <dt>Location</dt><dd>The city their internet connection appears to be in, so it's a rough guide. Phones off Wi-Fi often show a nearby bigger city, and a VPN can show anywhere. Recorded since this column was added.</dd>
             <dt>Player names</dt><dd>Everyone is “No name 1,” “No name 2” and so on from their first move, in the order they started playing. If they add a name after a finish, it shows here and on the leaderboard, and their number isn’t reused.</dd>
@@ -488,7 +489,8 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   // The long lists: everyone who has played, every puzzle, and everywhere people played from. The server sorts them, most first.
   const LISTS = {
     people: { one: "player", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Puzzles played"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Player", ...PLAYER_SUMS]; }, name: (r) => who(r) },
-    puzzles: { one: "puzzle", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Unique plays"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Puzzle", "Time played", ...SUMS]; }, name: (r) => puzzleName(r) },
+    puzzles: { one: "puzzle", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Unique players"], ["fresh", "New players"], ["onward", "Went on to another puzzle"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Puzzle", "Time played", "Unique players", "New players", "Went on to another puzzle", ...SUMS.slice(1)]; }, name: (r) => puzzleName(r),
+      cells: (r) => { const [players, ...rest] = sums(r); return [players, text(num(r.fresh)), text(num(r.onward) + (r.fresh ? ` (${pct(r.onward, r.fresh)})` : "")), ...rest]; } },
     places: { one: "location", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Unique plays"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Location", "Time played", ...SUMS]; }, name: (r) => text(r.place || "Not recorded") }
   };
   async function load(more = false) {
@@ -656,8 +658,8 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     const name = el("td", {}, `${p.number}: ${p.name}`), level = el("span", { className: "level", textContent: p.level }); level.dataset.level = p.level; name.append(level); return name;
   }
   function renderList(k) {
-    const { heads, name, one, sort, sorts, rows, entries } = LISTS[k];
-    table("t-" + k, heads, rows.map((r) => [name(r), text(spent(r.time)), ...sums(r)]), "Nobody has played in this range.");
+    const { heads, name, one, sort, sorts, rows, entries, cells = sums } = LISTS[k];
+    table("t-" + k, heads, rows.map((r) => [name(r), text(spent(r.time)), ...cells(r)]), "Nobody has played in this range.");
     const at = heads.indexOf(sorts.find((s) => s[0] === sort)[1]); // the sorted column stands out
     for (const r of $("t-" + k).rows) r.cells[at]?.classList.add("sorted"); $("t-" + k).tHead.rows[0].cells[at].setAttribute("aria-sort", "descending");
     $(k + "-sort").value = sort; $(k + "-more").hidden = rows.length >= entries;
