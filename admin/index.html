@@ -103,7 +103,7 @@ td b { font-weight: 600; }
 .sums th { min-width: 66px; padding-right: 12px; font-size: 15px; line-height: 1.2; white-space: normal; }
 .sums td { padding-right: 12px; font-variant-numeric: lining-nums; }
 .sums :is(th, td):first-child { position: sticky; left: 0; min-width: 96px; background: var(--card); }
-#t-puzzles .level { display: block; width: fit-content; margin: 3px 0 0; }
+#t-newest .level, #t-puzzles .level { display: block; width: fit-content; margin: 3px 0 0; }
 .level { display: inline-block; margin-left: 8px; padding: 0 9px; border-radius: 999px; color: #fff7e6; font-size: 14px; font-weight: 600; line-height: 20px; vertical-align: 1px; }
 .level[data-level="Easy"] { background: #3a7a3c; } .level[data-level="Medium"] { background: #b55400; } .level[data-level="Hard"] { background: #cb2c20; } .level[data-level="Extra hard"] { background: #86121a; }
 .level[data-level="Easy"] { --edge: var(--edge-easy); } .level[data-level="Medium"] { --edge: var(--edge-medium); }
@@ -209,7 +209,7 @@ button.row { cursor: pointer; } button.row:hover strong { color: var(--accent); 
 dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border: 1px solid var(--accent); border-radius: 16px; font-size: 17px; background: var(--bg); color: var(--text); } dialog::backdrop { background: var(--shade); } dialog p { margin-top: 12px; } dialog .error:empty { display: none; }
 .ask-row { display: flex; justify-content: flex-end; align-items: center; gap: 22px; margin-top: 22px; }
 @media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); gap: 36px; } .views { position: static; } }
-@media (max-width: 520px) { .tabs { justify-content: space-between; gap: 0; } .tabs button { padding: 0; font-size: clamp(14px, 4.3vw, 18px); white-space: nowrap; } .theme { font-size: 27px; } .paints { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 0; } .scale { grid-template-columns: repeat(4, minmax(0, 1fr)); } .w-totals div { padding: 0 0 0 12px; } .az { grid-template-columns: minmax(0, 1fr); } .az table + table thead { display: none; } .az table + table { border-top: 1px solid var(--line); } .az.few .none { display: none; } #w-all { display: inline; } .scale li { font-size: 14px; } .scale small { font-size: 13px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
+@media (max-width: 520px) { .tabs { justify-content: space-between; gap: 0; } .tabs button { padding: 0; font-size: clamp(12px, 3.8vw, 18px); white-space: nowrap; } .theme { font-size: 27px; } .paints { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 0; } .scale { grid-template-columns: repeat(4, minmax(0, 1fr)); } .w-totals div { padding: 0 0 0 12px; } .az { grid-template-columns: minmax(0, 1fr); } .az table + table thead { display: none; } .az table + table { border-top: 1px solid var(--line); } .az.few .none { display: none; } #w-all { display: inline; } .scale li { font-size: 14px; } .scale small { font-size: 13px; } .v-game { padding: 14px; } .v-game > div { grid-template-columns: 92px minmax(0, 1fr); gap: 9px; } .v-game li { font-size: 10px; } }
 @media (max-width: 980px) { .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } .tile { grid-column: span 2; } .tile:nth-child(n + 4) { grid-column: span 3; } .key dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .tiles .tile { grid-column: span 3; } .tiles .tile:first-child { grid-column: 1 / -1; } .key dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .wrap { padding-left: 14px; padding-right: 14px; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 4px; font-size: 17px; } .tile { padding: 12px; } .tile .big { font-size: 30px; } .tile .big small { font-size: 16px; } .card { padding: 14px; } }
@@ -257,6 +257,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
       <button type="button" role="tab" id="tab-overview" aria-controls="numbers">Summary</button>
       <button type="button" role="tab" id="tab-players" aria-controls="everyone">Plays</button>
       <button type="button" role="tab" id="tab-people" aria-controls="people">Players</button>
+      <button type="button" role="tab" id="tab-puzzles" aria-controls="puzzles">Puzzles</button>
       <button type="button" role="tab" id="tab-places" aria-controls="places">Locations</button>
       <button type="button" role="tab" id="tab-workshop" aria-controls="workshop">Workshop</button>
       <button type="button" role="tab" id="tab-emails" aria-controls="emails">Emails</button>
@@ -285,7 +286,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <div class="head"><h2>QR code</h2><a class="link" href="../card/qr.png" download="Unpuzzling Words QR code.png">Download</a></div>
         <div class="qr"><img src="../card/qr.svg" alt="QR code for unpuzzlingwords.com/card" width="132" height="132"><dl class="mail-stats" id="qr-stats"></dl></div>
       </div>
-      <div class="card"><h2>Puzzles</h2><div class="scroll"><table class="sums" id="t-puzzles"></table></div></div>
+      <div class="card"><div class="head"><h2>Puzzles</h2><button class="link" id="see-puzzles" type="button"></button></div><div class="scroll"><table class="sums" id="t-newest"></table></div></div>
       <div class="card"><h2>Devices</h2><p class="dim" id="devices-note"></p><div class="scroll"><table class="sums" id="t-devices"></table></div></div>
       <div class="card">
         <div class="head"><h2>Words spelled</h2><select class="pick" id="stop-pick" aria-label="Puzzle"></select></div>
@@ -320,6 +321,14 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
         <p class="dim" id="people-note"></p>
         <div class="scroll"><table class="sums" id="t-people"></table></div>
         <button class="pill more" id="people-more" type="button" hidden>Show more</button>
+      </div>
+    </div>
+    <div id="puzzles" role="tabpanel" aria-labelledby="tab-puzzles" hidden>
+      <div class="card">
+        <div class="head"><h2>Puzzles</h2><label class="sort">Sort by <select class="pick" id="puzzles-sort"></select></label></div>
+        <p class="dim" id="puzzles-note"></p>
+        <div class="scroll"><table class="sums" id="t-puzzles"></table></div>
+        <button class="pill more" id="puzzles-more" type="button" hidden>Show more</button>
       </div>
     </div>
     <div id="places" role="tabpanel" aria-labelledby="tab-places" hidden>
@@ -425,7 +434,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const METRICS = [["visit", "Visits"], ["start", "Plays"], ["finish", "Finishes"], ["share", "Shares"]], CHARTS = [["time", "Time played"], ...METRICS];
   const RANGES = [[0, "All time"], [7, "7 days"], [30, "30 days"], [90, "90 days"]], DEVICES = [["", "All"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop"]];
   let token = store.get("uw.stats"), days = 0, device = "", metric = "time", split = "puzzle", stopAt = null, data = null, call = 0;
-  let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : location.hash === "#emails" ? "emails" : location.hash === "#players" ? "people" : location.hash === "#locations" ? "places" : "overview", everyone = null; // everyone = { entries, players } so far
+  let view = location.hash.startsWith("#workshop") ? "workshop" : location.hash === "#plays" ? "players" : location.hash === "#emails" ? "emails" : location.hash === "#players" ? "people" : location.hash === "#puzzles" ? "puzzles" : location.hash === "#locations" ? "places" : "overview", everyone = null; // everyone = { entries, players } so far
 
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const num = (n) => n.toLocaleString("en-US"), many = (n, one, more = one + "s") => `${num(n)} ${n === 1 ? one : more}`;
@@ -476,9 +485,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   $("signout").addEventListener("click", () => { token = null; store.set("uw.stats", null); gate(); });
 
   let loadedAt = 0;
-  // The two long lists: everyone who has played, and everywhere they played from. The server sorts them, most first.
+  // The long lists: everyone who has played, every puzzle, and everywhere people played from. The server sorts them, most first.
   const LISTS = {
     people: { one: "player", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Puzzles played"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Player", ...PLAYER_SUMS]; }, name: (r) => who(r) },
+    puzzles: { one: "puzzle", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Unique plays"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Puzzle", "Time played", ...SUMS]; }, name: (r) => puzzleName(r) },
     places: { one: "location", sort: "time", rows: [], entries: 0, sorts: [["time", "Time played"], ["puzzles", "Unique plays"], ["plays", "Total plays"], ["finishes", "Total finishes"]], get heads() { return ["Location", "Time played", ...SUMS]; }, name: (r) => text(r.place || "Not recorded") }
   };
   async function load(more = false) {
@@ -615,10 +625,10 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   });
   const hash = (h) => { try { window.history.replaceState(null, "", h || location.pathname + location.search); } catch (e) { /* not allowed in a preview */ } };
   function show(v) {
-    view = v; hash(v === "players" ? "#plays" : v === "workshop" ? "#workshop" : v === "emails" ? "#emails" : v === "people" ? "#players" : v === "places" ? "#locations" : "");
+    view = v; hash(v === "players" ? "#plays" : v === "workshop" ? "#workshop" : v === "emails" ? "#emails" : v === "people" ? "#players" : v === "puzzles" ? "#puzzles" : v === "places" ? "#locations" : "");
     if (v !== "workshop") closeDraft();
     $("filters").hidden = $("info-btn").hidden = v === "workshop" || v === "emails"; info(false);
-    for (const [name, box] of [["overview", "numbers"], ["players", "everyone"], ["people", "people"], ["places", "places"], ["workshop", "workshop"], ["emails", "emails"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
+    for (const [name, box] of [["overview", "numbers"], ["players", "everyone"], ["people", "people"], ["puzzles", "puzzles"], ["places", "places"], ["workshop", "workshop"], ["emails", "emails"]]) { $("tab-" + name).setAttribute("aria-selected", v === name); $(box).hidden = v !== name; }
     load();
   }
   $("tab-overview").addEventListener("click", () => show("overview"));
@@ -628,8 +638,8 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   $("pie-pick").addEventListener("change", (e) => { split = e.target.value; pie(); });
   $("chart-pick").addEventListener("change", (e) => { metric = e.target.value; render(); });
   // From a summary to its own tab, at the top of the page.
-  for (const [id, tab] of [["see-all", "players"], ["see-people", "people"], ["see-places", "places"]]) $(id).addEventListener("click", () => { show(tab); $("tab-" + tab).focus({ preventScroll: true }); window.scrollTo(0, 0); });
-  for (const k of ["people", "places"]) {
+  for (const [id, tab] of [["see-all", "players"], ["see-people", "people"], ["see-puzzles", "puzzles"], ["see-places", "places"]]) $(id).addEventListener("click", () => { show(tab); $("tab-" + tab).focus({ preventScroll: true }); window.scrollTo(0, 0); });
+  for (const k of ["people", "puzzles", "places"]) {
     $("tab-" + k).addEventListener("click", () => show(k)); $(k + "-more").addEventListener("click", () => load(true));
     $(k + "-sort").append(...LISTS[k].sorts.map(([value, textContent]) => el("option", { value, textContent })));
     $(k + "-sort").addEventListener("change", (e) => { LISTS[k].sort = e.target.value; load(); });
@@ -642,6 +652,9 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   const PLAYER_SUMS = ["Time played", ...SUMS.map((x) => ({ "Unique plays": "Puzzles played", "Unique finishes": "Puzzles finished", "Unique shares": "Puzzles shared", "Plays per player": "Plays per puzzle" })[x] || x)];
   const sums = (p) => { const time = (ms) => (ms == null ? "–" : clock(ms)); return [num(p.plays.people), num(p.plays.total), num(p.completed.people), num(p.completed.total), pct(p.completed.total, p.plays.total) || "–", p.moves == null ? "–" : num(p.moves), time(p.ms), time(p.doneMs),
     num(p.share.people), num(p.share.total), p.plays.people ? (p.plays.total / p.plays.people).toFixed(1) : "–"].map(text); };
+  function puzzleName(p) {
+    const name = el("td", {}, `${p.number}: ${p.name}`), level = el("span", { className: "level", textContent: p.level }); level.dataset.level = p.level; name.append(level); return name;
+  }
   function renderList(k) {
     const { heads, name, one, sort, sorts, rows, entries } = LISTS[k];
     table("t-" + k, heads, rows.map((r) => [name(r), text(spent(r.time)), ...sums(r)]), "Nobody has played in this range.");
@@ -660,10 +673,8 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
     $("chart-title").textContent = `${CHARTS.find((m) => m[0] === metric)[1]} by day`;
     chart(); pie();
     table("t-days", ["Day", "Time played", ...METRICS.flatMap(([, name]) => [`Unique ${name.toLowerCase()}`, `Total ${name.toLowerCase()}`])], data.days.slice().reverse().map((d) => [text(day(d.day, { weekday: "short", month: "short", day: "numeric" })), text(spent(d.ms)), ...METRICS.flatMap(([k]) => both(d[k]))]));
-    table("t-puzzles", ["Puzzle", ...SUMS], data.puzzles.map((p) => {
-      const name = el("td", {}, `${p.number}: ${p.name}`), level = el("span", { className: "level", textContent: p.level }); level.dataset.level = p.level; name.append(level);
-      return [name, ...sums(p)];
-    }));
+    table("t-newest", ["Puzzle", ...SUMS], data.puzzles.slice(0, 10).map((p) => [puzzleName(p), ...sums(p)])); // the ten newest
+    $("see-puzzles").textContent = `See all ${many(data.puzzles.length, "puzzle")}`;
     playersTable("t-players", data.players);
     const { scans, plays, completed, time } = data.qr;
     $("qr-stats").replaceChildren(...[["Unique scans", num(scans.people)], ["Total scans", num(scans.total)], ["Unique plays", num(plays.people)], ["Total plays", num(plays.total)], ["Total finishes", num(completed.total)], ["Time played", spent(time)]]

@@ -207,6 +207,12 @@ test("Players and Locations: every one, added up by hand, in each order", async 
   const paris = ["Paris, France", 1000, 2, 2, 0, 0], austin = ["Austin, TX", 350, 2, 4, 3, 2], none = ["", 5000, 1, 1, 0, 0]; // "not recorded" is always last
   assert.deepEqual(await places("time"), [paris, austin, none]); assert.deepEqual(await places("plays"), [austin, paris, none]); assert.deepEqual(await places("finishes"), [austin, paris, none]);
   assert.deepEqual((await get("view=people&device=desktop")).rows.map((r) => r.number), [3]);
+  // Puzzles: the same sums, for every released puzzle, with its number and level.
+  const boards = async (q) => (await get(`view=puzzles${q}`)), all = await boards(""), sum = await get("");
+  assert.equal(all.entries, sum.puzzles.length); assert.equal(all.rows[0].name, "Coffee"); assert.equal(all.rows.reduce((t, r) => t + r.time, 0) + 100000, sum.time.ms); // "other" was never released
+  for (const r of all.rows) { const { stopped, start, finish, visit, plays, ...same } = sum.puzzles.find((x) => x.number === r.number), { time, ...row } = r; assert.deepEqual(row, { ...same, plays }); }
+  for (const [sort, of] of [["time", (r) => r.time], ["puzzles", (r) => r.plays.people], ["plays", (r) => r.plays.total], ["finishes", (r) => r.completed.total]]) { const v = (await boards("&sort=" + sort)).rows.map(of); assert.deepEqual(v, v.slice().sort((x, y) => y - x), sort); }
+  assert.equal((await boards("&skip=100")).rows.length, 0); assert.equal((await boards("&device=tablet")).rows[0].plays.total, 0); assert.equal((await boards("&sort=name")).error, "Bad request");
   const o = await get(""); assert.deepEqual(o.top, p.rows); assert.equal(o.topEntries, 4); assert.equal(p.rows.reduce((t, r) => t + r.time, 0), o.time.ms);
   assert.ok(!JSON.stringify([p, await get("view=places")]).includes("00000000-0000-4000"));
   for (const bad of ["view=people&sort=name", "view=places&sort=constructor", "view=people&skip=-1"]) assert.equal((await get(bad)).error, "Bad request");
