@@ -278,3 +278,10 @@ test("the letters chosen by hand are kept with the draft and never reach players
   assert.equal((await s.admin({ action: "release", id: d.id })).status, 200);
   assert.ok(!("set" in (await s.latest())[0]));
 });
+
+test("no two parts of the admin page share a style name by accident", () => {
+  const css = readFileSync(new URL("../admin/index.html", import.meta.url), "utf8").match(/<style>([\s\S]*?)<\/style>/)[1].replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ""), seen = {};
+  for (const [, name] of css.matchAll(/(?:^|[}\n])\s*(\.[\w-]+) \{/g)) seen[name] = (seen[name] || 0) + 1;
+  assert.ok(seen[".w-totals"]); assert.deepEqual(Object.keys(seen).filter((n) => seen[n] > 1), []);
+  assert.ok(!/(?:^|[}\n])\s*\.sums \{/.test(css)); // the tables stay tables
+});
