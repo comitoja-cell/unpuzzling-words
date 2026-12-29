@@ -7,10 +7,11 @@
 export const PAGE = 100, NO_NAME = "No name";
 const shown = (name) => (/^No name( \d+)?$/.test(name) ? null : name); // null: not named yet
 
-/** One page of a puzzle's finishes, fastest first (then fewest moves, then earliest), with the average over all of them. */
+// Times count in whole seconds, as everyone sees them, so finishes that show the same time are a tie. Fewest moves wins it (Jake).
+/** One page of a puzzle's finishes, fastest first, then fewest moves, with the average over all of them. */
 export async function board(env, puzzle, player, skip = 0) {
   const [rows, all, me] = (await env.DB.batch([
-    env.DB.prepare("SELECT name, ms, moves, at FROM wins WHERE puzzle = ?1 ORDER BY ms, moves, at, id LIMIT ?2 OFFSET ?3").bind(puzzle, PAGE, skip),
+    env.DB.prepare("SELECT name, ms, moves, at FROM wins WHERE puzzle = ?1 ORDER BY ms / 1000, moves, ms, at, id LIMIT ?2 OFFSET ?3").bind(puzzle, PAGE, skip),
     env.DB.prepare("SELECT COUNT(*) AS n, AVG(ms) AS ms, AVG(moves) AS moves FROM wins WHERE puzzle = ?1").bind(puzzle),
     env.DB.prepare("SELECT name FROM wins WHERE puzzle = ?1 AND player = ?2 LIMIT 1").bind(puzzle, player || "")
   ])).map((r) => r.results);
@@ -35,7 +36,7 @@ export async function finish(env, { puzzle, player, ms, moves }, name, now = Dat
   ).bind(puzzle, player, ms, moves, now).run();
   if (name) await rename(env, player, name);
   const mine = await env.DB.prepare("SELECT id, name, at FROM wins WHERE puzzle = ?1 AND player = ?2 AND ms = ?3 AND moves = ?4").bind(puzzle, player, ms, moves).first();
-  const { ahead } = await env.DB.prepare("SELECT COUNT(*) AS ahead FROM wins WHERE puzzle = ?1 AND (ms, moves, at, id) < (?2, ?3, ?4, ?5)").bind(puzzle, ms, moves, mine.at, mine.id).first();
+  const { ahead } = await env.DB.prepare("SELECT COUNT(*) AS ahead FROM wins WHERE puzzle = ?1 AND (ms / 1000, moves, ms, at, id) < (?6, ?3, ?2, ?4, ?5)").bind(puzzle, ms, moves, mine.at, mine.id, Math.floor(ms / 1000)).first();
   return { ...(await board(env, puzzle, player)), rank: ahead + 1, best: true, name: shown(mine.name), listed: mine.name }; // best: only pages opened before every finish counted look at it
 }
 

@@ -183,6 +183,14 @@ test("unnamed players keep their own number, and the stats page shows the same n
   assert.deepEqual(d.players.map(label).sort(), ["Ann", "No name 2", "No name 3", "No name 4"]); // 4 has played but not finished
   assert.deepEqual(d.top.map(label).sort(), ["Ann", "No name 2", "No name 3", "No name 4"]);
 });
+test("when two finishes show the same time, fewer moves ranks first", async () => {
+  const { s, post, list } = await withFarm(), add = (who, ms, moves) => s.db.prepare("INSERT INTO wins (puzzle, player, name, ms, moves, at) VALUES ('farm-animals', ?, ?, ?, ?, 5)").run(id(who), "P" + who, ms, moves);
+  add(1, 255004, 379); add(2, 255154, 293); add(3, 254999, 900); add(4, 256000, 10); // 4:15, 4:15, 4:14, 4:16
+  assert.deepEqual((await list()).top.map((x) => x.name), ["P3", "P2", "P1", "P4"]);
+  // The rank in the finish pop-up is the place on the list, also when tied on time.
+  const moves = (await draft(1)).board.solution.length; add(5, 600000, moves + 1); add(6, 600900, moves - 1);
+  const r = await post("/finishes", 7, 600500); assert.equal(r.rank, 6); assert.deepEqual(r.top.slice(4).map((x) => x.name), ["P6", r.listed, "P5"]);
+});
 test("a long leaderboard comes 100 at a time, each finish once", async () => {
   const { s, list } = await withFarm();
   for (let i = 0; i < 250; i++) s.db.prepare("INSERT INTO wins (puzzle, player, name, ms, moves, at) VALUES ('farm-animals', ?, 'No name', ?, 5, 5)").run(id(i % 7), 1000 + (i % 50));
