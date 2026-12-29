@@ -134,6 +134,12 @@ test("two puzzles with the same theme get their own links, in release order", as
   assert.deepEqual(new Set((await s.latest()).map((p) => p.id)), new Set(["farm-animals", "farm-animals-2", "coffee-2"]));
 });
 
+test("an apostrophe leaves no gap in a puzzle's link", async () => {
+  const s = site(); let n = 1;
+  for (const name of ["New Year's Eve", "Valentine\u2019s Day", "Caf\u00e9"]) { await s.admin({ action: "save", puzzle: await draft(n, { name }) }); assert.equal((await s.admin({ action: "release", id: id(n++) })).status, 200); }
+  assert.deepEqual(new Set((await s.latest()).map((p) => p.id)), new Set(["new-years-eve", "valentines-day", "cafe"]));
+});
+
 test("if the database is down, the site still opens", async () => {
   const s = site(); s.env.DB.prepare = () => { throw new Error("down"); };
   const r = await s.raw("/puzzles.js");

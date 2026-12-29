@@ -517,12 +517,20 @@
     $("name-input").value = typeof known === "string" ? known : "";
     track("finish", theme.id, sinceReport());
     writeJSON("uw.done", [...new Set([...doneIds(), theme.id])]);
-    showWin(true);
-    confetti();
+    const popUp = () => { if (won && finished === f && view === "play") { showWin(true); confetti(hasFireworks(theme)); } };
+    const show = hasFireworks(theme) && !matchMedia("(prefers-reduced-motion: reduce)").matches && globalThis.UW_FIREWORKS;
+    if (show) show({ text: "2027", bang: (kind, delay) => sound.firework(kind, delay) }).finally(() => { sound.quiet(); popUp(); }); else popUp(); // over the finished board first, then the pop-up
     const kept = { puzzle: f.puzzle, ms: f.ms, moves: f.moves };
     unsent.keep(kept); unsent.send(kept)
       .then((r) => { if (!f.placed || !f.placed.name) placedAt(f, r); })
       .catch(() => { f.failed = true; if (finished === f) renderPlace(); }); // adding a name tries again
+  }
+  // New Year's Eve ends with fireworks. The file is only downloaded for that puzzle; without it the pop-up comes right away.
+  const hasFireworks = (p) => p.name.toLowerCase().replace(/[^a-z]/g, "") === "newyearseve";
+  let fetched = false;
+  function loadFireworks(p) {
+    if (fetched || !hasFireworks(p)) return;
+    fetched = true; const s = document.createElement("script"); s.src = "fireworks.js?v=1"; s.onerror = () => { fetched = false; }; document.head.append(s);
   }
   // The leaderboard's answer for a finish: its rank, the name it's under and the new average.
   function placedAt(f, r) {
@@ -702,13 +710,13 @@
     }
   }
 
-  function confetti() {
+  function confetti(festive) { // festive: more of it, with some gold
     const cv = $("confetti");
     const ctx = cv.getContext("2d");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const W = cv.width = cv.offsetWidth, H = cv.height = cv.offsetHeight;
-    const mix = getComputedStyle(document.documentElement), colors = ["--gold", "--text", "--text-dim"].map((k) => mix.getPropertyValue(k).trim());
-    const ps = Array.from({ length: 170 }, () => ({
+    const mix = getComputedStyle(document.documentElement), colors = ["--gold", "--text", "--text-dim"].map((k) => mix.getPropertyValue(k).trim()).concat(festive ? ["#ffd76a", "#e8b93c"] : []);
+    const ps = Array.from({ length: festive ? 300 : 170 }, () => ({
       x: Math.random() * W, y: -20 - Math.random() * H * 0.6,
       w: 6 + Math.random() * 8, h: 4 + Math.random() * 6,
       vx: (Math.random() - 0.5) * 1.6, vy: 2 + Math.random() * 3.2,
@@ -780,6 +788,8 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.03);
     };
+    let stage = null; // every firework goes through here, so skipping the show can hush what's left
+    const show = () => { if (!stage) { stage = ac.createGain(); stage.connect(master); } return stage; };
     const chime = (a, t) => { tone(a, 659, t, 0.2, "sine", 0.14); tone(a, 988, t + 0.1, 0.3, "sine", 0.14); };
     return {
       /** Gets a puzzle's voices, if it has any. In the Workshop's test play the draft goes by its name. */
@@ -815,6 +825,22 @@
       }); },
       // The tune waits for the last word to be said.
       win() { withCtx((a) => { const t = Math.max(a.currentTime, busy); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(a, f, t + i * 0.11, 0.5, "sine", 0.12)); }); },
+      // Fireworks: a whistle going up, a boom with some crackle, and a longer boom at the end. delay: seconds from now.
+      firework(kind, delay) { withCtx((a) => {
+        const t = a.currentTime + delay;
+        if (kind === "whistle") {
+          const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(1500, t + 0.6);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.016, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62); o.connect(g).connect(show()); o.start(t); o.stop(t + 0.65); return;
+        }
+        const big = kind === "finale", long = big ? 2.2 : 1.1, n = Math.floor(a.sampleRate * long), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) { const s = i / a.sampleRate; d[i] = (Math.random() * 2 - 1) * Math.exp(-s * (big ? 3 : 6)); }
+        const src = a.createBufferSource(), low = a.createBiquadFilter(), g = a.createGain(); src.buffer = buf; low.type = "lowpass"; low.frequency.setValueAtTime(big ? 900 : 620, t); low.frequency.exponentialRampToValueAtTime(110, t + long * 0.7); g.gain.value = big ? 0.62 : 0.36;
+        src.connect(low).connect(g).connect(show()); src.start(t);
+        const pops = a.createBuffer(1, n, a.sampleRate), c = pops.getChannelData(0); // the crackle: a scatter of tiny clicks
+        for (let k = 0; k < (big ? 90 : 26); k++) { const at = Math.floor(n * (0.2 + Math.random() * 0.75)); for (let i = 0; i < 90 && at + i < n; i++) c[at + i] += (Math.random() * 2 - 1) * (1 - i / 90) * (1 - at / n); }
+        const cs = a.createBufferSource(), high = a.createBiquadFilter(), cg = a.createGain(); cs.buffer = pops; high.type = "highpass"; high.frequency.value = 2200; cg.gain.value = 0.1; cs.connect(high).connect(cg).connect(show()); cs.start(t);
+      }); },
+      quiet() { if (stage) { const g = stage; stage = null; g.gain.setTargetAtTime(0, ac.currentTime, 0.08); } }, // the show was skipped
       confirm() { withCtx((a) => { const t = a.currentTime; tone(a, 784, t, 0.12, "sine", 0.12); tone(a, 1175, t + 0.08, 0.18, "sine", 0.12); }); }
     };
   })();
@@ -865,7 +891,7 @@
       const p = RELEASED.find((t) => t.id === play[1]) || CURRENT;
       setColors(p); requestAnimationFrame(fitName);
       if (p !== theme || won) newGame(savedGame(p) || { theme: p.id });
-      sound.cast(theme);
+      sound.cast(theme); loadFireworks(theme);
       if (moves === 0 && clock() === 0 && !TESTING && !straightIn) openHelp(); // only a fresh game starts with the instructions
       else { resume(); focusBoard(); }
     } else {

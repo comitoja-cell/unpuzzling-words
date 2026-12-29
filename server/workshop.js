@@ -65,7 +65,7 @@ export function blocker(p) {
   if (!puzzle || [...puzzle.start].filter((c) => c === ".").length !== GAPS || spelled(puzzle, [...puzzle.start]).length || !solved(puzzle, p.board.solution)) return "The board isn't ready. Open the draft again and give it a moment.";
   return "";
 }
-const slugOf = (name) => name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "puzzle";
+const slugOf = (name) => name.normalize("NFKD").replace(/[\p{M}'’]/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "puzzle";
 
 const forAdmin = (row) => ({ id: row.id, ...JSON.parse(row.body), updated: row.updated, released: row.released });
 const coffee = (t) => ({ id: t.id, name: t.name, words: t.words, primary: t.primary, secondary: t.secondary, board: null, updated: 0, released: Date.parse(t.released + "T12:00:00Z") });
