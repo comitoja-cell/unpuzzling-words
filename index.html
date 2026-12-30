@@ -36,7 +36,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.33.0">
+<link rel="stylesheet" href="styles.css?v=1.34.0">
 <!-- Before anything shows: the puzzles, then the newest one's colors. The second-to-last comes from the score server. -->
 <script src="config.js?v=1.31.0"></script>
 <script src="palette.js?v=1.31.0"></script>
@@ -178,7 +178,16 @@
           </button>
           <button id="admire-add" type="button">Add to leaderboard</button>
         </div>
-        <p class="paused-note" id="paused-note"><strong>Paused</strong> <span class="only-keys">Press any key or click to keep going</span><span class="only-touch">Tap to keep going</span></p>
+        <div class="paused-note" id="paused-note"><strong>Paused</strong> <span class="only-keys">Press any key or click to keep going</span><span class="only-touch">Tap to keep going</span>
+          <form class="mail" id="pause-mail" data-mail novalidate hidden>
+            <label class="mail-ask" for="pause-mail-input">Taking a break? Get an email when new unpuzzles come out.</label>
+            <div class="name-row">
+              <input id="pause-mail-input" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Your email" aria-describedby="pause-mail-error">
+              <button type="submit">Sign up</button>
+            </div>
+            <p class="mail-error" id="pause-mail-error" role="alert"></p>
+          </form>
+        </div>
       </div>
       <p class="toast" id="toast" aria-live="polite"></p>
       <form class="mail" id="board-mail" data-mail novalidate hidden>
@@ -320,7 +329,7 @@
       <p class="name-error" id="name-error" role="alert"></p>
     </form>
     <form class="mail" id="win-mail" data-mail novalidate hidden>
-      <label class="mail-ask" for="win-mail-input">Sign up to get an email when new unpuzzles come out!</label>
+      <label class="mail-ask" for="win-mail-input">Get an email when new unpuzzles come out!</label>
       <div class="name-row">
         <input id="win-mail-input" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Your email" aria-describedby="win-mail-error">
         <button type="submit">Sign up</button>
@@ -348,7 +357,7 @@
   </div>
 </div>
 
-<script src="game.js?v=1.33.0"></script>
+<script src="game.js?v=1.34.0"></script>
 <!-- BODY-END -->
 </body>
 </html>

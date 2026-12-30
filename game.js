@@ -451,15 +451,16 @@
     if (!theme || won || !counted || (mostWords <= sentWords && moves <= sentMoves)) return;
     sentWords = mostWords; track("progress", theme.id, { words: mostWords, ...sinceReport() });
   }
-  function pauseNow(at = Date.now()) {
+  function pauseNow(at = Date.now(), idle = false) {
     if (!since) return;
     elapsed = clock(at); since = 0;
     renderTime(); showPaused(); saveGame();
+    if (idle) askOnPause();
   }
   function noteMove() { resume(); lastMoveAt = Date.now(); }
   function tick() {
     if (!since) return;
-    if (Date.now() - lastMoveAt > IDLE_MS) { pauseNow(lastMoveAt + IDLE_MS); reportProgress(); }
+    if (Date.now() - lastMoveAt > IDLE_MS) { pauseNow(lastMoveAt + IDLE_MS, true); reportProgress(); }
     else { renderTime(); if (++ticks % 8 === 0) saveGame(); }
   }
   let ticks = 0;
@@ -468,9 +469,19 @@
     const hide = !won && !since;
     boardEl.classList.toggle("paused", hide);
     $("paused-note").hidden = !hide;
+    if ($("pause-mail")) $("pause-mail").hidden = true;
     const label = hide && elapsed > 0;
     $("hud").classList.toggle("paused", label);
     $("stat-time-label").textContent = label ? "Paused" : "Current game";
+  }
+
+  // Most people never finish, so the email box is also on the pause screen: only when the clock stopped by itself, after
+  // a few minutes on this puzzle, and at most once a day. Never for someone who has joined.
+  const ASK_AFTER_MS = 3 * 60000;
+  function askOnPause() {
+    const box = $("pause-mail"), today = new Date().toDateString();
+    if (!box || TESTING || joined() || elapsed < ASK_AFTER_MS || readJSON("uw.asked") === today) return;
+    writeJSON("uw.asked", today); box.hidden = false;
   }
 
   // The game in progress survives a reload, clock included.
@@ -554,13 +565,13 @@
   }
 
   /* ---------- emails about new unpuzzles ----------
-     The box is in the top bar (Get emails), the finish pop-up, under a finished board, and the top of All unpuzzles. After a finish it takes the name box's spot, so there's never more than one box at a time;
-     someone who skips adding a name gets it under the board instead. Once they've joined, nobody asks again in this browser. */
+     The box is in the top bar (Get emails), the finish pop-up, under a finished board, and the top of All unpuzzles. After a finish it's in the pop-up, with or without a name;
+     someone who skips adding a name gets it under the board too. It's also on the pause screen (askOnPause). Once they've joined, nobody asks again in this browser. */
   const joined = () => readJSON("uw.mail") === true;
   let mailSkipped = false; // left the pop-up without a name, so they haven't been asked about this finish yet
   function renderMail() {
-    const p = finished && finished.placed, on = joined();
-    $("win-mail").hidden = on || !(p && p.name) || !$("name-form").hidden;
+    const on = joined();
+    $("win-mail").hidden = on;
     $("board-mail").hidden = on || $("admire-bar").hidden || !mailSkipped;
     $("past-mail").hidden = on; $("btn-mail").hidden = on;
   }
@@ -1059,7 +1070,7 @@
   });
   $("set-sound").addEventListener("change", (e) => { settings.sound = e.target.checked; saveSettings(); applySound(); if (settings.sound) sound.confirm(); });
   [$("help"), $("settings"), $("menu"), $("emails"), $("win")].forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) (ov.id === "win" ? admire() : closeOverlays()); }));
-  $("board-wrap").addEventListener("click", (e) => { if (!since && !won) { e.stopPropagation(); resume(); focusBoard(); } }, true);
+  $("board-wrap").addEventListener("click", (e) => { if (!since && !won && !e.target.closest("#pause-mail")) { e.stopPropagation(); resume(); focusBoard(); } }, true);
   window.addEventListener("pagehide", () => { reportProgress(); if (since) saveGame(); });
   boardEl.addEventListener("focus", () => boardEl.classList.add("focused"));
   boardEl.addEventListener("blur", () => boardEl.classList.remove("focused"));
