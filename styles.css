@@ -692,6 +692,9 @@ kbd {
 /* the narrowest phones: keep the finish time clear of the share button */
 @media (max-width: 379px) { .admire-bar { font-size: 16px; } .win-buttons .win-share { padding: 8px 2px; } .win-buttons .win-main { font-size: 20px; } }
 @media (max-width: 339px) { .tool .icon { display: none; } }
+/* Add my name and Sign up are the same size (Jake). */
+.win-dialog .name-row button { width: 144px; padding: 0 8px; white-space: nowrap; }
+@media (max-width: 379px) { .win-dialog .name-row button { width: 112px; padding: 0 4px; font-size: 17px; } .win-dialog .name-row input { padding: 0 4px 0 14px; } }
 /* The finish pop-up holds the email box too, for anyone who hasn't joined: closer together, so every button still shows. */
 @media (max-width: 599px) {
   .win-dialog:has(#win-mail:not([hidden])) { padding: 22px 20px 16px; }
