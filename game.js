@@ -115,6 +115,8 @@
   const from = asked.get("from"); if (["share", "email", "card"].includes(from)) source = from;
   if (from === "email" && asked.get("e") && API && !navigator.webdriver) // tells the admin page who opened which email
     fetch(API + "/click", { method: "POST", keepalive: true, headers: { "content-type": "text/plain" }, body: JSON.stringify({ code: asked.get("e") }) }).catch(() => {});
+  // Our emails only go to people who have joined, so a browser that opens one is never asked for an email.
+  if (from === "email" && /^[0-9a-f]{24}$/.test(asked.get("e") || "")) writeJSON("uw.mail", true);
   if (via || ["share", "email", "card"].includes(source)) {
     try { window.history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* the tag just stays in the address */ }
   }
