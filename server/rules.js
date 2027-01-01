@@ -1,6 +1,7 @@
 /* Unpuzzling Words — the rules a score must pass. Pure functions, no I/O, so they're easy to test
    (see tests/server.test.mjs) and the same checks run everywhere. */
 
+import "../boards.js"; // the same dealer the game uses (sets globalThis.UW_BOARDS)
 import { BLOCK, ALLOW } from "./names.js";
 
 export const MAX_NAME = 20;          // characters, counted as the player sees them
@@ -97,12 +98,14 @@ export function checkEvent(body, puzzles) {
   return { ok: true, entry: { kind, player, device, puzzle: kind === "visit" ? "" : p.id, source, words: kind === "progress" ? body.words : 0, moves, ms } };
 }
 
-// The player id, the clock and a full replay of the moves.
+// The player id, the clock, the board it began from and a full replay of the moves.
 function checkGame(body, p) {
+  // Puzzles with fresh boards: the game says which board it dealt, and it has to be one this puzzle could deal.
+  const from = body.start === undefined || body.start === p.start ? p : globalThis.UW_BOARDS.fair(p, body.start) ? { ...p, start: body.start } : null;
   if (typeof body.player !== "string" || !ID_RE.test(body.player)) return { ok: false, status: 400, error: "Bad request" };
   const { moves, ms } = body;
   if (!Array.isArray(moves) || !moves.length || moves.length > MAX_MOVES || !Number.isInteger(ms) ||
-      ms < moves.length * MIN_MS_PER_MOVE || ms > MAX_MS || !solved(p, moves)) {
+      ms < moves.length * MIN_MS_PER_MOVE || ms > MAX_MS || !from || !solved(from, moves)) {
     return { ok: false, status: 422, error: "This game couldn't be verified." };
   }
   return { ok: true, entry: { puzzle: p.id, player: body.player, ms, moves: moves.length } };

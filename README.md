@@ -13,6 +13,7 @@ leaderboard is a small Cloudflare Worker with a D1 (SQLite) database.
 | `index.html` | Every screen: home, game, How to play, settings, win, all unpuzzles, leaderboard |
 | `styles.css` | All styling. Colors and fonts are tokens in `:root` at the top |
 | `game.js` | Game logic: board, moves, undo, word detection, timer, saving, screens, keys, sound |
+| `boards.js` | Deals a fresh board for every game, on puzzles released since January 2027 (`mix: true`). Shared by the game and the server |
 | `themes.js` | The first puzzle, Coffee, and how levels work. Shared by the game and the server |
 | `palette.js` | The 50 colors, and every shade worked out from a puzzle's two |
 | `latest.js` | Adds the puzzles released from the Workshop, and paints the page in the newest one's colors |

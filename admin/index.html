@@ -941,7 +941,7 @@ dialog { width: min(410px, calc(100vw - 32px)); padding: 24px 24px 20px; border:
   /* test play: the real game in a window of its own, with only this draft in it */
   $("w-test").addEventListener("click", () => {
     const d = draft, frame = el("iframe", { title: "Test play" });
-    const puzzle = { id: "test", name: d.name.trim() || "Untitled", available: true, released: new Date().toISOString().slice(0, 10), primary: d.primary, secondary: d.secondary, size: 8, gaps: 4, words: d.words.slice().sort(), tiles: d.board.start.replaceAll(".", ""), start: d.board.start };
+    const puzzle = { id: "test", name: d.name.trim() || "Untitled", available: true, released: new Date().toISOString().slice(0, 10), primary: d.primary, secondary: d.secondary, size: 8, gaps: 4, words: d.words.slice().sort(), tiles: d.board.start.replaceAll(".", ""), start: d.board.start, mix: true };
     frame.name = "uw-test:" + JSON.stringify(puzzle); // latest.js reads it from there
     if (globalThis.UW_GAME_PAGE) frame.srcdoc = globalThis.UW_GAME_PAGE; else frame.src = "../";
     $("w-play-note").textContent = `Testing ${puzzle.name}. Nothing here is saved or counted.`;

@@ -2,14 +2,14 @@
 
    GET  /scores?puzzle=<id>[&player=<id>][&skip=100]
         -> 200 { top: [{ rank, name, ms, moves, at }], count, average, me }   every finish, fastest first, 100 at a time
-   POST /finishes { puzzle, player, ms, moves: [[from, to], ...] }
+   POST /finishes { puzzle, player, ms, start, moves: [[from, to], ...] }
         -> 200 the same, with { rank, name } for this finish                  every finished game goes on the leaderboard
    POST /scores   the same plus { name }                                      a finish and a name together
    POST /name { player, name }  -> 200 { name }                               renames all of this player's finishes
         -> 4xx { error, field? }                                              error is safe to show to the player
    average = { count, ms, moves }: over every finish. me = { name, listed } if this player is on the board; name is null until they add one, listed is what the board shows ("No name 3").
 
-   Trust model: the server replays every move from the puzzle's opening board (rules.js), so only
+   Trust model: the server replays every move from the board the game began with (rules.js, boards.js), so only
    a real solve gets in. The time is reported by the browser and can't be proven; impossible ones
    are refused. Every finish keeps its own row (leaderboard.js). Each network may post at most
    POSTS_PER_HOUR scores (and FINISHES_PER_HOUR finishes) an hour, so nobody can flood the board

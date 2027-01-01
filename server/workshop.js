@@ -31,8 +31,8 @@ export async function released(env, id) {
 }
 // What players get: everything the game needs and nothing about the answer.
 function shown(row) {
-  const { name, words, primary, secondary, board } = JSON.parse(row.body);
-  return { id: row.slug, name, released: dayOf(row.released), available: true, primary, secondary, size: SIZE, gaps: GAPS, words: words.slice().sort(), tiles: [...board.start.replaceAll(".", "")].sort().join(""), start: board.start };
+  const { name, words, primary, secondary, board, mix } = JSON.parse(row.body);
+  return { id: row.slug, name, released: dayOf(row.released), available: true, primary, secondary, size: SIZE, gaps: GAPS, words: words.slice().sort(), tiles: [...board.start.replaceAll(".", "")].sort().join(""), start: board.start, ...(mix && { mix: true }) };
 }
 /** The script the site loads before anything shows, so the page opens in the newest puzzle's colors. */
 export async function script(env) {
@@ -98,7 +98,7 @@ export async function workshop(req, body, env, now = Date.now()) {
     const { results } = await env.DB.prepare("SELECT slug FROM puzzles WHERE slug IS NOT NULL").bind().all();
     const taken = new Set([...globalThis.UW_THEMES.map((t) => t.id), ...results.map((r) => r.slug)]), base = slugOf(p.name);
     let slug = base; for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
-    const out = { ...p, name: p.name.trim(), board: { start: p.board.start } }; // the solution has done its job
+    const out = { ...p, name: p.name.trim(), board: { start: p.board.start }, mix: true }; // the solution has done its job; mix: every game gets a fresh board (boards.js)
     const done = await env.DB.prepare("UPDATE puzzles SET slug = ?2, released = ?3, body = ?4 WHERE id = ?1 AND released IS NULL AND updated = ?5 RETURNING id")
       .bind(row.id, slug, now, JSON.stringify(out), row.updated).first();
     if (!done) return bad("The draft changed while it was being released. Try again.", 409);

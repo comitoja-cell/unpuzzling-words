@@ -117,6 +117,15 @@ test("a released puzzle reaches players without its solution, takes scores, and 
   assert.equal((await s.latest()).length, 1);
 });
 
+test("new releases get a fresh board every game; ones already out keep theirs", async () => {
+  const s = site(); await s.admin({ action: "save", puzzle: await draft(1) }); await s.admin({ action: "release", id: id(1) });
+  s.db.prepare("INSERT INTO puzzles (id, slug, updated, released, body) SELECT ?, 'older', updated, released - 1, json_remove(json_set(body, '$.name', 'Older'), '$.mix') FROM puzzles").run(id(2)); forget();
+  assert.deepEqual((await s.latest()).map((p) => [p.id, p.mix]), [["older", undefined], ["farm-animals", true]]);
+  const old = (await s.latest())[0], other = globalThis.UW_BOARDS.deal({ ...old, mix: true });
+  assert.equal(globalThis.UW_BOARDS.deal(old), old.start);
+  assert.equal((await s.call("/finishes", { method: "POST", body: JSON.stringify({ puzzle: "older", player: id(5), ms: 6e5, start: other, moves: [[0, 1]] }) })).status, 422);
+});
+
 test("words spelled, over every puzzle together, counts every play", async () => {
   const s = site(); await s.admin({ action: "save", puzzle: await draft(1) }); await s.admin({ action: "release", id: id(1) });
   const ev = (who, puzzle, kind, words = 0) => s.call("/events", { method: "POST", body: JSON.stringify({ kind, player: id(who), device: "phone", puzzle, words, moves: 5, ms: 5000 }) });

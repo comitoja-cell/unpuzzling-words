@@ -91,7 +91,7 @@
     keep(f) { writeJSON("uw.unsent", [...unsent.all(), f].slice(-10)); },
     drop(f) { const l = unsent.all(); if (l.length) writeJSON("uw.unsent", l.filter((x) => !(x && x.puzzle === f.puzzle && x.ms === f.ms && x.moves?.length === f.moves.length))); },
     // Done with it once it's saved, or if the server will never take it (but not when it's only busy).
-    send: (f) => board.finish(f.puzzle, { ms: f.ms, moves: f.moves }).then((r) => { unsent.drop(f); return r; }, (e) => { if (e.status >= 400 && e.status < 500 && e.status !== 429) unsent.drop(f); throw e; }),
+    send: (f) => board.finish(f.puzzle, { ms: f.ms, start: f.start, moves: f.moves }).then((r) => { unsent.drop(f); return r; }, (e) => { if (e.status >= 400 && e.status < 500 && e.status !== 429) unsent.drop(f); throw e; }),
     flush() { if (API) unsent.all().forEach((f) => { if (f && Array.isArray(f.moves)) unsent.send(f).catch(() => {}); }); }
   };
   unsent.flush(); addEventListener("online", unsent.flush);
@@ -143,7 +143,7 @@
   /* ---------- state ---------- */
   let theme, N, tiles, gaps, tileAt, gapAt, cursor;
   let moves, history, won, found, foundCells;
-  let startLetters; // the board as this puzzle began, for Start over
+  let opening; // the board this game began from: 64 letters, "." for a space
   let mostWords = 0, sentWords = 0, sentMoves = 0, sentMs = 0; // the most words spelled at once in this game, and what was last reported
   let counted = false; // this game already counts as started (its first move)
   let pendingRestart = 0, toastTimer = 0;
@@ -157,15 +157,16 @@
   const inBounds = (r, c) => r >= 0 && r < N && c >= 0 && c < N;
 
   /* ---------- setup ---------- */
+  // A new board for every game, if the puzzle was released that way (boards.js); the older ones always open the same.
+  const deal = (t) => { try { return globalThis.UW_BOARDS.deal(t); } catch (e) { return t.start; } };
   function newGame(opts) {
     const restore = opts && opts.letters ? opts : null;
     reportProgress(); // of the game being replaced
     theme = (opts && RELEASED.find((t) => t.id === opts.theme)) || CURRENT;
     N = theme.size;
     const total = N * N;
-    const letters = restore ? restore.letters.slice() : theme.start.split("").map((ch) => (ch === "." ? null : ch));
-
-    startLetters = (restore && restore.startLetters) || letters.slice();
+    opening = (restore && restore.opening) || (restore ? theme.start : deal(theme));
+    const letters = restore ? restore.letters.slice() : opening.split("").map((ch) => (ch === "." ? null : ch));
 
     tiles = []; gaps = []; tileAt = new Array(total).fill(null); gapAt = new Array(total).fill(null);
     boardEl.innerHTML = "";
@@ -490,14 +491,15 @@
   const gameKey = () => "uw.game." + theme.id;
   function saveGame() {
     if (won) return;
-    writeJSON(gameKey(), { theme: theme.id, letters: currentLetters(), history, elapsed: clock(), cursor: cursor ? cursor.idx : null });
+    writeJSON(gameKey(), { theme: theme.id, opening, letters: currentLetters(), history, elapsed: clock(), cursor: cursor ? cursor.idx : null });
   }
-  // A saved game is used only if its moves, replayed from the puzzle's opening board, give exactly
+  // A saved game is used only if its moves, replayed from the board it began with, give exactly
   // the saved board. That also guarantees the server will accept the finish.
   function savedGame(t) {
     const s = readJSON("uw.game." + t.id);
     if (!s || typeof s !== "object" || !Array.isArray(s.history) || !Array.isArray(s.letters)) return null;
-    const cells = t.start.split("").map((c) => (c === "." ? null : c)), n = t.size;
+    let start = t.start; try { if (globalThis.UW_BOARDS.fair(t, s.opening)) start = s.opening; } catch (e) { /* it began from the usual board */ }
+    const cells = start.split("").map((c) => (c === "." ? null : c)), n = t.size;
     for (const m of s.history) {
       const ok = m && Number.isInteger(m.from) && Number.isInteger(m.to) && m.from >= 0 && m.to >= 0 && m.from < n * n && m.to < n * n &&
         Math.abs(Math.floor(m.from / n) - Math.floor(m.to / n)) + Math.abs((m.from % n) - (m.to % n)) === 1 &&
@@ -508,7 +510,7 @@
     if (cells.length !== s.letters.length || cells.some((c, i) => c !== s.letters[i])) return null;
     const elapsed = Number.isFinite(s.elapsed) && s.elapsed >= 0 ? s.elapsed : 0;
     return { theme: t.id, letters: cells, history: s.history.map((m) => ({ from: m.from, to: m.to })), moves: s.history.length,
-      elapsed, cursor: Number.isInteger(s.cursor) ? s.cursor : null, startLetters: t.start.split("").map((c) => (c === "." ? null : c)) };
+      elapsed, cursor: Number.isInteger(s.cursor) ? s.cursor : null, opening: start };
   }
   const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   function renderTime() { $("stat-time").textContent = fmt(clock()); }
@@ -525,7 +527,7 @@
     try { localStorage.removeItem(gameKey()); } catch (e) { /* storage unavailable */ }
     renderTime();
     sound.win();
-    finished = { puzzle: theme.id, name: theme.name, ms: Math.max(1, Math.round(elapsed)), moves: history.map((m) => [m.from, m.to]), placed: null, failed: false, average: null };
+    finished = { puzzle: theme.id, name: theme.name, ms: Math.max(1, Math.round(elapsed)), start: opening, moves: history.map((m) => [m.from, m.to]), placed: null, failed: false, average: null };
     const known = readJSON("uw.name"), f = finished;
     $("name-input").value = typeof known === "string" ? known : "";
     track("finish", theme.id, sinceReport());
@@ -533,7 +535,7 @@
     const popUp = () => { if (won && finished === f && view === "play") { showWin(true); confetti(hasFireworks(theme)); } };
     const show = hasFireworks(theme) && !matchMedia("(prefers-reduced-motion: reduce)").matches && globalThis.UW_FIREWORKS;
     if (show) show({ text: "2027", bang: (kind, delay) => sound.firework(kind, delay) }).finally(() => { sound.quiet(); popUp(); }); else popUp(); // over the finished board first, then the pop-up
-    const kept = { puzzle: f.puzzle, ms: f.ms, moves: f.moves };
+    const kept = { puzzle: f.puzzle, ms: f.ms, start: f.start, moves: f.moves };
     unsent.keep(kept); unsent.send(kept)
       .then((r) => { if (!f.placed || !f.placed.name) placedAt(f, r); })
       .catch(() => { f.failed = true; if (finished === f) renderPlace(); }); // adding a name tries again
@@ -715,7 +717,7 @@
     err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
     try {
       if (f.placed) { f.placed.name = await board.rename(name); placedAt(f, f.placed); }
-      else { const r = await board.add(f.puzzle, { name, ms: f.ms, moves: f.moves }); writeJSON("uw.name", r.name); unsent.drop(f); placedAt(f, r); }
+      else { const r = await board.add(f.puzzle, { name, ms: f.ms, start: f.start, moves: f.moves }); writeJSON("uw.name", r.name); unsent.drop(f); placedAt(f, r); }
     } catch (x) {
       err.textContent = x.shown ? x.message : "Couldn't reach the leaderboard. Check your connection and try again.";
     } finally {
@@ -1008,7 +1010,7 @@
 
   /* ---------- ui wiring ---------- */
   function focusBoard() { boardEl.focus({ preventScroll: true }); }
-  // Start over and Play again: same puzzle, opening board, moves and clock at zero.
+  // Start over and Play again: same puzzle, moves and clock at zero, and a fresh board if it has them.
   function playAgain() { closeOverlays(); newGame({ theme: theme.id }); resume(); saveGame(); focusBoard(); }
   // Asks twice once there are moves to lose.
   function requestRestart(viaKey) {
@@ -1113,7 +1115,7 @@
   });
 
   // Test hook for automated browser tests, only on a local copy. It can't help anyone cheat: the
-  // server replays every move from the real opening board before accepting a score.
+  // server replays every move from the board the game began with before accepting a score.
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.UW_DEBUG = {
     load(str) {
       const letters = str.split("").map((ch) => (ch === "." ? null : ch));
@@ -1125,7 +1127,7 @@
 
   // Hot reload (artifact viewer only): keep the board when the page is republished.
   const snapshot = () => ({
-    theme: theme.id, letters: currentLetters(), startLetters, cursor: cursor ? cursor.idx : null,
+    theme: theme.id, letters: currentLetters(), opening, cursor: cursor ? cursor.idx : null,
     moves, history, elapsed: clock(), won
   });
   const start = (data) => {
