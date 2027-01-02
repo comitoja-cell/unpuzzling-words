@@ -760,6 +760,14 @@
      unlocked on the first pointer/key event (capture phase, before any game handler runs).
      Every cue waits for the context to be running, so nothing is scheduled into a dead engine. */
   const VOICES = { onomatopoeia: ["VROOM", "BUZZ", "KABOOM", "POOF", "KERPLUNK", "SPLASH", "WHOOSH", "ZAP", "THUD", "BEEP"] };
+  // One sound for every word of a puzzle, in voices/<puzzle id>/, with the credit its license asks for (in the footer, on that puzzle only).
+  const EFFECTS = { "global-currencies": { file: "cash-register", gap: 0.6, credit: ["Cash register sound", "https://freesound.org/people/kiddpark/sounds/201159/", "kiddpark", "https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0", "trimmed"] } };
+  function creditSound(fx) {
+    const line = $("sound-credit"); if (!line) return;
+    line.hidden = !fx; line.textContent = ""; if (!fx) return;
+    const [what, page, who, license, name, change] = fx.credit, link = (href, text) => Object.assign(document.createElement("a"), { href, textContent: text, target: "_blank", rel: "noopener" });
+    line.append(what + " by ", link(page, who), " (", link(license, name), ", " + change + ")");
+  }
   const sound = (() => {
     let ac = null, master = null, cast = "", busy = 0; // busy: when the last voice is done talking
     const clips = new Map(); // word -> { bytes } once downloaded, { buffer } once it can play
@@ -809,8 +817,13 @@
     return {
       /** Gets a puzzle's voices, if it has any. In the Workshop's test play the draft goes by its name. */
       cast(puzzle) {
-        const key = TESTING ? puzzle.name.toLowerCase().trim() : puzzle.id; if (key === cast) return;
+        const key = TESTING ? puzzle.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : puzzle.id; if (key === cast) return;
         cast = key; clips.clear(); busy = 0;
+        const fx = Object.hasOwn(EFFECTS, key) ? EFFECTS[key] : null; creditSound(fx);
+        if (fx) {
+          const c = { gap: fx.gap }; for (const w of puzzle.words) clips.set(w, c);
+          fetch(`voices/${key}/${fx.file}.mp3?v=1`).then((res) => (res.ok ? res.arrayBuffer() : null)).then((b) => { c.bytes = b; ready(); }).catch(() => {});
+        }
         for (const w of Object.hasOwn(VOICES, key) ? VOICES[key] : []) if (puzzle.words.includes(w)) {
           const c = {}; clips.set(w, c);
           fetch(`voices/${key}/${w}.mp3?v=1`).then((res) => (res.ok ? res.arrayBuffer() : null)).then((b) => { c.bytes = b; ready(); }).catch(() => {});
@@ -835,7 +848,7 @@
           const buffer = clips.get(w)?.buffer, t = Math.max(a.currentTime, busy);
           if (!buffer) { if (!chimed) chime(a, a.currentTime); chimed = true; continue; }
           if (t - a.currentTime > 3) continue;
-          const src = a.createBufferSource(); src.buffer = buffer; src.connect(master); src.start(t); busy = t + buffer.duration;
+          const src = a.createBufferSource(); src.buffer = buffer; src.connect(master); src.start(t); busy = t + (clips.get(w).gap || buffer.duration);
         }
       }); },
       // The tune waits for the last word to be said.
