@@ -327,7 +327,7 @@ kbd {
 /* pinned to the bottom of the window, always clear of the board */
 .footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); color: var(--text-dim); font-size: 17px; text-align: center; font-variant-numeric: lining-nums; }
 .footer p { margin: 0; }
-#sound-credit { margin-top: 2px; font-size: 15px; } #sound-credit a { color: inherit; }
+#sound-credit { margin-top: 3px; font-size: 13px; } #sound-credit a { color: inherit; }
 
 /* ---------- windows ---------- */
 .btn {
