@@ -569,7 +569,7 @@
   }
 
   /* ---------- emails about new unpuzzles ----------
-     The box is in the top bar (Get emails), the finish pop-up, under a finished board, and the top of All unpuzzles. After a finish it's in the pop-up, with or without a name;
+     The box is in the top bar (Sign up), the finish pop-up, under a finished board, and the top of All unpuzzles. After a finish it's in the pop-up, with or without a name;
      someone who skips adding a name gets it under the board too. It's also on the pause screen (askOnPause). Once they've joined, nobody asks again in this browser. */
   const joined = () => readJSON("uw.mail") === true;
   let mailSkipped = false; // left the pop-up without a name, so they haven't been asked about this finish yet
